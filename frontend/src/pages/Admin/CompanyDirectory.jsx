@@ -1,165 +1,229 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { AlertCircle, CheckCircle2, ExternalLink, Plus, Trash2, X } from "lucide-react";
+import Layout from "../../components/Layout";
 import api from "../../api";
-import { motion } from "framer-motion";
-import { 
-  LayoutDashboard, CheckSquare, FileText, Briefcase, Users, Building2, 
-  LogOut, ShieldCheck, Mail, MapPin, Search
-} from "lucide-react";
 
 export default function CompanyDirectory() {
-  const navigate = useNavigate();
   const [companies, setCompanies] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [banner, setBanner] = useState(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    company_name: "",
+    industry: "",
+    location: "",
+    website: "",
+    hr_email: "",
+  });
 
-  const load = () => {
+  const loadCompanies = async () => {
     setLoading(true);
-    api
-      .getCompanies()
-      .then((res) => {
-        setCompanies(res.data || []);
-      })
-      .catch((err) => alert("Failed to load companies: " + err.message))
-      .finally(() => setLoading(false));
+    try {
+      const res = await api.getCompanies();
+      setCompanies(res.data || []);
+    } catch (err) {
+      setBanner({ type: "error", message: err.message });
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
-    load();
+    loadCompanies();
   }, []);
 
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setBanner(null);
+    try {
+      await api.addCompany(form);
+      setModalOpen(false);
+      setForm({ company_name: "", industry: "", location: "", website: "", hr_email: "" });
+      setBanner({ type: "success", message: "Company registered successfully." });
+      await loadCompanies();
+    } catch (err) {
+      setBanner({ type: "error", message: err.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (c) => {
+    if (!window.confirm(`Delete company "${c.Company_Name}"?`)) return;
+    setBanner(null);
+    try {
+      await api.deleteCompany(c.Company_ID);
+      setBanner({ type: "success", message: `Deleted "${c.Company_Name}".` });
+      await loadCompanies();
+    } catch (err) {
+      setBanner({ type: "error", message: err.message });
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex overflow-hidden selection:bg-purple-500/30">
-      <div className="fixed top-[-20%] left-[-10%] w-[40%] h-[40%] bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="fixed bottom-[-20%] right-[-10%] w-[40%] h-[40%] bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none" />
-
-      {/* Sidebar Navigation */}
-      <aside className="w-64 glass border-r border-zinc-800/50 flex flex-col z-20 relative backdrop-blur-2xl bg-zinc-950/50">
-        <div className="p-8 flex items-center gap-3 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-gradient-premium flex items-center justify-center shadow-lg shadow-purple-500/20">
-            <ShieldCheck className="w-5 h-5 text-white" />
-          </div>
-          <h2 className="text-xl font-bold tracking-tight">Internexus</h2>
+    <Layout
+      title="Company Directory"
+      subtitle="Register and manage recruiting partner organizations"
+      requiredRole="admin"
+    >
+      <div className="flex items-center justify-between mb-4">
+        <div className="text-[13px] text-[#475569]">
+          <strong className="font-mono-data text-[#111827]">{companies.length}</strong> registered partner(s)
         </div>
+        <button type="button" onClick={() => setModalOpen(true)} className="inst-btn-primary">
+          <Plus className="w-4 h-4" strokeWidth={1.75} />
+          Register Company
+        </button>
+      </div>
 
-        <nav className="flex-1 px-4 flex flex-col gap-1 overflow-y-auto">
-          <div className="px-4 text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-2 mt-4">Core Modules</div>
-          <button onClick={() => navigate("/admin")} className="flex items-center gap-3 w-full px-4 py-3 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-xl font-medium transition-all group">
-            <LayoutDashboard className="w-5 h-5 group-hover:scale-110 transition-transform" /> Analytics Hub
-          </button>
-          <button onClick={() => navigate("/verify-applications")} className="flex items-center gap-3 w-full px-4 py-3 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-xl font-medium transition-all group">
-            <CheckSquare className="w-5 h-5 group-hover:scale-110 transition-transform" /> Verify Applications
-          </button>
-          <button onClick={() => navigate("/review-reports")} className="flex items-center gap-3 w-full px-4 py-3 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-xl font-medium transition-all group">
-            <FileText className="w-5 h-5 group-hover:scale-110 transition-transform" /> Review Reports
-          </button>
-          <button onClick={() => navigate("/manage-internships")} className="flex items-center gap-3 w-full px-4 py-3 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-xl font-medium transition-all group">
-            <Briefcase className="w-5 h-5 group-hover:scale-110 transition-transform" /> Manage Internships
-          </button>
-          
-          <div className="px-4 text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-2 mt-6">Directories</div>
-          <button onClick={() => navigate("/students-directory")} className="flex items-center gap-3 w-full px-4 py-3 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-xl font-medium transition-all group">
-            <Users className="w-5 h-5 group-hover:scale-110 transition-transform" /> Student Directory
-          </button>
-          <button className="flex items-center gap-3 w-full px-4 py-3 bg-purple-500/10 text-purple-400 rounded-xl font-medium border border-purple-500/20 transition-all shadow-inner shadow-purple-500/10">
-            <Building2 className="w-5 h-5" /> Company Directory
-          </button>
-        </nav>
-
-        <div className="p-4">
-          <button onClick={() => { localStorage.removeItem("adminToken"); navigate("/"); }} className="flex items-center gap-3 w-full px-4 py-3 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl font-medium transition-all border border-transparent hover:border-red-500/20">
-            <LogOut className="w-5 h-5" /> Secure Logout
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 overflow-y-auto p-8 lg:p-12 z-10 relative">
-        <motion.header 
-          initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: "easeOut" }}
-          className="mb-12 border-b border-zinc-800/50 pb-8"
+      {banner && (
+        <div
+          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-center gap-2 ${
+            banner.type === "error"
+              ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+              : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+          }`}
         >
-          <h1 className="text-4xl font-bold mb-3 tracking-tight">Corporate Partners Directory</h1>
-          <p className="text-zinc-400 font-medium">View and manage all registered industry partners offering internships.</p>
-        </motion.header>
+          {banner.type === "error" ? (
+            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+          )}
+          <span>{banner.message}</span>
+        </div>
+      )}
 
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="glass-card p-0 overflow-hidden">
-          <div className="p-6 border-b border-zinc-800/50 bg-zinc-900/30 flex items-center justify-between">
-            <h3 className="text-lg font-bold">Partner Organizations</h3>
-            <span className="text-xs font-semibold text-indigo-400 bg-indigo-500/10 px-3 py-1 rounded-full border border-indigo-500/20">
-              {companies.length} Partners
-            </span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+      <div className="inst-card overflow-hidden">
+        <div className="overflow-x-auto">
+          {loading ? (
+            <div className="p-8 text-center text-[13px] text-[#64748B]">Loading companies...</div>
+          ) : companies.length === 0 ? (
+            <div className="p-8 text-center text-[13px] text-[#64748B]">No companies registered yet.</div>
+          ) : (
+            <table className="w-full text-left border-collapse text-[13.5px]">
               <thead>
-                <tr className="border-b border-zinc-800/50 bg-zinc-950/30">
-                  <th className="p-4 text-xs font-semibold text-zinc-400 uppercase tracking-wider">Company Name</th>
-                  <th className="p-4 text-xs font-semibold text-zinc-400 uppercase tracking-wider">Internal ID</th>
-                  <th className="p-4 text-xs font-semibold text-zinc-400 uppercase tracking-wider">Headquarters</th>
-                  <th className="p-4 text-xs font-semibold text-zinc-400 uppercase tracking-wider">Recruitment Contact</th>
+                <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">ID</th>
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Company</th>
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Industry</th>
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Location</th>
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">HR Contact</th>
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/50">
-                {loading ? (
-                  <tr>
-                    <td colSpan={4} className="p-8 text-center text-zinc-500">
-                      <div className="flex items-center justify-center gap-3">
-                        <span className="w-5 h-5 border-2 border-zinc-500/30 border-t-zinc-500 rounded-full animate-spin" />
-                        Loading partner database...
-                      </div>
-                    </td>
-                  </tr>
-                ) : companies.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="p-12 text-center text-zinc-500">
-                      <Building2 className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                      <p className="text-sm">No corporate partners registered.</p>
-                    </td>
-                  </tr>
-                ) : (
-                  companies.map((company, i) => (
-                    <motion.tr 
-                      initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * i }}
-                      key={company.Company_ID || i}
-                      className="hover:bg-zinc-800/20 transition-colors group"
-                    >
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-700/50 flex items-center justify-center text-indigo-400 shadow-inner">
-                            <Building2 className="w-5 h-5" />
-                          </div>
-                          <span className="font-bold text-zinc-200 text-base">{company.Company_Name}</span>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <code className="text-xs text-zinc-400 bg-zinc-900 px-2 py-1 rounded border border-zinc-800">
-                          {company.Company_ID}
-                        </code>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-2 text-zinc-400 text-sm">
-                          <MapPin className="w-4 h-4 text-zinc-500" />
-                          {company.Location}
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <a 
-                          href={`mailto:${company.HR_Email}`} 
-                          className="flex items-center gap-2 text-indigo-400 hover:text-indigo-300 text-sm transition-colors w-fit bg-indigo-500/5 hover:bg-indigo-500/10 px-3 py-1.5 rounded-lg border border-transparent hover:border-indigo-500/20"
+              <tbody className="divide-y divide-[#EEF2F6]">
+                {companies.map((c) => (
+                  <tr key={c.Company_ID} className="hover:bg-[#F8FAFC]">
+                    <td className="px-4 py-3 font-mono-data text-[12px] text-[#64748B]">#{c.Company_ID}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-[#111827]">{c.Company_Name}</div>
+                      {c.Website && (
+                        <a
+                          href={c.Website}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[12px] text-[#1B365D] hover:underline"
                         >
-                          <Mail className="w-4 h-4" />
-                          {company.HR_Email}
+                          {c.Website.replace(/^https?:\/\//, "")}
+                          <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
                         </a>
-                      </td>
-                    </motion.tr>
-                  ))
-                )}
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-[#475569]">{c.Industry || "—"}</td>
+                    <td className="px-4 py-3 text-[#475569]">{c.Location || "—"}</td>
+                    <td className="px-4 py-3 font-mono-data text-[12.5px] text-[#475569]">{c.HR_Email || "—"}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(c)}
+                        className="inst-btn-danger py-1 px-2 text-[12px]"
+                        title="Delete company"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
+          )}
+        </div>
+      </div>
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
+          <div className="inst-card w-full max-w-[460px] p-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#DDE2E9] mb-4">
+              <h3 className="text-[16px] font-semibold text-[#111827]">Register Company</h3>
+              <button type="button" onClick={() => setModalOpen(false)}>
+                <X className="w-4 h-4 text-[#64748B]" strokeWidth={1.75} />
+              </button>
+            </div>
+            <form onSubmit={handleAdd} className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Company Name</label>
+                <input
+                  type="text"
+                  required
+                  value={form.company_name}
+                  onChange={(e) => setForm({ ...form, company_name: e.target.value })}
+                  className="inst-input"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Industry</label>
+                  <input
+                    type="text"
+                    value={form.industry}
+                    onChange={(e) => setForm({ ...form, industry: e.target.value })}
+                    placeholder="FinTech, SaaS..."
+                    className="inst-input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Location</label>
+                  <input
+                    type="text"
+                    value={form.location}
+                    onChange={(e) => setForm({ ...form, location: e.target.value })}
+                    placeholder="Bengaluru"
+                    className="inst-input"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Website</label>
+                <input
+                  type="url"
+                  value={form.website}
+                  onChange={(e) => setForm({ ...form, website: e.target.value })}
+                  placeholder="https://company.com/careers"
+                  className="inst-input"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">HR Email</label>
+                <input
+                  type="email"
+                  value={form.hr_email}
+                  onChange={(e) => setForm({ ...form, hr_email: e.target.value })}
+                  placeholder="careers@company.com"
+                  className="inst-input"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <button type="button" onClick={() => setModalOpen(false)} className="inst-btn-secondary">Cancel</button>
+                <button type="submit" disabled={saving} className="inst-btn-primary">
+                  {saving ? "Saving..." : "Register"}
+                </button>
+              </div>
+            </form>
           </div>
-        </motion.div>
-      </main>
-    </div>
+        </div>
+      )}
+    </Layout>
   );
 }

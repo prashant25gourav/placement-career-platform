@@ -65,7 +65,7 @@ export default function Login() {
         localStorage.setItem("adminToken", token);
         localStorage.setItem("role", "admin");
         localStorage.setItem("faculty", JSON.stringify(faculty || {}));
-        navigate("/admin", { replace: true });
+        navigate("/admin/dashboard", { replace: true });
       }
     } catch (err) {
       setError(err.message || "Authentication failed. Verify your credentials.");

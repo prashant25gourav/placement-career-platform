@@ -1,184 +1,243 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { AlertCircle, Search } from "lucide-react";
+import Layout from "../../components/Layout";
 import api from "../../api";
-import { motion } from "framer-motion";
-import { 
-  LayoutDashboard, CheckSquare, FileText, Briefcase, Users, Building2, 
-  LogOut, ShieldCheck, Mail, BookOpen, GraduationCap, UserCircle2
-} from "lucide-react";
+
+function tierBadge(tier) {
+  if (tier === "Super Dream") return "tier-super-dream";
+  if (tier === "Dream") return "tier-dream";
+  if (tier === "Standard") return "tier-standard";
+  return "badge-neutral";
+}
+
+function countSkills(raw) {
+  if (!raw) return 0;
+  return String(raw)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean).length;
+}
 
 export default function StudentDirectory() {
-  const navigate = useNavigate();
   const [students, setStudents] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [filters, setFilters] = useState({
+    search: "",
+    branch: "ALL",
+    batch_year: "",
+    min_cgpa: "",
+    max_backlogs: "",
+    tier: "all",
+  });
 
-  const load = () => {
+  const loadStudents = async (activeFilters = filters) => {
     setLoading(true);
-    api
-      .getStudents()
-      .then((res) => {
-        setStudents(res.data || []);
-      })
-      .catch((err) => alert("Failed to load students: " + err.message))
-      .finally(() => setLoading(false));
+    setError("");
+    try {
+      const res = await api.getStudents(activeFilters);
+      setStudents(res.data || []);
+    } catch (err) {
+      setError(err.message || "Failed to load student directory.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
-    load();
+    loadStudents(filters);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const getCgpaStyle = (cgpa) => {
-    if (cgpa >= 8.5) return "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
-    if (cgpa >= 7.0) return "bg-amber-500/10 text-amber-400 border-amber-500/20";
-    return "bg-red-500/10 text-red-400 border-red-500/20";
+  const handleApplyFilters = (e) => {
+    e.preventDefault();
+    loadStudents(filters);
+  };
+
+  const handleReset = () => {
+    const clean = {
+      search: "",
+      branch: "ALL",
+      batch_year: "",
+      min_cgpa: "",
+      max_backlogs: "",
+      tier: "all",
+    };
+    setFilters(clean);
+    loadStudents(clean);
   };
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex overflow-hidden selection:bg-purple-500/30">
-      <div className="fixed top-[-20%] left-[-10%] w-[40%] h-[40%] bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="fixed bottom-[-20%] right-[-10%] w-[40%] h-[40%] bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none" />
+    <Layout
+      title="Talent Directory"
+      subtitle="Faceted search across verified student academic records, skills, and placement tiers"
+      requiredRole="admin"
+    >
+      {error && (
+        <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] text-[13px] flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+          <span>{error}</span>
+        </div>
+      )}
 
-      {/* Sidebar Navigation */}
-      <aside className="w-64 glass border-r border-zinc-800/50 flex flex-col z-20 relative backdrop-blur-2xl bg-zinc-950/50">
-        <div className="p-8 flex items-center gap-3 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-gradient-premium flex items-center justify-center shadow-lg shadow-purple-500/20">
-            <ShieldCheck className="w-5 h-5 text-white" />
+      {/* Faceted Filter Bar */}
+      <form onSubmit={handleApplyFilters} className="inst-card p-4 mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-end">
+        <div className="lg:col-span-2">
+          <label className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] mb-1">
+            Keyword (Name, USN, Skill)
+          </label>
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
+            <input
+              type="text"
+              value={filters.search}
+              onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+              placeholder="e.g., 1RN22CS, Python"
+              className="inst-input pl-8 py-1.5 text-[13px]"
+            />
           </div>
-          <h2 className="text-xl font-bold tracking-tight">Internexus</h2>
         </div>
 
-        <nav className="flex-1 px-4 flex flex-col gap-1 overflow-y-auto">
-          <div className="px-4 text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-2 mt-4">Core Modules</div>
-          <button onClick={() => navigate("/admin")} className="flex items-center gap-3 w-full px-4 py-3 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-xl font-medium transition-all group">
-            <LayoutDashboard className="w-5 h-5 group-hover:scale-110 transition-transform" /> Analytics Hub
-          </button>
-          <button onClick={() => navigate("/verify-applications")} className="flex items-center gap-3 w-full px-4 py-3 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-xl font-medium transition-all group">
-            <CheckSquare className="w-5 h-5 group-hover:scale-110 transition-transform" /> Verify Applications
-          </button>
-          <button onClick={() => navigate("/review-reports")} className="flex items-center gap-3 w-full px-4 py-3 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-xl font-medium transition-all group">
-            <FileText className="w-5 h-5 group-hover:scale-110 transition-transform" /> Review Reports
-          </button>
-          <button onClick={() => navigate("/manage-internships")} className="flex items-center gap-3 w-full px-4 py-3 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-xl font-medium transition-all group">
-            <Briefcase className="w-5 h-5 group-hover:scale-110 transition-transform" /> Manage Internships
-          </button>
-          
-          <div className="px-4 text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-2 mt-6">Directories</div>
-          <button className="flex items-center gap-3 w-full px-4 py-3 bg-purple-500/10 text-purple-400 rounded-xl font-medium border border-purple-500/20 transition-all shadow-inner shadow-purple-500/10">
-            <Users className="w-5 h-5" /> Student Directory
-          </button>
-          <button onClick={() => navigate("/companies-directory")} className="flex items-center gap-3 w-full px-4 py-3 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-xl font-medium transition-all group">
-            <Building2 className="w-5 h-5 group-hover:scale-110 transition-transform" /> Company Directory
-          </button>
-        </nav>
+        <div>
+          <label className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] mb-1">Branch</label>
+          <select
+            value={filters.branch}
+            onChange={(e) => setFilters({ ...filters, branch: e.target.value })}
+            className="inst-input py-1.5 text-[13px]"
+          >
+            <option value="ALL">All</option>
+            <option value="CSE">CSE</option>
+            <option value="ISE">ISE</option>
+            <option value="AIML">AIML</option>
+            <option value="DS">DS</option>
+            <option value="ECE">ECE</option>
+            <option value="CSE-CY">CSE-CY</option>
+          </select>
+        </div>
 
-        <div className="p-4">
-          <button onClick={() => { localStorage.removeItem("adminToken"); navigate("/"); }} className="flex items-center gap-3 w-full px-4 py-3 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl font-medium transition-all border border-transparent hover:border-red-500/20">
-            <LogOut className="w-5 h-5" /> Secure Logout
+        <div>
+          <label className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] mb-1">Batch</label>
+          <input
+            type="number"
+            value={filters.batch_year}
+            onChange={(e) => setFilters({ ...filters, batch_year: e.target.value })}
+            placeholder="2026"
+            className="inst-input py-1.5 text-[13px] font-mono-data"
+          />
+        </div>
+
+        <div>
+          <label className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] mb-1">Min CGPA</label>
+          <input
+            type="number"
+            step="0.1"
+            min="0"
+            max="10"
+            value={filters.min_cgpa}
+            onChange={(e) => setFilters({ ...filters, min_cgpa: e.target.value })}
+            placeholder="7.5"
+            className="inst-input py-1.5 text-[13px] font-mono-data"
+          />
+        </div>
+
+        <div>
+          <label className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] mb-1">Max BL / Tier</label>
+          <div className="flex gap-1.5">
+            <input
+              type="number"
+              min="0"
+              value={filters.max_backlogs}
+              onChange={(e) => setFilters({ ...filters, max_backlogs: e.target.value })}
+              placeholder="BL"
+              className="inst-input w-14 py-1.5 text-[13px] font-mono-data"
+            />
+            <select
+              value={filters.tier}
+              onChange={(e) => setFilters({ ...filters, tier: e.target.value })}
+              className="inst-input py-1.5 text-[12px]"
+            >
+              <option value="all">All</option>
+              <option value="unplaced">None</option>
+              <option value="Standard">Standard</option>
+              <option value="Dream">Dream</option>
+              <option value="Super Dream">Super Dream</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex gap-2">
+          <button type="submit" className="inst-btn-primary py-1.5 px-3 text-[13px] flex-1">
+            Filter
+          </button>
+          <button type="button" onClick={handleReset} className="inst-btn-secondary py-1.5 px-2.5 text-[12.5px]">
+            Reset
           </button>
         </div>
-      </aside>
+      </form>
 
-      {/* Main Content */}
-      <main className="flex-1 overflow-y-auto p-8 lg:p-12 z-10 relative">
-        <motion.header 
-          initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: "easeOut" }}
-          className="mb-12 border-b border-zinc-800/50 pb-8"
-        >
-          <h1 className="text-4xl font-bold mb-3 tracking-tight">Student Directory</h1>
-          <p className="text-zinc-400 font-medium">View all registered students, their skills, and academic performance.</p>
-        </motion.header>
+      <div className="text-[12.5px] text-[#64748B] mb-2">
+        Showing <strong className="font-mono-data text-[#111827]">{students.length}</strong> student record(s)
+      </div>
 
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="glass-card p-0 overflow-hidden">
-          <div className="p-6 border-b border-zinc-800/50 bg-zinc-900/30 flex items-center justify-between">
-            <h3 className="text-lg font-bold">Registered Scholars</h3>
-            <span className="text-xs font-semibold text-indigo-400 bg-indigo-500/10 px-3 py-1 rounded-full border border-indigo-500/20">
-              {students.length} Accounts
-            </span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+      {/* Table */}
+      <div className="inst-card overflow-hidden">
+        <div className="overflow-x-auto">
+          {loading ? (
+            <div className="p-8 text-center text-[13px] text-[#64748B]">Loading students...</div>
+          ) : students.length === 0 ? (
+            <div className="p-8 text-center text-[13px] text-[#64748B]">No students match the selected filters.</div>
+          ) : (
+            <table className="w-full text-left border-collapse text-[13.5px]">
               <thead>
-                <tr className="border-b border-zinc-800/50 bg-zinc-950/30">
-                  <th className="p-4 text-xs font-semibold text-zinc-400 uppercase tracking-wider">Student Profile</th>
-                  <th className="p-4 text-xs font-semibold text-zinc-400 uppercase tracking-wider">Department</th>
-                  <th className="p-4 text-xs font-semibold text-zinc-400 uppercase tracking-wider">Contact</th>
-                  <th className="p-4 text-xs font-semibold text-zinc-400 uppercase tracking-wider">Skills</th>
-                  <th className="p-4 text-xs font-semibold text-zinc-400 uppercase tracking-wider">Academic CGPA</th>
+                <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">USN</th>
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Student</th>
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Branch / Batch</th>
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">CGPA</th>
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Backlogs</th>
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Skills</th>
+                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Offer Tier</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/50">
-                {loading ? (
-                  <tr>
-                    <td colSpan={5} className="p-8 text-center text-zinc-500">
-                      <div className="flex items-center justify-center gap-3">
-                        <span className="w-5 h-5 border-2 border-zinc-500/30 border-t-zinc-500 rounded-full animate-spin" />
-                        Fetching records...
-                      </div>
-                    </td>
-                  </tr>
-                ) : students.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="p-12 text-center text-zinc-500">
-                      <UserCircle2 className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                      <p className="text-sm">No student accounts registered yet.</p>
-                    </td>
-                  </tr>
-                ) : (
-                  students.map((student, i) => (
-                    <motion.tr 
-                      initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * i }}
-                      key={student.Student_ID || i}
-                      className="hover:bg-zinc-800/20 transition-colors group"
-                    >
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-400 border border-zinc-700 font-bold uppercase">
-                            {student.Name ? student.Name[0] : "?"}
-                          </div>
-                          <div>
-                            <div className="font-bold text-zinc-200">{student.Name}</div>
-                            <div className="text-xs text-zinc-500 font-mono">ID: {student.Student_ID}</div>
-                          </div>
-                        </div>
+              <tbody className="divide-y divide-[#EEF2F6]">
+                {students.map((s) => {
+                  const skillsCount = countSkills(s.Skills);
+                  const tierLabel = s.Highest_Offer_Tier && s.Highest_Offer_Tier !== "None" ? s.Highest_Offer_Tier : "Unplaced";
+                  return (
+                    <tr key={s.Student_ID} className="hover:bg-[#F8FAFC]">
+                      <td className="px-4 py-3 font-mono-data text-[12.5px] font-medium text-[#1B365D] whitespace-nowrap">
+                        {s.USN || "—"}
                       </td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-2 text-zinc-300 text-sm">
-                          <BookOpen className="w-4 h-4 text-zinc-500" />
-                          {student.Dept}
-                        </div>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-[#111827]">{s.Name}</div>
+                        <div className="text-[12px] text-[#64748B]">{s.Email}</div>
                       </td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-2 text-zinc-400 text-sm">
-                          <Mail className="w-4 h-4" />
-                          {student.Email}
-                        </div>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className="font-medium text-[#111827]">{s.Dept}</span>
+                        <span className="font-mono-data text-[12px] text-[#64748B] ml-2">{s.Batch_Year || "—"}</span>
                       </td>
-                      <td className="p-4">
-                        <div className="flex flex-wrap gap-1 max-w-[200px]">
-                          {student.Skills ? student.Skills.split(',').map((skill, idx) => (
-                            <span key={idx} className="bg-zinc-800/80 text-zinc-300 px-2 py-0.5 rounded text-xs border border-zinc-700/50">
-                              {skill.trim()}
-                            </span>
-                          )) : <span className="text-zinc-600 text-xs italic">Unspecified</span>}
-                        </div>
+                      <td className="px-4 py-3 text-right font-mono-data font-semibold text-[#111827]">
+                        {s.CGPA != null ? Number(s.CGPA).toFixed(2) : "—"}
                       </td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-2">
-                          <GraduationCap className="w-4 h-4 text-zinc-500" />
-                          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${getCgpaStyle(student.CGPA)}`}>
-                            {student.CGPA}
-                          </span>
-                        </div>
+                      <td className="px-4 py-3 text-right font-mono-data text-[#475569]">
+                        {s.Active_Backlogs ?? 0}
                       </td>
-                    </motion.tr>
-                  ))
-                )}
+                      <td className="px-4 py-3 text-right font-mono-data text-[12.5px] text-[#475569]">
+                        {skillsCount}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className={`badge-base ${tierBadge(s.Highest_Offer_Tier)}`}>
+                          {tierLabel}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          </div>
-        </motion.div>
-      </main>
-    </div>
+          )}
+        </div>
+      </div>
+    </Layout>
   );
 }

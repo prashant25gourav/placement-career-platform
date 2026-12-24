@@ -3,13 +3,19 @@ import { NavLink, useNavigate } from "react-router-dom";
 import {
   Bell,
   Briefcase,
+  Building2,
+  CalendarClock,
   Check,
+  ClipboardCheck,
   FileText,
   FileUp,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
+  ShieldCheck,
   User,
+  Users,
   X,
 } from "lucide-react";
 import api, { clearSession, getStoredToken, getStoredUser } from "../api";
@@ -20,6 +26,18 @@ const STUDENT_NAV = [
   { to: "/student/resumes", label: "Resume Vault", icon: FileText },
   { to: "/student/profile", label: "Profile & Verification", icon: User },
   { to: "/student/reports", label: "Internship Reports", icon: FileUp },
+];
+
+const ADMIN_NAV = [
+  { to: "/admin/dashboard", label: "Analytics Hub", icon: LayoutDashboard },
+  { to: "/admin/verifications", label: "Verification Queue", icon: ShieldCheck },
+  { to: "/admin/drives", label: "Manage Drives", icon: Briefcase },
+  { to: "/admin/applications", label: "Applications", icon: ClipboardCheck },
+  { to: "/admin/interviews", label: "Interview Allocator", icon: CalendarClock },
+  { to: "/admin/students", label: "Talent Directory", icon: Users },
+  { to: "/admin/companies", label: "Companies", icon: Building2 },
+  { to: "/admin/reports", label: "Review Reports", icon: FileUp },
+  { to: "/admin/broadcasts", label: "Broadcasts", icon: Megaphone },
 ];
 
 function getInitials(name) {
@@ -103,7 +121,7 @@ export default function Layout({ title, subtitle, requiredRole = "student", navI
     navigate("/", { replace: true });
   };
 
-  const items = navItems || STUDENT_NAV;
+  const items = navItems || (requiredRole === "admin" ? ADMIN_NAV : STUDENT_NAV);
   const displayName = (user && user.Name) || (role === "admin" ? "Coordinator" : "Student");
   const displayMeta =
     role === "student"

@@ -242,22 +242,89 @@ export const downloadReport = async (reportId) => {
   return res;
 };
 
-// --- Admin Compatibility Exports (refreshed in Phase 2B) ---
+// --- Admin Portal APIs ---
 export const getApplications = () => apiFetch("/applications");
 export const updateApplicationStatus = (payload, token = null) =>
   apiFetch("/update-status", { method: "PUT", body: JSON.stringify(payload) }, { overrideToken: token });
+
 export const analyticsSummary = (token = null) =>
   apiFetch("/analytics/summary", {}, { overrideToken: token });
 export const analyticsRecentActivities = (token = null) =>
   apiFetch("/analytics/recent-activities", {}, { overrideToken: token });
 export const analyticsAppStatus = (token = null) =>
   apiFetch("/analytics/applications/status-breakdown", {}, { overrideToken: token });
-export const getStudents = () => apiFetch("/students");
+export const analyticsBranchBreakdown = () =>
+  apiFetch("/analytics/branch-breakdown");
+export const analyticsCompanyBreakdown = () =>
+  apiFetch("/analytics/company-breakdown");
+export const analyticsSkillRadar = (limit = 12) =>
+  apiFetch(`/analytics/skill-radar?limit=${limit}`);
+export const analyticsDriveFunnel = (driveId) =>
+  apiFetch(`/analytics/funnel/${driveId}`);
+export const getAuditFeed = (params = {}) => {
+  const qs = new URLSearchParams(
+    Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""))
+  ).toString();
+  return apiFetch(`/admin/audit-feed${qs ? `?${qs}` : ""}`);
+};
+export const exportAnalyticsReport = (format, type) =>
+  downloadAuthenticatedFile(
+    `/analytics/export?format=${encodeURIComponent(format)}&type=${encodeURIComponent(type)}`,
+    `rnsit_placement_${type}.${format}`
+  );
+
+// Admin Verifications Queue
+export const adminListAcademicVerifications = (status = "Pending") =>
+  apiFetch(`/admin/verifications/academics${status ? `?status=${encodeURIComponent(status)}` : ""}`);
+export const adminReviewAcademicVerification = (reqId, payload) =>
+  apiFetch(`/admin/verifications/academics/${reqId}`, { method: "PATCH", body: JSON.stringify(payload) });
+
+export const adminListResumes = (status = "Pending") =>
+  apiFetch(`/admin/verifications/resumes${status ? `?status=${encodeURIComponent(status)}` : ""}`);
+export const adminReviewResume = (resumeId, payload) =>
+  apiFetch(`/admin/verifications/resumes/${resumeId}`, { method: "PATCH", body: JSON.stringify(payload) });
+
+export const adminReviewOffer = (offerId, payload) =>
+  apiFetch(`/admin/offers/${offerId}`, { method: "PATCH", body: JSON.stringify(payload) });
+
+// Faceted Student Directory
+export const getStudents = (params = {}) => {
+  const qs = new URLSearchParams(
+    Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== "all" && v !== "ALL"))
+  ).toString();
+  return apiFetch(`/students${qs ? `?${qs}` : ""}`);
+};
+
+// Companies
 export const getCompanies = () => apiFetch("/companies");
+export const addCompany = (payload) =>
+  apiFetch("/companies", { method: "POST", body: JSON.stringify(payload) });
+export const deleteCompany = (id) =>
+  apiFetch(`/companies/${id}`, { method: "DELETE" });
+
+// Drives & Eligibility Inspector
 export const addInternship = (payload, token = null) =>
   apiFetch("/add-internship", { method: "POST", body: JSON.stringify(payload) }, { overrideToken: token });
+export const updateInternship = (id, payload) =>
+  apiFetch(`/internships/${id}`, { method: "PUT", body: JSON.stringify(payload) });
 export const deleteInternship = (id, token = null) =>
   apiFetch(`/delete-internship/${id}`, { method: "DELETE" }, { overrideToken: token });
+export const getDriveEligibility = (driveId, recompute = false) =>
+  apiFetch(`/drives/${driveId}/eligibility${recompute ? "?recompute=true" : ""}`);
+
+// Interview Allocator
+export const allocateInterviews = (payload) =>
+  apiFetch("/interviews/allocate", { method: "POST", body: JSON.stringify(payload) });
+export const deleteInterviewSlot = (slotId) =>
+  apiFetch(`/interviews/${slotId}`, { method: "DELETE" });
+
+// Broadcasts
+export const sendBroadcast = (payload) =>
+  apiFetch("/admin/notifications/broadcast", { method: "POST", body: JSON.stringify(payload) });
+
+// Report file download (authenticated)
+export const downloadReportFile = (reportId, filename = `report_${reportId}.pdf`) =>
+  downloadAuthenticatedFile(`/reports/${reportId}/download`, filename);
 
 export default {
   API_BASE_URL,
@@ -301,8 +368,27 @@ export default {
   analyticsSummary,
   analyticsRecentActivities,
   analyticsAppStatus,
+  analyticsBranchBreakdown,
+  analyticsCompanyBreakdown,
+  analyticsSkillRadar,
+  analyticsDriveFunnel,
+  getAuditFeed,
+  exportAnalyticsReport,
+  adminListAcademicVerifications,
+  adminReviewAcademicVerification,
+  adminListResumes,
+  adminReviewResume,
+  adminReviewOffer,
   getStudents,
   getCompanies,
+  addCompany,
+  deleteCompany,
   addInternship,
+  updateInternship,
   deleteInternship,
+  getDriveEligibility,
+  allocateInterviews,
+  deleteInterviewSlot,
+  sendBroadcast,
+  downloadReportFile,
 };
