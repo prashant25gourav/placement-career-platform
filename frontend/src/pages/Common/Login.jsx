@@ -1,247 +1,489 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../../api";
-import { motion, AnimatePresence } from "framer-motion";
-import { Activity, GraduationCap, Briefcase, ChevronRight, Lock, User, Mail, CheckCircle2 } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail } from "lucide-react";
+import api, { clearSession } from "../../api";
+
+const INITIAL_REGISTER = {
+  usn: "",
+  name: "",
+  dept: "CSE",
+  semester: "7",
+  batch_year: "2026",
+  email: "",
+  phone: "",
+  cgpa: "",
+  active_backlogs: "0",
+  skills: "",
+  password: "",
+};
 
 export default function Login() {
   const navigate = useNavigate();
-
-  const [role, setRole] = useState("student");
-  const [isRegistering, setIsRegistering] = useState(false);
+  const [role, setRole] = useState("student"); // "student" | "admin"
+  const [mode, setMode] = useState("login"); // "login" | "register"
   const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
-  const [dept, setDept] = useState("Computer Science");
-  const [cgpa, setCgpa] = useState("");
   const [password, setPassword] = useState("");
+  const [regForm, setRegForm] = useState(INITIAL_REGISTER);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
-  const handleSubmit = (e) => {
+  const fillDemo = (targetRole) => {
+    setError("");
+    setNotice("");
+    setMode("login");
+    if (targetRole === "student") {
+      setRole("student");
+      setEmail("rahul.sharma@rnsit.ac.in");
+      setPassword("password123");
+    } else {
+      setRole("admin");
+      setEmail("ramesh.kumar@rnsit.ac.in");
+      setPassword("admin123");
+    }
+  };
+
+  const handleLogin = async (e) => {
     e.preventDefault();
+    setError("");
+    setNotice("");
     setLoading(true);
+    try {
+      clearSession();
+      if (role === "student") {
+        const res = await api.loginStudent({ email, password });
+        const { student, token } = res.data;
+        localStorage.setItem("token", token);
+        localStorage.setItem("studentToken", token);
+        localStorage.setItem("role", "student");
+        localStorage.setItem("student", JSON.stringify(student));
+        navigate("/student/dashboard", { replace: true });
+      } else {
+        const res = await api.loginFaculty({ email, password });
+        const { faculty, token } = res.data;
+        localStorage.setItem("token", token);
+        localStorage.setItem("adminToken", token);
+        localStorage.setItem("role", "admin");
+        localStorage.setItem("faculty", JSON.stringify(faculty || {}));
+        navigate("/admin", { replace: true });
+      }
+    } catch (err) {
+      setError(err.message || "Authentication failed. Verify your credentials.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    if (role === "student") {
-      const payload = { email, password };
-      const doLogin = async () => {
-        try {
-          if (isRegistering) {
-            await api.registerStudent({ name, dept, email, cgpa, password });
-          }
-          const res = await api.loginStudent(payload);
-          const student = res.data.student;
-          const token = res.data.token;
-          localStorage.setItem("student", JSON.stringify(student));
-          localStorage.setItem(
-            "activeStudent",
-            JSON.stringify({
-              studentName: student.Name,
-              studentDept: student.Dept,
-              studentCgpa: student.CGPA,
-            }),
-          );
-          if (token) localStorage.setItem("studentToken", token);
-          navigate("/student", { state: student });
-        } catch (err) {
-          alert("Auth error: " + err.message);
-        } finally {
-          setLoading(false);
-        }
-      };
-      doLogin();
-    } else if (role === "faculty") {
-      const payload = { email, password };
-      const doLogin = async () => {
-        try {
-          if (isRegistering) {
-            await api.registerFaculty({ name, dept, email, password });
-          }
-          const res = await api.loginFaculty(payload);
-          const faculty = res.data.faculty;
-          const token = res.data.token;
-          localStorage.setItem("faculty", JSON.stringify(faculty));
-          if (token) localStorage.setItem("adminToken", token);
-          navigate("/admin");
-        } catch (err) {
-          alert("Admin auth failed: " + err.message);
-        } finally {
-          setLoading(false);
-        }
-      };
-      doLogin();
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+    setLoading(true);
+    try {
+      await api.registerStudent({
+        ...regForm,
+        semester: regForm.semester ? Number(regForm.semester) : null,
+        batch_year: regForm.batch_year ? Number(regForm.batch_year) : 2026,
+        cgpa: regForm.cgpa !== "" ? Number(regForm.cgpa) : null,
+        active_backlogs: Number(regForm.active_backlogs || 0),
+      });
+      setNotice("Student account created. Sign in with your registered email and password.");
+      setEmail(regForm.email);
+      setPassword("");
+      setRegForm(INITIAL_REGISTER);
+      setMode("login");
+    } catch (err) {
+      setError(err.message || "Registration failed.");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-[#fafafa] flex overflow-hidden relative selection:bg-indigo-500/30" style={{ perspective: "1000px" }}>
-      {/* Background Glows */}
-      <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-indigo-600/30 rounded-full blur-[150px] pointer-events-none" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-cyan-600/30 rounded-full blur-[150px] pointer-events-none" />
-
-      {/* Left Column: 3D Hero Showcase */}
-      <div className="hidden lg:flex flex-1 flex-col justify-center px-16 xl:px-24 relative z-10" style={{ transformStyle: "preserve-3d" }}>
-        <motion.div
-          initial={{ opacity: 0, rotateY: -15, z: -100 }}
-          animate={{ opacity: 1, rotateY: 0, z: 0 }}
-          transition={{ duration: 1, ease: "easeOut" }}
-          style={{ transformStyle: "preserve-3d" }}
-        >
+    <div className="min-h-screen bg-[#F6F7F9] flex flex-col lg:flex-row">
+      {/* Left institutional panel */}
+      <div className="lg:w-[44%] bg-[#1B365D] text-white p-8 lg:p-12 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-[#132744]">
+        <div>
           <div className="flex items-center gap-3 mb-10">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-premium flex items-center justify-center shadow-lg shadow-indigo-500/40">
-              <Activity className="text-white w-6 h-6" />
+            <div className="w-9 h-9 rounded-[6px] bg-white text-[#1B365D] font-mono-data text-[13px] font-semibold flex items-center justify-center">
+              RN
             </div>
-            <h1 className="text-3xl font-bold tracking-tight">Internexus</h1>
+            <div>
+              <div className="text-[14px] font-semibold leading-tight">
+                RNS Institute of Technology
+              </div>
+              <div className="text-[12px] text-[#CBD5E1] leading-tight">
+                Training &amp; Placement Office
+              </div>
+            </div>
           </div>
 
-          <h2 className="text-5xl xl:text-7xl font-bold tracking-tight leading-[1.1] mb-6 drop-shadow-2xl">
-            Smart Internship <br /> Management <br />
-            <span className="text-gradient">for Modern Campuses</span>
-          </h2>
-
-          <p className="text-xl text-zinc-400 mb-12 max-w-xl leading-relaxed">
-            Manage internships, applications, reports, and analytics in one intelligent, premium platform designed for the future of education.
+          <h1 className="text-[26px] lg:text-[32px] font-semibold tracking-[-0.02em] leading-tight max-w-[420px]">
+            Placement &amp; Career Intelligence Platform
+          </h1>
+          <p className="mt-4 text-[14px] text-[#CBD5E1] leading-relaxed max-w-[440px]">
+            Centralized portal for verified academic records, multi-resume version control,
+            automated drive eligibility checks, skill-gap diagnostics, and interview scheduling.
           </p>
 
-          <div className="flex gap-6 max-w-2xl relative">
-            {/* 3D Floating Elements */}
-            <motion.div 
-              animate={{ y: [0, -10, 0] }}
-              transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-              className="glass-card flex-1 flex flex-col gap-3 relative shadow-[0_20px_50px_rgba(99,102,241,0.2)] border-indigo-500/30 bg-zinc-900/80"
-              style={{ transform: "translateZ(50px)" }}
-            >
-              <div className="bg-indigo-500/20 w-fit p-3 rounded-xl border border-indigo-500/30">
-                <GraduationCap className="w-6 h-6 text-indigo-400" />
+          <div className="mt-8 border-t border-white/15 pt-6 grid grid-cols-2 gap-4 max-w-[420px]">
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-[#94A3B8] font-semibold">
+                Tier Policy
               </div>
-              <h3 className="font-semibold text-lg text-zinc-100">Student Hub</h3>
-              <p className="text-sm text-zinc-400">One-click applications & seamless reporting.</p>
-            </motion.div>
-            
-            <motion.div 
-              animate={{ y: [0, -15, 0] }}
-              transition={{ repeat: Infinity, duration: 5, ease: "easeInOut", delay: 1 }}
-              className="glass-card flex-1 flex flex-col gap-3 relative shadow-[0_20px_50px_rgba(34,211,238,0.2)] border-cyan-500/30 bg-zinc-900/80"
-              style={{ transform: "translateZ(30px)" }}
-            >
-              <div className="bg-cyan-500/20 w-fit p-3 rounded-xl border border-cyan-500/30">
-                <Briefcase className="w-6 h-6 text-cyan-400" />
+              <div className="mt-1 text-[13px] text-white">Standard / Dream / Super Dream</div>
+            </div>
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-[#94A3B8] font-semibold">
+                Verification Gate
               </div>
-              <h3 className="font-semibold text-lg text-zinc-100">Admin Portal</h3>
-              <p className="text-sm text-zinc-400">Intelligent analytics & effortless verification.</p>
-            </motion.div>
+              <div className="mt-1 text-[13px] text-white">TPO-approved academics &amp; resumes</div>
+            </div>
           </div>
-        </motion.div>
+        </div>
+
+        <div className="mt-10 border border-white/15 rounded-[8px] bg-[#132744] p-4 max-w-[440px]">
+          <div className="text-[11px] uppercase tracking-wider text-[#CBD5E1] font-semibold mb-2.5">
+            Evaluation Demo Accounts
+          </div>
+          <div className="space-y-2 text-[12.5px]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[#E2E8F0] font-medium">Student</div>
+                <div className="font-mono-data text-[11.5px] text-[#94A3B8] truncate">
+                  rahul.sharma@rnsit.ac.in / password123
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => fillDemo("student")}
+                className="shrink-0 px-2.5 py-1 text-[11.5px] font-medium rounded-[6px] border border-white/25 text-white hover:bg-white/10"
+              >
+                Use
+              </button>
+            </div>
+            <div className="border-t border-white/10 pt-2 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[#E2E8F0] font-medium">Coordinator / Admin</div>
+                <div className="font-mono-data text-[11.5px] text-[#94A3B8] truncate">
+                  ramesh.kumar@rnsit.ac.in / admin123
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => fillDemo("admin")}
+                className="shrink-0 px-2.5 py-1 text-[11.5px] font-medium rounded-[6px] border border-white/25 text-white hover:bg-white/10"
+              >
+                Use
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Right Column: 3D Auth Modal */}
-      <div className="flex-1 flex items-center justify-center p-6 relative z-10 w-full" style={{ perspective: "1500px" }}>
-        <motion.div
-          initial={{ opacity: 0, rotateY: 20, scale: 0.9, z: -50 }}
-          animate={{ opacity: 1, rotateY: 0, scale: 1, z: 0 }}
-          transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
-          className="w-full max-w-md relative"
-          style={{ transformStyle: "preserve-3d" }}
-        >
-          {/* 3D Glass Layer behind */}
-          <div className="absolute inset-0 bg-indigo-500/5 rounded-2xl blur-xl translate-x-4 translate-y-4 -z-10" />
+      {/* Right auth card */}
+      <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
+        <div className="w-full max-w-[440px] inst-card p-6 lg:p-8">
+          <div className="mb-5">
+            <h2 className="text-[20px] font-semibold tracking-[-0.01em] text-[#111827]">
+              {mode === "register" ? "Student Registration" : "Sign in to Portal"}
+            </h2>
+            <p className="text-[13.5px] text-[#475569] mt-1">
+              {mode === "register"
+                ? "Create your student record to access active placement drives."
+                : "Select your account type and enter institutional credentials."}
+            </p>
+          </div>
 
-          <div className="glass-card border border-zinc-800/80 bg-zinc-950/60 p-8 shadow-2xl relative overflow-hidden backdrop-blur-2xl">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-premium opacity-80" />
-            
-            <div className="mb-8 text-center">
-              <h2 className="text-2xl font-bold mb-2 text-white">Welcome to Internexus</h2>
-              <p className="text-zinc-400 text-sm">Authenticate your session to continue</p>
-            </div>
-
-            <div className="flex p-1 bg-zinc-900 rounded-lg mb-6 border border-zinc-800">
-              <button
-                onClick={() => { setRole("student"); setIsRegistering(false); }}
-                className={`flex-1 py-2 text-sm font-semibold rounded-md transition-all ${
-                  role === "student" ? "bg-zinc-800 text-white shadow-lg shadow-black/50" : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                Student
-              </button>
-              <button
-                onClick={() => { setRole("faculty"); setIsRegistering(false); }}
-                className={`flex-1 py-2 text-sm font-semibold rounded-md transition-all ${
-                  role === "faculty" ? "bg-zinc-800 text-white shadow-lg shadow-black/50" : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                Faculty
-              </button>
-            </div>
-
-            <motion.div
-              key="auth-mode-toggle"
-              initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}
-              className="flex justify-center gap-6 border-b border-zinc-800/80 pb-4 mb-4"
+          {/* Role switch */}
+          <div className="grid grid-cols-2 p-1 bg-[#EEF2F6] border border-[#DDE2E9] rounded-[6px] mb-5">
+            <button
+              type="button"
+              onClick={() => {
+                setRole("student");
+                setError("");
+                setNotice("");
+              }}
+              className={`py-1.5 text-[13px] font-medium rounded-[4px] transition-colors ${
+                role === "student"
+                  ? "bg-white text-[#1B365D] border border-[#DDE2E9]"
+                  : "text-[#475569] hover:text-[#111827]"
+              }`}
             >
-              <button type="button" onClick={() => setIsRegistering(false)} className={`text-sm font-bold transition-colors ${!isRegistering ? "text-cyan-400" : "text-zinc-500 hover:text-zinc-300"}`}>
-                Sign In
-              </button>
-              <button type="button" onClick={() => setIsRegistering(true)} className={`text-sm font-bold transition-colors ${isRegistering ? "text-cyan-400" : "text-zinc-500 hover:text-zinc-300"}`}>
-                Register
-              </button>
-            </motion.div>
+              Student
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRole("admin");
+                setMode("login");
+                setError("");
+                setNotice("");
+              }}
+              className={`py-1.5 text-[13px] font-medium rounded-[4px] transition-colors ${
+                role === "admin"
+                  ? "bg-white text-[#1B365D] border border-[#DDE2E9]"
+                  : "text-[#475569] hover:text-[#111827]"
+              }`}
+            >
+              Coordinator / Admin
+            </button>
+          </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-              <AnimatePresence mode="popLayout">
-                {isRegistering && (
-                  <motion.div key="register-fields" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="flex flex-col gap-5">
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Full Legal Name</label>
-                      <div className="relative">
-                        <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                        <input type="text" required placeholder="John Doe" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-zinc-900/80 border border-zinc-700 rounded-lg py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all text-white" />
-                      </div>
-                    </div>
-                    <div className="flex gap-4">
-                      <div className="space-y-2 flex-1">
-                        <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Department</label>
-                        <select value={dept} onChange={(e) => setDept(e.target.value)} className="w-full bg-zinc-900/80 border border-zinc-700 rounded-lg py-2.5 px-4 text-sm focus:outline-none focus:border-cyan-500 transition-all appearance-none text-white">
-                          <option value="Computer Science">Computer Science</option>
-                          <option value="Information Science">Information Science</option>
-                          <option value="Electronics">Electronics</option>
-                        </select>
-                      </div>
-                      {role === "student" && (
-                        <div className="space-y-2 flex-1">
-                          <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">CGPA</label>
-                          <input type="number" step="0.01" min="0" max="10" required placeholder="9.15" value={cgpa} onChange={(e) => setCgpa(e.target.value)} className="w-full bg-zinc-900/80 border border-zinc-700 rounded-lg py-2.5 px-4 text-sm focus:outline-none focus:border-cyan-500 transition-all text-white" />
-                        </div>
-                      )}
-                    </div>
-                  </motion.div>
-                )}
+          {error && (
+            <div className="mb-4 px-3 py-2.5 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] text-[13px] flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+              <span>{error}</span>
+            </div>
+          )}
 
-                <motion.div key="email-field" layout className="space-y-2">
-                  <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">{role === "faculty" ? "Faculty Email" : "Student Email"}</label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                    <input type="email" required placeholder="name@university.edu" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-zinc-900/80 border border-zinc-700 rounded-lg py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-white" />
-                  </div>
-                </motion.div>
+          {notice && (
+            <div className="mb-4 px-3 py-2.5 rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] text-[#166534] text-[13px] flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+              <span>{notice}</span>
+            </div>
+          )}
 
-                <motion.div key="password-field" layout className="space-y-2">
-                  <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Passcode</label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                    <input type="password" required placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-zinc-900/80 border border-zinc-700 rounded-lg py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-white" />
-                  </div>
-                </motion.div>
-              </AnimatePresence>
+          {mode === "login" ? (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-[12px] font-semibold uppercase tracking-wider text-[#475569] mb-1.5">
+                  Email Address
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
+                  <input
+                    type="text"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={role === "student" ? "name@rnsit.ac.in" : "coordinator@rnsit.ac.in"}
+                    className="inst-input pl-9"
+                  />
+                </div>
+              </div>
 
-              <button type="submit" disabled={loading} className="mt-6 w-full flex items-center justify-center gap-2 bg-gradient-premium hover:opacity-90 text-white py-3 px-4 rounded-lg font-bold transition-all hover:scale-[1.02] shadow-[0_10px_20px_rgba(99,102,241,0.3)] disabled:opacity-50">
-                {loading ? <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <>{isRegistering ? "Register Account" : "Access Dashboard"} <ChevronRight className="w-5 h-5" /></>}
+              <div>
+                <label className="block text-[12px] font-semibold uppercase tracking-wider text-[#475569] mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter password"
+                    className="inst-input pl-9"
+                  />
+                </div>
+              </div>
+
+              <button type="submit" disabled={loading} className="inst-btn-primary w-full py-2.5">
+                {loading ? "Signing in..." : "Sign In"}
+                {!loading && <ArrowRight className="w-4 h-4" strokeWidth={1.75} />}
               </button>
             </form>
-          </div>
-          
-          <div className="mt-8 text-center text-xs text-zinc-500 flex items-center justify-center gap-2 font-semibold tracking-wide">
-            <CheckCircle2 className="w-4 h-4 text-emerald-500/70" />
-            SECURE INTERNEXUS AUTH
-          </div>
-        </motion.div>
+          ) : (
+            <form onSubmit={handleRegister} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                    USN
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="1RN24CS001"
+                    value={regForm.usn}
+                    onChange={(e) => setRegForm({ ...regForm, usn: e.target.value.toUpperCase() })}
+                    className="inst-input font-mono-data"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                    Branch
+                  </label>
+                  <select
+                    value={regForm.dept}
+                    onChange={(e) => setRegForm({ ...regForm, dept: e.target.value })}
+                    className="inst-input"
+                  >
+                    <option value="CSE">CSE</option>
+                    <option value="ISE">ISE</option>
+                    <option value="AIML">AIML</option>
+                    <option value="DS">DS</option>
+                    <option value="ECE">ECE</option>
+                    <option value="CSE-CY">CSE-CY</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={regForm.name}
+                  onChange={(e) => setRegForm({ ...regForm, name: e.target.value })}
+                  className="inst-input"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={regForm.email}
+                    onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                    className="inst-input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                    Phone
+                  </label>
+                  <input
+                    type="text"
+                    value={regForm.phone}
+                    onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
+                    className="inst-input font-mono-data"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-4 gap-2">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                    CGPA
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="10"
+                    required
+                    value={regForm.cgpa}
+                    onChange={(e) => setRegForm({ ...regForm, cgpa: e.target.value })}
+                    className="inst-input font-mono-data"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                    Backlogs
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={regForm.active_backlogs}
+                    onChange={(e) => setRegForm({ ...regForm, active_backlogs: e.target.value })}
+                    className="inst-input font-mono-data"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                    Sem
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="8"
+                    value={regForm.semester}
+                    onChange={(e) => setRegForm({ ...regForm, semester: e.target.value })}
+                    className="inst-input font-mono-data"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                    Batch
+                  </label>
+                  <input
+                    type="number"
+                    min="2024"
+                    max="2032"
+                    value={regForm.batch_year}
+                    onChange={(e) => setRegForm({ ...regForm, batch_year: e.target.value })}
+                    className="inst-input font-mono-data"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                  Skills (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Python, SQL, React, Docker"
+                  value={regForm.skills}
+                  onChange={(e) => setRegForm({ ...regForm, skills: e.target.value })}
+                  className="inst-input"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={regForm.password}
+                  onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
+                  className="inst-input"
+                />
+              </div>
+
+              <button type="submit" disabled={loading} className="inst-btn-primary w-full py-2.5 mt-1">
+                {loading ? "Creating account..." : "Create Student Account"}
+              </button>
+            </form>
+          )}
+
+          {role === "student" && (
+            <div className="mt-5 pt-4 border-t border-[#EEF2F6] text-center text-[13px] text-[#475569]">
+              {mode === "login" ? (
+                <>
+                  New student?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("register");
+                      setError("");
+                      setNotice("");
+                    }}
+                    className="font-medium text-[#1B365D] hover:underline"
+                  >
+                    Register account
+                  </button>
+                </>
+              ) : (
+                <>
+                  Already registered?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("login");
+                      setError("");
+                      setNotice("");
+                    }}
+                    className="font-medium text-[#1B365D] hover:underline"
+                  >
+                    Sign in
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
