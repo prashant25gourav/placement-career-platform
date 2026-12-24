@@ -116,6 +116,11 @@ python database/azure_setup_db.py
 
 # Option C: Upgrading an existing 6-table baseline database
 mysql -u root -p < database/migrations/001_option3_upgrade.sql
+mysql -u root -p < database/002_verification_and_intelligence.sql
+
+# Generate local 1-page placeholder PDFs for seeded resumes, marksheets & offers
+# (uploads/ is gitignored; re-running skips existing files)
+python database/generate_seed_pdfs.py
 ```
 
 ### 3. Run Backend

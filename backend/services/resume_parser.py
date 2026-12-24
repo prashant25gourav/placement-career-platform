@@ -209,17 +209,18 @@ def parse_and_log_resume(student_id, filename, file_bytes, log_event=True):
 
     if log_event:
         log_automation_event(
-            event_type="resume_parsed",
-            service_name="resume_parser",
-            description=f"Parsed resume '{filename}' for student #{student_id} ({len(extracted_skills)} skills found)",
+            activity_type="RESUME_PARSED",
+            actor_role="student",
+            actor_id=student_id,
+            entity_type="resume",
+            entity_id=student_id,
+            summary=f"Parsed resume '{filename}' for student #{student_id} ({len(extracted_skills)} skills detected)",
             metadata={
                 "student_id": student_id,
                 "filename": filename,
                 "text_length": len(text),
                 "extracted_skills": extracted_skills,
             },
-            actor_id=student_id,
-            actor_role="student",
         )
 
     return result

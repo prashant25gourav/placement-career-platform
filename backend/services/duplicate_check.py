@@ -2,29 +2,16 @@
 
 Guards against duplicate applications for the same student and drive using:
   1. Direct `Student_ID` + `Internship_ID` check.
-  2. Strict identity cross-check on `USN` and `Email` + `Internship_ID`
-     (catches duplicate accounts pointing to the same real student).
+  2. Strict identity cross-check on `USN` and `Email` + `Internship_ID`.
 
-Every blocked duplicate attempt is written to MongoDB Atlas so placement
-officers can audit suspicious or repeated submission attempts.
+Every blocked attempt is logged to MongoDB Atlas as `DUPLICATE_BLOCKED`.
 """
 
 from mongo_config import log_automation_event
 
 
 def check_duplicate_application(cursor, student_id, internship_id, email=None, usn=None):
-    """Check whether this student (by ID, email, or USN) already applied to `internship_id`.
-
-    Returns:
-        dict: {
-            "is_duplicate": bool,
-            "reason": str | None,
-            "existing_app_id": int | None,
-            "company_id": int | None,
-            "other_company_applications": int
-        }
-    """
-    # Resolve student identity if email/usn were not passed directly
+    """Check whether this student (by ID, email, or USN) already applied to `internship_id`."""
     if email is None or usn is None:
         cursor.execute(
             "SELECT Student_ID, Email, USN FROM STUDENT WHERE Student_ID = %s",
@@ -35,7 +22,6 @@ def check_duplicate_application(cursor, student_id, internship_id, email=None, u
             email = email or student_row.get("Email")
             usn = usn or student_row.get("USN")
 
-    # Fetch drive company for audit metadata
     cursor.execute(
         "SELECT Company_ID, Role FROM INTERNSHIP WHERE Internship_ID = %s",
         (internship_id,),
@@ -44,7 +30,6 @@ def check_duplicate_application(cursor, student_id, internship_id, email=None, u
     company_id = drive_row.get("Company_ID") if drive_row else None
     role = drive_row.get("Role") if drive_row else None
 
-    # Build strict identity match across Student_ID, Email, and USN
     conditions = ["a.Student_ID = %s"]
     params = [student_id]
 
@@ -68,7 +53,6 @@ def check_duplicate_application(cursor, student_id, internship_id, email=None, u
     cursor.execute(query, tuple([internship_id] + params))
     existing = cursor.fetchone()
 
-    # Check if student already applied to another drive at the same company (informational)
     other_company_apps = 0
     if company_id is not None:
         cursor.execute(
@@ -93,11 +77,13 @@ def check_duplicate_application(cursor, student_id, internship_id, email=None, u
         else:
             reason = f"Duplicate application blocked: email {email} already has an application for this drive (App #{existing['App_ID']})."
 
-        # Log blocked attempt to MongoDB Atlas
         log_automation_event(
-            event_type="duplicate_application_blocked",
-            service_name="duplicate_check",
-            description=reason,
+            activity_type="DUPLICATE_BLOCKED",
+            actor_role="student",
+            actor_id=student_id,
+            entity_type="application",
+            entity_id=existing["App_ID"],
+            summary=reason,
             metadata={
                 "student_id": student_id,
                 "usn": usn,
@@ -108,8 +94,6 @@ def check_duplicate_application(cursor, student_id, internship_id, email=None, u
                 "existing_app_id": existing["App_ID"],
                 "existing_status": existing.get("Status"),
             },
-            actor_id=student_id,
-            actor_role="student",
         )
 
         return {

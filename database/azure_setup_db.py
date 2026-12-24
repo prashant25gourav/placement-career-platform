@@ -105,10 +105,14 @@ def verify_database(cursor):
         "COMPANY",
         "FACULTY",
         "INTERNSHIP",
+        "STUDENT_RESUME",
         "APPLICATION",
         "REPORT",
         "DRIVE_ELIGIBILITY",
         "INTERVIEW_SLOT",
+        "ACADEMIC_VERIFICATION_REQUEST",
+        "DIRECT_OFFER",
+        "NOTIFICATION",
     ]
     for table in tables:
         try:

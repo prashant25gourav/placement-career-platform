@@ -1,8 +1,22 @@
-"""MongoDB Atlas helpers for audit/automation event logs and GridFS file storage.
+"""MongoDB Atlas helpers for automation audit logs and GridFS PDF storage.
 
 Defaults to database `placement_platform` and collection `activity_logs`.
-When MongoDB is unreachable, helpers degrade gracefully (returning None / [] / 0)
-so core relational API routes keep operating smoothly.
+All automation events follow the canonical flat JSON contract:
+  {
+    "activity_type": "ELIGIBILITY_RECOMPUTED | DUPLICATE_BLOCKED | TIER_POLICY_BLOCKED |
+                      RESUME_PARSED | RESUME_VERIFIED | ACADEMIC_VERIFIED |
+                      SLOTS_ALLOCATED | OFFER_APPROVED | BROADCAST_SENT",
+    "actor_role": "student | admin | system",
+    "actor_id": int | str,
+    "entity_type": "drive | student | resume | application | interview | offer",
+    "entity_id": int | str,
+    "summary": "Human-readable single-line summary",
+    "metadata": {},
+    "timestamp": "ISO-8601 UTC"
+  }
+
+When MongoDB is unreachable, helpers degrade gracefully so core MySQL routes
+continue functioning without errors.
 """
 
 import os
@@ -13,9 +27,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-MONGO_URI = os.getenv('MONGO_URI', 'mongodb://localhost:27017/')
-MONGO_DB_NAME = os.getenv('MONGO_DB_NAME', 'placement_platform')
-MONGO_ACTIVITY_COLLECTION = os.getenv('MONGO_ACTIVITY_COLLECTION', 'activity_logs')
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
+MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "placement_platform")
+MONGO_ACTIVITY_COLLECTION = os.getenv("MONGO_ACTIVITY_COLLECTION", "activity_logs")
 
 try:
     client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
@@ -23,10 +37,9 @@ try:
     activity_collection = mongo_db[MONGO_ACTIVITY_COLLECTION]
     fs = gridfs.GridFS(mongo_db)
     try:
-        activity_collection.create_index([('timestamp', -1)])
-        activity_collection.create_index([('activity.type', 1)])
+        activity_collection.create_index([("timestamp", -1)])
+        activity_collection.create_index([("activity_type", 1)])
     except Exception:
-        # Indexing is optional; ignore permission or startup errors
         pass
 except Exception:
     client = None
@@ -59,6 +72,36 @@ def get_file_from_mongo(file_id):
     return fs.get(ObjectId(file_id))
 
 
+def log_automation_event(
+    activity_type,
+    actor_role="system",
+    actor_id=0,
+    entity_type="drive",
+    entity_id=None,
+    summary="",
+    metadata=None,
+):
+    """Insert a structured audit event matching Section 3 of ARCHITECTURE_AND_API.md."""
+    if activity_collection is None:
+        return None
+
+    document = {
+        "activity_type": str(activity_type),
+        "actor_role": str(actor_role),
+        "actor_id": actor_id,
+        "entity_type": str(entity_type),
+        "entity_id": entity_id,
+        "summary": str(summary),
+        "metadata": metadata or {},
+        "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
+
+    try:
+        return activity_collection.insert_one(document)
+    except Exception:
+        return None
+
+
 def log_activity(
     student_id,
     activity_type,
@@ -68,68 +111,89 @@ def log_activity(
     method,
     extra_data=None,
     role="student",
+    entity_type="student",
+    entity_id=None,
 ):
-    """Insert a structured activity/audit document into MongoDB Atlas."""
-    if activity_collection is None:
-        return None
-
-    document = {
-        "student": {"id": student_id, "role": role},
-        "activity": {"type": activity_type, "description": description},
-        "system": {"module": module, "api": api, "method": method},
-        "metadata": extra_data or {},
-        "timestamp": datetime.now(timezone.utc),
-    }
-
-    try:
-        return activity_collection.insert_one(document)
-    except Exception:
-        return None
-
-
-def log_automation_event(event_type, service_name, description, metadata=None, actor_id="system", actor_role="automation"):
-    """Log an event emitted by one of the `services/*.py` automation modules.
-
-    Used by eligibility, duplicate_check, resume_parser, and slot_allocator
-    so all automated decisions are auditable in MongoDB Atlas.
-    """
-    return log_activity(
-        student_id=actor_id,
-        activity_type=event_type,
-        description=description,
-        module=f"automation.{service_name}",
-        api=f"service://{service_name}",
-        method="INTERNAL",
-        extra_data=metadata or {},
-        role=actor_role,
+    """Backward-compatible wrapper that writes using the canonical event schema."""
+    return log_automation_event(
+        activity_type=activity_type,
+        actor_role=role,
+        actor_id=student_id,
+        entity_type=entity_type,
+        entity_id=entity_id if entity_id is not None else student_id,
+        summary=description,
+        metadata={
+            **(extra_data or {}),
+            "module": module,
+            "api": api,
+            "method": method,
+        },
     )
 
 
-def get_recent_activities(limit=20, activity_type=None):
-    """Return newest-first activity/automation logs, optionally filtered by type."""
+def get_recent_activities(limit=50, activity_type=None):
+    """Return newest-first audit events, optionally filtered by `activity_type`."""
     if activity_collection is None:
         return []
     try:
         query = {}
         if activity_type:
-            query["activity.type"] = activity_type
+            query["$or"] = [
+                {"activity_type": activity_type},
+                {"activity.type": activity_type},
+            ]
         docs = list(activity_collection.find(query).sort("timestamp", -1).limit(int(limit)))
+        normalized = []
         for d in docs:
-            d['id'] = str(d.pop('_id', ''))
-            ts = d.get('timestamp')
+            doc_id = str(d.pop("_id", ""))
+            ts = d.get("timestamp")
             if isinstance(ts, datetime):
-                d['timestamp'] = ts.isoformat().replace('+00:00', 'Z')
-        return docs
+                ts = ts.isoformat().replace("+00:00", "Z")
+            # Support both canonical flat schema and any legacy nested documents
+            if "activity_type" in d:
+                normalized.append({
+                    "id": doc_id,
+                    "activity_type": d.get("activity_type"),
+                    "actor_role": d.get("actor_role", "system"),
+                    "actor_id": d.get("actor_id"),
+                    "entity_type": d.get("entity_type"),
+                    "entity_id": d.get("entity_id"),
+                    "summary": d.get("summary", ""),
+                    "metadata": d.get("metadata") or {},
+                    "timestamp": ts,
+                })
+            else:
+                legacy_act = d.get("activity") or {}
+                legacy_stu = d.get("student") or {}
+                legacy_sys = d.get("system") or {}
+                normalized.append({
+                    "id": doc_id,
+                    "activity_type": legacy_act.get("type", "EVENT"),
+                    "actor_role": legacy_stu.get("role", "system"),
+                    "actor_id": legacy_stu.get("id"),
+                    "entity_type": legacy_sys.get("module", "system"),
+                    "entity_id": None,
+                    "summary": legacy_act.get("description", ""),
+                    "metadata": d.get("metadata") or {},
+                    "timestamp": ts,
+                })
+        return normalized
     except Exception:
         return []
 
 
 def get_activity_count(activity_type=None):
-    """Return total document count (optionally filtered by activity type)."""
+    """Return total document count (optionally filtered by activity_type)."""
     if activity_collection is None:
         return 0
     try:
-        query = {"activity.type": activity_type} if activity_type else {}
-        return int(activity_collection.count_documents(query))
+        if not activity_type:
+            return int(activity_collection.count_documents({}))
+        return int(activity_collection.count_documents({
+            "$or": [
+                {"activity_type": activity_type},
+                {"activity.type": activity_type},
+            ]
+        }))
     except Exception:
         return 0

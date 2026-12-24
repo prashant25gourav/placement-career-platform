@@ -13,6 +13,7 @@ interview time slots using a deterministic round-robin scheduler:
 
 from datetime import datetime, timedelta
 from mongo_config import log_automation_event
+from services.notifications import create_notification
 
 
 def _overlaps(start_a, end_a, start_b, end_b):
@@ -188,6 +189,24 @@ def allocate_interview_slots(
         )
         slot_id = cursor.lastrowid
 
+        # Notify student of their assigned slot (batch committed with slots below)
+        try:
+            create_notification(
+                cursor,
+                db,
+                category="Interview",
+                title=f"Interview Slot Assigned: {drive.get('Company_Name')}",
+                message=(
+                    f"{round_type} round for {drive.get('Role')} on "
+                    f"{candidate_start.strftime('%Y-%m-%d %H:%M')} – {candidate_end.strftime('%H:%M')} "
+                    f"({panel}, {location_or_link})."
+                ),
+                target_student_id=student_id,
+                commit=False,
+            )
+        except Exception:
+            pass
+
         # Update busy maps and panel pointer immediately
         panel_busy.setdefault(panel, []).append((candidate_start, candidate_end))
         student_busy.setdefault(student_id, []).append((candidate_start, candidate_end))
@@ -220,9 +239,12 @@ def allocate_interview_slots(
     }
 
     log_automation_event(
-        event_type="interview_slots_allocated",
-        service_name="slot_allocator",
-        description=(
+        activity_type="SLOTS_ALLOCATED",
+        actor_role="admin",
+        actor_id=0,
+        entity_type="interview",
+        entity_id=internship_id,
+        summary=(
             f"Allocated {len(allocated_slots)} {round_type} slot(s) for "
             f"{drive.get('Company_Name')} - {drive.get('Role')}"
         ),

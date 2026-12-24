@@ -1,17 +1,44 @@
-"""Automated Eligibility Engine (services/eligibility.py).
+"""Automated Eligibility & Placement Tier Policy Engine (services/eligibility.py).
 
-Evaluates whether a student satisfies a recruitment drive's rules:
-  1. Minimum CGPA (`CGPA >= Min_CGPA`)
-  2. Maximum active backlogs (`Active_Backlogs <= Max_Backlogs`)
-  3. Allowed branches (`Dept` in `Allowed_Branches`, or `ALL` / empty)
-
-Every evaluation produces an explicit boolean status and a list of
-human-readable reasons when ineligible. Results are persisted in
-`DRIVE_ELIGIBILITY` and summarized in MongoDB Atlas audit logs.
+Evaluates 4 deterministic gates for every student × drive pair:
+  1. Verified CGPA (`CGPA >= Min_CGPA`)
+  2. Verified Active Backlogs (`Active_Backlogs <= Max_Backlogs`)
+  3. Allowed Branches (`Dept` in `Allowed_Branches`, or `ALL` / empty)
+  4. Placement Tier & One-Offer Policy:
+       - `Internship` drives do not block Full-Time drives.
+       - Full-Time drives are tiered: Standard (<6 LPA), Dream (6-12 LPA), Super Dream (>12 LPA).
+       - Tier rank order: None (0) < Standard (1) < Dream (2) < Super Dream (3).
+       - A student holding an approved offer at Tier T is blocked from Full-Time drives
+         with Tier <= T and remains eligible only for strictly higher tiers.
 """
 
 import json
+import db_config
 from mongo_config import log_automation_event
+
+TIER_RANK = {
+    "None": 0,
+    "Internship": 0,
+    "Standard": 1,
+    "Dream": 2,
+    "Super Dream": 3,
+}
+
+
+def classify_placement_tier(job_type, package_lpa=None):
+    """Deterministically classify a drive or offer into a placement tier."""
+    if not job_type or str(job_type).strip() == "Internship":
+        return "Internship"
+
+    if package_lpa is None or package_lpa == "":
+        return "Standard"
+
+    lpa = float(package_lpa)
+    if lpa < 6.0:
+        return "Standard"
+    if lpa <= 12.0:
+        return "Dream"
+    return "Super Dream"
 
 
 def parse_allowed_branches(allowed_branches_str):
@@ -28,15 +55,15 @@ def parse_allowed_branches(allowed_branches_str):
 
 
 def evaluate_student_for_drive(student, drive):
-    """Pure rule-evaluation function comparing one student against one drive.
+    """Pure 4-gate rule evaluation comparing one student against one drive.
 
     Returns:
-        tuple[bool, list[str]]: (is_eligible, reasons)
-            `reasons` is empty when eligible; otherwise lists every failed rule.
+        tuple[bool, list[str], bool]: (is_eligible, reasons, blocked_by_tier_policy)
     """
     reasons = []
+    blocked_by_tier = False
 
-    # Rule 1: Minimum CGPA check
+    # Gate 1: Minimum verified CGPA check
     min_cgpa = float(drive.get("Min_CGPA") or 0.0)
     raw_cgpa = student.get("CGPA")
     if min_cgpa > 0:
@@ -47,7 +74,7 @@ def evaluate_student_for_drive(student, drive):
             if student_cgpa < min_cgpa:
                 reasons.append(f"CGPA {student_cgpa:.2f} is below required minimum {min_cgpa:.2f}")
 
-    # Rule 2: Active backlogs check
+    # Gate 2: Verified active backlogs check
     max_backlogs = int(drive.get("Max_Backlogs") if drive.get("Max_Backlogs") is not None else 0)
     student_backlogs = int(student.get("Active_Backlogs") or 0)
     if student_backlogs > max_backlogs:
@@ -55,7 +82,7 @@ def evaluate_student_for_drive(student, drive):
             f"Active backlogs ({student_backlogs}) exceed allowed maximum ({max_backlogs})"
         )
 
-    # Rule 3: Allowed branch check
+    # Gate 3: Allowed branch check
     allowed_set = parse_allowed_branches(drive.get("Allowed_Branches"))
     student_branch = (student.get("Dept") or "").strip().upper()
     if allowed_set and student_branch not in allowed_set:
@@ -64,7 +91,22 @@ def evaluate_student_for_drive(student, drive):
             f"Branch '{student_branch or 'Unknown'}' is not in allowed branches ({allowed_display})"
         )
 
-    return (len(reasons) == 0, reasons)
+    # Gate 4: Placement Tier & One-Offer Policy (Full-Time drives only)
+    drive_tier = drive.get("Placement_Tier")
+    if not drive_tier:
+        drive_tier = classify_placement_tier(drive.get("Job_Type"), drive.get("Package_LPA"))
+
+    highest_offer_tier = (student.get("Highest_Offer_Tier") or "None").strip()
+    is_full_time_drive = drive_tier in ("Standard", "Dream", "Super Dream")
+
+    if is_full_time_drive and highest_offer_tier in ("Standard", "Dream", "Super Dream"):
+        if TIER_RANK.get(highest_offer_tier, 0) >= TIER_RANK.get(drive_tier, 0):
+            blocked_by_tier = True
+            reasons.append(
+                f"Already placed in {highest_offer_tier} tier — eligible only for higher-tier drives"
+            )
+
+    return (len(reasons) == 0, reasons, blocked_by_tier)
 
 
 def _upsert_eligibility_row(cursor, internship_id, student_id, is_eligible, reasons):
@@ -81,14 +123,12 @@ def _upsert_eligibility_row(cursor, internship_id, student_id, is_eligible, reas
     cursor.execute(query, (internship_id, student_id, int(is_eligible), reasons_json))
 
 
-def recompute_drive_eligibility(cursor, db, internship_id):
-    """Re-evaluate ALL students for a single drive after creation or update.
-
-    Returns a summary dict with eligible/ineligible counts.
-    """
+def recompute_drive_eligibility(cursor, db, internship_id, actor_role="admin", actor_id=0):
+    """Re-evaluate ALL students for a single drive after creation or update."""
     cursor.execute(
         """
-        SELECT Internship_ID, Role, Min_CGPA, Max_Backlogs, Allowed_Branches
+        SELECT Internship_ID, Role, Job_Type, Package_LPA, Placement_Tier,
+               Min_CGPA, Max_Backlogs, Allowed_Branches
         FROM INTERNSHIP
         WHERE Internship_ID = %s
         """,
@@ -99,7 +139,10 @@ def recompute_drive_eligibility(cursor, db, internship_id):
         return None
 
     cursor.execute(
-        "SELECT Student_ID, USN, Name, Dept, CGPA, Active_Backlogs FROM STUDENT"
+        """
+        SELECT Student_ID, USN, Name, Dept, CGPA, Active_Backlogs, Highest_Offer_Tier
+        FROM STUDENT
+        """
     )
     students = cursor.fetchall()
 
@@ -107,7 +150,7 @@ def recompute_drive_eligibility(cursor, db, internship_id):
     ineligible_count = 0
 
     for student in students:
-        is_eligible, reasons = evaluate_student_for_drive(student, drive)
+        is_eligible, reasons, _ = evaluate_student_for_drive(student, drive)
         _upsert_eligibility_row(cursor, internship_id, student["Student_ID"], is_eligible, reasons)
         if is_eligible:
             eligible_count += 1
@@ -119,24 +162,40 @@ def recompute_drive_eligibility(cursor, db, internship_id):
     summary = {
         "internship_id": internship_id,
         "role": drive.get("Role"),
+        "placement_tier": drive.get("Placement_Tier"),
         "total_evaluated": len(students),
         "eligible_count": eligible_count,
         "ineligible_count": ineligible_count,
     }
 
     log_automation_event(
-        event_type="eligibility_recomputed",
-        service_name="eligibility",
-        description=f"Evaluated {len(students)} students for drive #{internship_id} ({drive.get('Role')})",
+        activity_type="ELIGIBILITY_RECOMPUTED",
+        actor_role=actor_role,
+        actor_id=actor_id,
+        entity_type="drive",
+        entity_id=internship_id,
+        summary=f"Eligibility evaluated for drive #{internship_id} ({drive.get('Role')}): {eligible_count} eligible, {ineligible_count} ineligible",
         metadata=summary,
     )
     return summary
 
 
-def recompute_student_eligibility(cursor, db, student_id):
-    """Re-evaluate ONE student against all drives (e.g. after profile update)."""
+def sync_student_eligibility_all_drives(student_id, cursor=None, db=None, actor_role="system", actor_id=0):
+    """Re-evaluate ONE student against every drive in the database.
+
+    Called after registration, academic verification approval, or offer tier upgrade.
+    """
+    if db is None:
+        db = db_config.get_db()
+    if cursor is None:
+        cursor = db_config.get_cursor()
+
     cursor.execute(
-        "SELECT Student_ID, USN, Name, Dept, CGPA, Active_Backlogs FROM STUDENT WHERE Student_ID = %s",
+        """
+        SELECT Student_ID, USN, Name, Dept, CGPA, Active_Backlogs, Highest_Offer_Tier
+        FROM STUDENT
+        WHERE Student_ID = %s
+        """,
         (student_id,),
     )
     student = cursor.fetchone()
@@ -144,7 +203,11 @@ def recompute_student_eligibility(cursor, db, student_id):
         return None
 
     cursor.execute(
-        "SELECT Internship_ID, Role, Min_CGPA, Max_Backlogs, Allowed_Branches FROM INTERNSHIP"
+        """
+        SELECT Internship_ID, Role, Job_Type, Package_LPA, Placement_Tier,
+               Min_CGPA, Max_Backlogs, Allowed_Branches
+        FROM INTERNSHIP
+        """
     )
     drives = cursor.fetchall()
 
@@ -152,7 +215,7 @@ def recompute_student_eligibility(cursor, db, student_id):
     ineligible_count = 0
 
     for drive in drives:
-        is_eligible, reasons = evaluate_student_for_drive(student, drive)
+        is_eligible, reasons, _ = evaluate_student_for_drive(student, drive)
         _upsert_eligibility_row(cursor, drive["Internship_ID"], student_id, is_eligible, reasons)
         if is_eligible:
             eligible_count += 1
@@ -164,38 +227,46 @@ def recompute_student_eligibility(cursor, db, student_id):
     summary = {
         "student_id": student_id,
         "usn": student.get("USN"),
+        "highest_offer_tier": student.get("Highest_Offer_Tier"),
         "total_drives": len(drives),
         "eligible_count": eligible_count,
         "ineligible_count": ineligible_count,
     }
 
     log_automation_event(
-        event_type="student_eligibility_updated",
-        service_name="eligibility",
-        description=f"Re-evaluated student #{student_id} across {len(drives)} drives",
+        activity_type="ELIGIBILITY_RECOMPUTED",
+        actor_role=actor_role,
+        actor_id=actor_id,
+        entity_type="student",
+        entity_id=student_id,
+        summary=f"Eligibility synced for student #{student_id} ({student.get('USN') or student.get('Name')}): {eligible_count}/{len(drives)} drives eligible",
         metadata=summary,
-        actor_id=student_id,
-        actor_role="student",
     )
     return summary
 
 
-def check_student_drive_eligibility(cursor, student_id, internship_id):
-    """Live eligibility check used by POST /apply to block ineligible applicants.
+# Backward-compatible alias for Phase 1 callers
+def recompute_student_eligibility(cursor, db, student_id):
+    return sync_student_eligibility_all_drives(student_id, cursor=cursor, db=db)
 
-    Returns:
-        dict with keys: exists, is_eligible, reasons, drive, student
-    """
+
+def check_student_drive_eligibility(cursor, student_id, internship_id):
+    """Live eligibility check used by POST /apply to block ineligible applicants."""
     cursor.execute(
-        "SELECT Student_ID, USN, Name, Dept, Email, CGPA, Active_Backlogs, Skills, Parsed_Skills FROM STUDENT WHERE Student_ID = %s",
+        """
+        SELECT Student_ID, USN, Name, Dept, Email, CGPA, Active_Backlogs,
+               Highest_Offer_Tier, Skills, Parsed_Skills
+        FROM STUDENT
+        WHERE Student_ID = %s
+        """,
         (student_id,),
     )
     student = cursor.fetchone()
 
     cursor.execute(
         """
-        SELECT Internship_ID, Company_ID, Role, Required_Skills, Min_CGPA,
-               Max_Backlogs, Allowed_Branches, Status
+        SELECT Internship_ID, Company_ID, Role, Job_Type, Package_LPA, Placement_Tier,
+               Required_Skills, Min_CGPA, Max_Backlogs, Allowed_Branches, Status
         FROM INTERNSHIP
         WHERE Internship_ID = %s
         """,
@@ -204,9 +275,16 @@ def check_student_drive_eligibility(cursor, student_id, internship_id):
     drive = cursor.fetchone()
 
     if not student or not drive:
-        return {"exists": False, "is_eligible": False, "reasons": ["Student or drive not found"], "drive": drive, "student": student}
+        return {
+            "exists": False,
+            "is_eligible": False,
+            "blocked_by_tier": False,
+            "reasons": ["Student or drive not found"],
+            "drive": drive,
+            "student": student,
+        }
 
-    is_eligible, reasons = evaluate_student_for_drive(student, drive)
+    is_eligible, reasons, blocked_by_tier = evaluate_student_for_drive(student, drive)
     if drive.get("Status") == "Closed":
         is_eligible = False
         reasons.append("This recruitment drive is closed")
@@ -214,6 +292,7 @@ def check_student_drive_eligibility(cursor, student_id, internship_id):
     return {
         "exists": True,
         "is_eligible": is_eligible,
+        "blocked_by_tier": blocked_by_tier,
         "reasons": reasons,
         "drive": drive,
         "student": student,

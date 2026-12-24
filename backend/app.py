@@ -1,13 +1,16 @@
-"""Flask REST API for the Student Placement & Career Intelligence Platform.
+"""Flask REST API for the RNSIT Placement & Career Intelligence Platform.
 
 Integrates:
   - MySQL 8.0 (`placement_platform`) for ACID relational data
-  - MongoDB Atlas + GridFS for automation/audit logs and PDF storage
-  - Dedicated automation modules under `backend/services/`:
-      * eligibility.py     (automated drive eligibility engine)
-      * duplicate_check.py (strict duplicate application prevention)
-      * resume_parser.py   (PDF resume parsing & JD skill-gap analysis)
-      * slot_allocator.py  (deterministic interview slot scheduler)
+  - MongoDB Atlas + GridFS for canonical automation audit logs and PDF storage
+  - Dedicated deterministic service modules under `backend/services/`:
+      * eligibility.py      (4-gate eligibility + Placement Tier & One-Offer Policy)
+      * duplicate_check.py  (strict USN/email + drive duplicate guard)
+      * resume_parser.py    (PDF text/skill extraction & skill-gap analyzer)
+      * resume_generator.py (standardized RNSIT PDF resume generator via reportlab)
+      * slot_allocator.py   (deterministic round-robin interview slot scheduler)
+      * skill_radar.py      (campus skill demand vs. supply gap radar)
+      * notifications.py    (MySQL notification dispatcher)
 """
 
 import csv
@@ -31,34 +34,38 @@ from mongo_config import (
     get_recent_activities,
     is_mongo_connected,
     log_activity,
+    log_automation_event,
     save_file_to_mongo,
 )
 from services.duplicate_check import check_duplicate_application
 from services.eligibility import (
+    TIER_RANK,
     check_student_drive_eligibility,
+    classify_placement_tier,
     recompute_drive_eligibility,
-    recompute_student_eligibility,
+    sync_student_eligibility_all_drives,
 )
+from services.notifications import create_notification
+from services.resume_generator import generate_standardized_resume_pdf
 from services.resume_parser import (
     compute_skill_gap,
     parse_and_log_resume,
     parse_skill_list,
 )
+from services.skill_radar import get_campus_skill_radar
 from services.slot_allocator import allocate_interview_slots
 
 app = Flask(__name__)
 CORS(app)
 
-# Upload configuration
 ALLOWED_EXTENSIONS = {"pdf", "doc", "docx"}
-app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB limit
+app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
 VALID_APP_STATUSES = ("Applied", "Interview", "Selected", "Rejected")
 
-# Active MySQL handles refreshed before each request
 db = db_config.db
 cursor = db_config.cursor
 
@@ -80,7 +87,6 @@ def _allowed_file(filename, extensions=ALLOWED_EXTENSIONS):
 
 
 def _json_safe(value):
-    """Recursively convert Decimal/date/datetime values into clean JSON types."""
     if isinstance(value, Decimal):
         return float(value)
     if isinstance(value, (datetime, date)):
@@ -92,38 +98,86 @@ def _json_safe(value):
     return value
 
 
-def _parse_reasons(raw):
-    """Safely decode JSON reasons list stored in DRIVE_ELIGIBILITY.Reasons."""
+def _parse_json_list(raw):
+    """Safely parse a JSON array string (or fall back to comma-separated)."""
     if not raw:
         return []
     if isinstance(raw, list):
         return raw
-    try:
-        parsed = json.loads(raw)
-        return parsed if isinstance(parsed, list) else [str(parsed)]
-    except Exception:
-        return [str(raw)]
+    text = str(raw).strip()
+    if text.startswith("["):
+        try:
+            parsed = json.loads(text)
+            return parsed if isinstance(parsed, list) else [str(parsed)]
+        except Exception:
+            pass
+    return parse_skill_list(text)
 
 
-def _combined_student_skills(student_row):
-    """Merge self-declared Skills and PDF-extracted Parsed_Skills without duplicates."""
-    manual = parse_skill_list(student_row.get("Skills"))
-    parsed = parse_skill_list(student_row.get("Parsed_Skills"))
-    return parse_skill_list(",".join(manual + parsed))
+def _store_pdf_file(file_bytes, stored_name):
+    """Save PDF bytes to MongoDB GridFS (or local uploads/ fallback)."""
+    if is_mongo_connected():
+        file_id = save_file_to_mongo(io.BytesIO(file_bytes), stored_name, content_type="application/pdf")
+        return f"mongodb://{file_id}"
+    local_path = os.path.join(app.config["UPLOAD_FOLDER"], stored_name)
+    with open(local_path, "wb") as f:
+        f.write(file_bytes)
+    return os.path.join("uploads", stored_name)
+
+
+def _send_stored_file(file_path, fallback_name="document.pdf"):
+    """Stream a file from MongoDB GridFS or local uploads/ safely."""
+    if not file_path:
+        return api_response(success=False, error={"message": "File path not found"}, status=404)
+    if file_path.startswith("mongodb://"):
+        file_id = file_path.replace("mongodb://", "")
+        grid_out = get_file_from_mongo(file_id)
+        return send_file(
+            io.BytesIO(grid_out.read()),
+            download_name=grid_out.filename or fallback_name,
+            mimetype="application/pdf" if (grid_out.filename or fallback_name).lower().endswith(".pdf") else None,
+            as_attachment=True,
+        )
+
+    file_abspath = os.path.abspath(os.path.join(os.path.dirname(os.path.dirname(__file__)), file_path))
+    uploads_abs = os.path.abspath(app.config["UPLOAD_FOLDER"])
+    if os.path.commonpath([uploads_abs, file_abspath]) != uploads_abs or not os.path.exists(file_abspath):
+        return api_response(success=False, error={"message": "File not found on server"}, status=404)
+    return send_from_directory(
+        os.path.dirname(file_abspath),
+        os.path.basename(file_abspath),
+        as_attachment=True,
+    )
+
+
+def _combined_student_skills(student_row, extra_skills=None):
+    """Merge profile Skills, Parsed_Skills, and optional resume skills uniquely."""
+    merged = []
+    merged.extend(parse_skill_list(student_row.get("Skills")))
+    merged.extend(_parse_json_list(student_row.get("Parsed_Skills")))
+    if extra_skills:
+        merged.extend(_parse_json_list(extra_skills))
+    return parse_skill_list(",".join(merged))
 
 
 def _can_access_student(student_id):
-    """Admins can access any student; students can only access their own record."""
     payload = getattr(request, "jwt_payload", {}) or {}
     if payload.get("role") == "admin":
         return True
     token_user_id = payload.get("user_id")
-    # If legacy token had no user_id, deny cross-student edits safely
     return token_user_id is not None and int(token_user_id) == int(student_id)
 
 
+def _is_resume_outdated(resume_row, student_row):
+    """Return True if student's verified CGPA or backlogs changed after upload."""
+    snap_cgpa = float(resume_row["Snapshot_CGPA"]) if resume_row.get("Snapshot_CGPA") is not None else None
+    cur_cgpa = float(student_row["CGPA"]) if student_row.get("CGPA") is not None else None
+    snap_bl = int(resume_row.get("Snapshot_Backlogs") or 0)
+    cur_bl = int(student_row.get("Active_Backlogs") or 0)
+    return (snap_cgpa != cur_cgpa) or (snap_bl != cur_bl)
+
+
 def api_response(success=True, data=None, message=None, error=None, status=200, meta=None):
-    """Return a consistent JSON envelope across all API routes."""
     payload = {"success": bool(success)}
     if data is not None:
         payload["data"] = _json_safe(data)
@@ -138,11 +192,7 @@ def api_response(success=True, data=None, message=None, error=None, status=200, 
 
 @app.errorhandler(RequestEntityTooLarge)
 def handle_request_entity_too_large(error):
-    return api_response(
-        success=False,
-        error={"message": "File size exceeds 10MB limit"},
-        status=413,
-    )
+    return api_response(success=False, error={"message": "File size exceeds 10MB limit"}, status=413)
 
 
 # ================================================================
@@ -152,7 +202,7 @@ def handle_request_entity_too_large(error):
 def home():
     return api_response(
         success=True,
-        message="Placement & Career Intelligence Platform API running",
+        message="RNSIT Placement & Career Intelligence Platform API running",
         data={"status": "running"},
     )
 
@@ -182,19 +232,17 @@ def health():
 
 
 # ================================================================
-# AUTHENTICATION (STUDENT & FACULTY/ADMIN)
+# AUTHENTICATION & PASSWORD MANAGEMENT
 # ================================================================
 @app.route("/register-student", methods=["POST"])
 def register_student():
     try:
-        data = request.get_json()
-        if not data:
-            return api_response(success=False, error={"message": "No data received"}, status=400)
-
+        data = request.get_json() or {}
         usn = (data.get("usn") or "").strip().upper() or None
         name = (data.get("name") or "").strip()
         dept = (data.get("dept") or "").strip().upper()
         semester = data.get("semester")
+        batch_year = data.get("batch_year") or 2028
         email = (data.get("email") or "").strip().lower()
         phone = data.get("phone")
         skills = data.get("skills")
@@ -205,33 +253,18 @@ def register_student():
         if not name or not dept or not email or not password:
             return api_response(success=False, error={"message": "Missing required fields (name, dept, email, password)"}, status=400)
 
-        # Validate CGPA
         cgpa_val = None
         if cgpa is not None and cgpa != "":
-            try:
-                cgpa_val = float(cgpa)
-            except (ValueError, TypeError):
-                return api_response(success=False, error={"message": "CGPA must be numeric"}, status=400)
+            cgpa_val = float(cgpa)
             if cgpa_val < 0 or cgpa_val > 10:
                 return api_response(success=False, error={"message": "CGPA must be between 0 and 10"}, status=400)
 
-        # Validate active backlogs
-        try:
-            backlogs_val = int(active_backlogs or 0)
-            if backlogs_val < 0:
-                return api_response(success=False, error={"message": "Active backlogs cannot be negative"}, status=400)
-        except (ValueError, TypeError):
-            return api_response(success=False, error={"message": "Active backlogs must be an integer"}, status=400)
+        backlogs_val = int(active_backlogs or 0)
+        if backlogs_val < 0:
+            return api_response(success=False, error={"message": "Active backlogs cannot be negative"}, status=400)
 
-        # Validate semester if provided
-        sem_val = None
-        if semester is not None and semester != "":
-            try:
-                sem_val = int(semester)
-            except (ValueError, TypeError):
-                return api_response(success=False, error={"message": "Semester must be an integer"}, status=400)
+        sem_val = int(semester) if semester not in (None, "") else None
 
-        # Duplicate check on email or USN
         if usn:
             cursor.execute("SELECT Student_ID FROM STUDENT WHERE LOWER(Email) = %s OR UPPER(USN) = %s", (email, usn))
         else:
@@ -243,23 +276,16 @@ def register_student():
         cursor.execute(
             """
             INSERT INTO STUDENT
-            (USN, Name, Dept, Semester, Email, Phone, Skills, CGPA, Active_Backlogs, Password)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            (USN, Name, Dept, Semester, Batch_Year, Email, Phone, Skills, CGPA, Active_Backlogs, Highest_Offer_Tier, Password)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'None', %s)
             """,
-            (usn, name, dept, sem_val, email, phone, skills, cgpa_val, backlogs_val, hashed_password),
+            (usn, name, dept, sem_val, int(batch_year), email, phone, skills, cgpa_val, backlogs_val, hashed_password),
         )
         db.commit()
         new_student_id = cursor.lastrowid
 
-        # Compute initial drive eligibility for the newly registered student
-        recompute_student_eligibility(cursor, db, new_student_id)
-
-        return api_response(
-            success=True,
-            message="Student registered successfully",
-            data={"student_id": new_student_id},
-            status=201,
-        )
+        sync_student_eligibility_all_drives(new_student_id, cursor=cursor, db=db, actor_role="student", actor_id=new_student_id)
+        return api_response(success=True, message="Student registered successfully", data={"student_id": new_student_id}, status=201)
     except Exception as e:
         db.rollback()
         return api_response(success=False, error={"message": str(e)}, status=500)
@@ -268,10 +294,7 @@ def register_student():
 @app.route("/login-student", methods=["POST"])
 def login_student():
     try:
-        data = request.get_json()
-        if not data:
-            return api_response(success=False, error={"message": "No data received"}, status=400)
-
+        data = request.get_json() or {}
         email = (data.get("email") or "").strip().lower()
         password = data.get("password")
         if not email or not password:
@@ -279,8 +302,9 @@ def login_student():
 
         cursor.execute(
             """
-            SELECT Student_ID, USN, Name, Dept, Semester, Email, Phone, Skills,
-                   Resume_File_Path, Parsed_Skills, CGPA, Active_Backlogs, Password
+            SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
+                   GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
+                   CGPA, Active_Backlogs, Highest_Offer_Tier, Password
             FROM STUDENT
             WHERE LOWER(Email) = %s
             """,
@@ -291,30 +315,11 @@ def login_student():
             return api_response(success=False, error={"message": "Student not found"}, status=404)
 
         stored_password = student.get("Password")
-        if stored_password:
-            if not check_password_hash(stored_password, password):
-                return api_response(success=False, error={"message": "Invalid password"}, status=401)
-        elif password != "password":
-            return api_response(success=False, error={"message": "Legacy account: use 'password' to login"}, status=401)
+        if not stored_password or not check_password_hash(stored_password, password):
+            return api_response(success=False, error={"message": "Invalid password"}, status=401)
 
         student.pop("Password", None)
-
-        log_activity(
-            student_id=student["Student_ID"],
-            activity_type="login",
-            description="Student logged into the platform",
-            module="authentication",
-            api="/login-student",
-            method="POST",
-            extra_data={"email": student["Email"], "usn": student.get("USN"), "department": student["Dept"]},
-        )
-
-        token = create_token(
-            role="student",
-            user_id=student["Student_ID"],
-            email=student["Email"],
-            usn=student.get("USN"),
-        )
+        token = create_token(role="student", user_id=student["Student_ID"], email=student["Email"], usn=student.get("USN"))
         return api_response(success=True, data={"student": student, "token": token}, message="Login successful")
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
@@ -323,15 +328,11 @@ def login_student():
 @app.route("/register-faculty", methods=["POST"])
 def register_faculty():
     try:
-        data = request.get_json()
-        if not data:
-            return api_response(success=False, error={"message": "No data received"}, status=400)
-
+        data = request.get_json() or {}
         name = (data.get("name") or "").strip()
         email = (data.get("email") or "").strip().lower()
         dept = (data.get("dept") or "").strip()
         password = data.get("password")
-
         if not name or not email or not password:
             return api_response(success=False, error={"message": "Missing required fields"}, status=400)
 
@@ -354,10 +355,7 @@ def register_faculty():
 @app.route("/login-faculty", methods=["POST"])
 def login_faculty():
     try:
-        data = request.get_json()
-        if not data:
-            return api_response(success=False, error={"message": "No data received"}, status=400)
-
+        data = request.get_json() or {}
         email = (data.get("email") or "").strip().lower()
         password = data.get("password")
         if not email or not password:
@@ -378,11 +376,8 @@ def login_faculty():
             return api_response(success=False, error={"message": "Faculty not found"}, status=404)
 
         stored_password = faculty.get("Password")
-        if stored_password:
-            if not check_password_hash(stored_password, password):
-                return api_response(success=False, error={"message": "Invalid password"}, status=401)
-        elif password != "password":
-            return api_response(success=False, error={"message": "Legacy account: use 'password' to login"}, status=401)
+        if not stored_password or not check_password_hash(stored_password, password):
+            return api_response(success=False, error={"message": "Invalid password"}, status=401)
 
         faculty.pop("Password", None)
         token = create_token(role="admin", user_id=faculty.get("Faculty_ID"), email=faculty.get("Email"))
@@ -393,39 +388,114 @@ def login_faculty():
 
 @app.route("/auth/token", methods=["POST"])
 def get_auth_token():
-    """Fallback env-password admin token endpoint."""
     try:
         data = request.get_json() or {}
         password = data.get("password")
-        if not password:
-            return api_response(success=False, error={"message": "Password required"}, status=400)
-
         admin_password = os.getenv("ADMIN_PASSWORD")
-        if not admin_password:
-            return api_response(success=False, error={"message": "Server misconfigured: ADMIN_PASSWORD not set"}, status=500)
+        if not password or not admin_password:
+            return api_response(success=False, error={"message": "Invalid request or ADMIN_PASSWORD not configured"}, status=400)
         if password != admin_password:
             return api_response(success=False, error={"message": "Invalid credentials"}, status=401)
-
         token = create_token(role="admin", user_id=0, email="admin")
         return api_response(success=True, data={"token": token}, message="Token issued")
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
 
 
+@app.route("/auth/change-password", methods=["POST"])
+@jwt_required()
+def change_password():
+    """Verify current PBKDF2 password hash and update to a new password."""
+    try:
+        data = request.get_json() or {}
+        current_password = data.get("current_password")
+        new_password = data.get("new_password")
+        if not current_password or not new_password:
+            return api_response(success=False, error={"message": "current_password and new_password are required"}, status=400)
+        if len(str(new_password)) < 6:
+            return api_response(success=False, error={"message": "New password must be at least 6 characters"}, status=400)
+
+        payload = getattr(request, "jwt_payload", {}) or {}
+        role = payload.get("role")
+        user_id = payload.get("user_id")
+        if not user_id:
+            return api_response(success=False, error={"message": "Password change not available for env-admin session"}, status=400)
+
+        if role == "student":
+            cursor.execute("SELECT Password FROM STUDENT WHERE Student_ID = %s", (user_id,))
+            row = cursor.fetchone()
+            if not row or not check_password_hash(row.get("Password") or "", current_password):
+                return api_response(success=False, error={"message": "Current password is incorrect"}, status=401)
+            new_hash = generate_password_hash(new_password, method="pbkdf2:sha256")
+            cursor.execute("UPDATE STUDENT SET Password = %s WHERE Student_ID = %s", (new_hash, user_id))
+        else:
+            cursor.execute("SELECT Password FROM FACULTY WHERE Faculty_ID = %s", (user_id,))
+            row = cursor.fetchone()
+            if not row or not check_password_hash(row.get("Password") or "", current_password):
+                return api_response(success=False, error={"message": "Current password is incorrect"}, status=401)
+            new_hash = generate_password_hash(new_password, method="pbkdf2:sha256")
+            cursor.execute("UPDATE FACULTY SET Password = %s WHERE Faculty_ID = %s", (new_hash, user_id))
+
+        db.commit()
+        return api_response(success=True, message="Password updated successfully")
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
 # ================================================================
-# STUDENT PROFILES, RESUMES & PERSONAL ELIGIBILITY
+# STUDENT PROFILES, READINESS SCORE & VERIFICATION GATES
 # ================================================================
 @app.route("/students", methods=["GET"])
 @admin_required
 def get_students():
+    """Faceted talent directory supporting search, branch, batch_year, min_cgpa, max_backlogs, tier."""
     try:
+        conditions = []
+        params = []
+
+        search = (request.args.get("search") or "").strip()
+        if search:
+            like = f"%{search}%"
+            conditions.append("(Name LIKE %s OR USN LIKE %s OR Email LIKE %s OR Skills LIKE %s)")
+            params.extend([like, like, like, like])
+
+        branch = (request.args.get("branch") or "").strip().upper()
+        if branch and branch != "ALL":
+            conditions.append("UPPER(Dept) = %s")
+            params.append(branch)
+
+        if request.args.get("batch_year"):
+            conditions.append("Batch_Year = %s")
+            params.append(int(request.args["batch_year"]))
+
+        if request.args.get("min_cgpa") not in (None, ""):
+            conditions.append("CGPA >= %s")
+            params.append(float(request.args["min_cgpa"]))
+
+        if request.args.get("max_backlogs") not in (None, ""):
+            conditions.append("Active_Backlogs <= %s")
+            params.append(int(request.args["max_backlogs"]))
+
+        tier = (request.args.get("tier") or "").strip()
+        if tier and tier.lower() != "all":
+            if tier.lower() == "unplaced":
+                conditions.append("Highest_Offer_Tier = 'None'")
+            else:
+                conditions.append("Highest_Offer_Tier = %s")
+                params.append(tier)
+
+        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
         cursor.execute(
-            """
-            SELECT Student_ID, USN, Name, Dept, Semester, Email, Phone, Skills,
-                   Resume_File_Path, Parsed_Skills, CGPA, Active_Backlogs
+            f"""
+            SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
+                   GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
+                   CGPA, Active_Backlogs, Highest_Offer_Tier, Updated_At
             FROM STUDENT
+            {where_clause}
             ORDER BY Student_ID ASC
-            """
+            """,
+            tuple(params),
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
@@ -440,8 +510,9 @@ def get_student_profile(student_id):
     try:
         cursor.execute(
             """
-            SELECT Student_ID, USN, Name, Dept, Semester, Email, Phone, Skills,
-                   Resume_File_Path, Parsed_Skills, CGPA, Active_Backlogs, Updated_At
+            SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
+                   GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
+                   CGPA, Active_Backlogs, Highest_Offer_Tier, Updated_At
             FROM STUDENT
             WHERE Student_ID = %s
             """,
@@ -458,6 +529,12 @@ def get_student_profile(student_id):
 @app.route("/students/<int:student_id>", methods=["PUT"])
 @jwt_required()
 def update_student_profile(student_id):
+    """Update ONLY non-restricted profile fields.
+
+    Anti-Fraud Gate: Direct edits to verified `CGPA` and `Active_Backlogs`
+    are strictly rejected with HTTP 403. Students must submit an academic
+    verification request with a marksheet PDF instead.
+    """
     if not _can_access_student(student_id):
         return api_response(success=False, error={"message": "Forbidden"}, status=403)
     try:
@@ -465,113 +542,772 @@ def update_student_profile(student_id):
         if not data:
             return api_response(success=False, error={"message": "No update fields provided"}, status=400)
 
-        allowed_fields = {}
-        if "usn" in data:
-            allowed_fields["USN"] = (data.get("usn") or "").strip().upper() or None
-        if "name" in data and data.get("name"):
-            allowed_fields["Name"] = str(data["name"]).strip()
-        if "dept" in data and data.get("dept"):
-            allowed_fields["Dept"] = str(data["dept"]).strip().upper()
-        if "semester" in data:
-            allowed_fields["Semester"] = int(data["semester"]) if data["semester"] not in (None, "") else None
-        if "phone" in data:
-            allowed_fields["Phone"] = (data.get("phone") or "").strip() or None
-        if "skills" in data:
-            allowed_fields["Skills"] = (data.get("skills") or "").strip() or None
-        if "cgpa" in data and data["cgpa"] not in (None, ""):
-            cgpa_val = float(data["cgpa"])
-            if cgpa_val < 0 or cgpa_val > 10:
-                return api_response(success=False, error={"message": "CGPA must be between 0 and 10"}, status=400)
-            allowed_fields["CGPA"] = cgpa_val
-        if "active_backlogs" in data and data["active_backlogs"] not in (None, ""):
-            backlogs_val = int(data["active_backlogs"])
-            if backlogs_val < 0:
-                return api_response(success=False, error={"message": "Active backlogs cannot be negative"}, status=400)
-            allowed_fields["Active_Backlogs"] = backlogs_val
+        # Reject direct tampering with verified academic fields
+        restricted_attempted = [
+            k for k in data.keys()
+            if k.lower() in ("cgpa", "active_backlogs", "highest_offer_tier")
+        ]
+        if restricted_attempted:
+            return api_response(
+                success=False,
+                error={
+                    "message": (
+                        "Verified academic fields (CGPA, Active_Backlogs, Highest_Offer_Tier) "
+                        "cannot be edited directly. Submit an academic verification request with proof PDF."
+                    ),
+                    "code": "RESTRICTED_ACADEMIC_FIELD",
+                    "fields": restricted_attempted,
+                },
+                status=403,
+            )
 
-        if not allowed_fields:
-            return api_response(success=False, error={"message": "No valid fields to update"}, status=400)
+        # Map allowed non-restricted keys (case-insensitive for frontend flexibility)
+        field_map = {
+            "bio": "Bio",
+            "github_url": "GitHub_URL",
+            "linkedin_url": "LinkedIn_URL",
+            "batch_year": "Batch_Year",
+            "semester": "Semester",
+            "phone": "Phone",
+            "skills": "Skills",
+        }
+        updates = {}
+        for k, v in data.items():
+            col = field_map.get(k.lower())
+            if not col:
+                continue
+            if col in ("Batch_Year", "Semester"):
+                updates[col] = int(v) if v not in (None, "") else None
+            else:
+                updates[col] = str(v).strip() if v not in (None, "") else None
 
-        set_clause = ", ".join(f"{col} = %s" for col in allowed_fields.keys())
-        values = list(allowed_fields.values()) + [student_id]
-        cursor.execute(f"UPDATE STUDENT SET {set_clause} WHERE Student_ID = %s", tuple(values))
+        if not updates:
+            return api_response(success=False, error={"message": "No valid editable profile fields provided"}, status=400)
+
+        set_clause = ", ".join(f"{col} = %s" for col in updates.keys())
+        cursor.execute(f"UPDATE STUDENT SET {set_clause} WHERE Student_ID = %s", tuple(list(updates.values()) + [student_id]))
         db.commit()
-
-        # Re-evaluate student's eligibility whenever academic details change
-        elig_summary = recompute_student_eligibility(cursor, db, student_id)
 
         cursor.execute(
             """
-            SELECT Student_ID, USN, Name, Dept, Semester, Email, Phone, Skills,
-                   Resume_File_Path, Parsed_Skills, CGPA, Active_Backlogs, Updated_At
+            SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
+                   GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
+                   CGPA, Active_Backlogs, Highest_Offer_Tier, Updated_At
             FROM STUDENT WHERE Student_ID = %s
             """,
             (student_id,),
         )
-        updated_student = cursor.fetchone()
         return api_response(
             success=True,
-            message="Student profile updated and eligibility refreshed",
-            data={"student": updated_student, "eligibility_summary": elig_summary},
+            message="Profile updated successfully",
+            data={"student": cursor.fetchone()},
         )
     except Exception as e:
         db.rollback()
         return api_response(success=False, error={"message": str(e)}, status=500)
 
 
-@app.route("/students/<int:student_id>/resume", methods=["POST"])
+@app.route("/students/<int:student_id>/readiness", methods=["GET"])
 @jwt_required()
-def upload_student_resume(student_id):
-    """Upload a PDF resume to MongoDB GridFS, parse skills, and save metadata."""
+def get_student_readiness(student_id):
+    """Deterministic Profile Readiness Score (0-100%).
+
+    Weights:
+      - Basic Profile (20%): Name, USN, Dept, Semester, Phone
+      - Verified Academics (25%): CGPA and Active_Backlogs recorded
+      - Verified Resume (30%): At least one `Verified` row in STUDENT_RESUME
+      - Links (15%): GitHub_URL and LinkedIn_URL (8 pts for one, 15 pts for both)
+      - Skills (10%): Skills populated on profile or verified resume
+    """
     if not _can_access_student(student_id):
         return api_response(success=False, error={"message": "Forbidden"}, status=403)
     try:
-        if "file" not in request.files:
-            return api_response(success=False, error={"message": "No file uploaded (expected form field 'file')"}, status=400)
+        cursor.execute(
+            """
+            SELECT Student_ID, USN, Name, Dept, Semester, Phone, GitHub_URL,
+                   LinkedIn_URL, Skills, Parsed_Skills, CGPA, Active_Backlogs
+            FROM STUDENT WHERE Student_ID = %s
+            """,
+            (student_id,),
+        )
+        s = cursor.fetchone()
+        if not s:
+            return api_response(success=False, error={"message": "Student not found"}, status=404)
 
-        file = request.files["file"]
-        if not file.filename:
-            return api_response(success=False, error={"message": "No selected file"}, status=400)
+        basic_filled = sum(1 for f in (s.get("Name"), s.get("USN"), s.get("Dept"), s.get("Semester"), s.get("Phone")) if f)
+        profile_pts = round((basic_filled / 5.0) * 20)
 
+        academics_pts = 25 if (s.get("CGPA") is not None and s.get("Active_Backlogs") is not None) else 0
+
+        cursor.execute(
+            "SELECT COUNT(*) AS cnt FROM STUDENT_RESUME WHERE Student_ID = %s AND Verification_Status = 'Verified'",
+            (student_id,),
+        )
+        has_verified_resume = int((cursor.fetchone() or {}).get("cnt") or 0) > 0
+        resume_pts = 30 if has_verified_resume else 0
+
+        has_gh = bool(s.get("GitHub_URL"))
+        has_li = bool(s.get("LinkedIn_URL"))
+        links_pts = 15 if (has_gh and has_li) else (8 if (has_gh or has_li) else 0)
+
+        has_skills = bool(parse_skill_list(s.get("Skills")) or _parse_json_list(s.get("Parsed_Skills")))
+        skills_pts = 10 if has_skills else 0
+
+        total_score = profile_pts + academics_pts + resume_pts + links_pts + skills_pts
+        return api_response(
+            success=True,
+            data={
+                "score": total_score,
+                "breakdown": {
+                    "profile": profile_pts,
+                    "academics_verified": academics_pts,
+                    "resume_verified": resume_pts,
+                    "links": links_pts,
+                    "skills": skills_pts,
+                },
+            },
+        )
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+# --- Academic Verification Requests ---
+@app.route("/students/<int:student_id>/academic-verification", methods=["POST"])
+@jwt_required("student")
+def submit_academic_verification(student_id):
+    if not _can_access_student(student_id):
+        return api_response(success=False, error={"message": "Forbidden"}, status=403)
+    try:
+        proposed_cgpa = request.form.get("proposed_cgpa")
+        proposed_backlogs = request.form.get("proposed_backlogs", "0")
+        proof_file = request.files.get("proof_pdf")
+
+        if proposed_cgpa in (None, "") or not proof_file or not proof_file.filename:
+            return api_response(
+                success=False,
+                error={"message": "proposed_cgpa, proposed_backlogs, and proof_pdf are required"},
+                status=400,
+            )
+
+        cgpa_val = float(proposed_cgpa)
+        if cgpa_val < 0 or cgpa_val > 10:
+            return api_response(success=False, error={"message": "proposed_cgpa must be between 0 and 10"}, status=400)
+        backlogs_val = int(proposed_backlogs)
+        if backlogs_val < 0:
+            return api_response(success=False, error={"message": "proposed_backlogs cannot be negative"}, status=400)
+
+        filename = secure_filename(proof_file.filename)
+        if not _allowed_file(filename, {"pdf"}):
+            return api_response(success=False, error={"message": "Proof file must be a PDF"}, status=400)
+
+        cursor.execute("SELECT CGPA, Active_Backlogs FROM STUDENT WHERE Student_ID = %s", (student_id,))
+        student = cursor.fetchone()
+        if not student:
+            return api_response(success=False, error={"message": "Student not found"}, status=404)
+
+        file_bytes = proof_file.read()
+        stored_name = f"acad_proof_{student_id}_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{filename}"
+        proof_path = _store_pdf_file(file_bytes, stored_name)
+
+        cursor.execute(
+            """
+            INSERT INTO ACADEMIC_VERIFICATION_REQUEST
+            (Student_ID, Current_CGPA, Proposed_CGPA, Current_Backlogs, Proposed_Backlogs, Proof_File_Path, Status)
+            VALUES (%s, %s, %s, %s, %s, %s, 'Pending')
+            """,
+            (
+                student_id,
+                float(student["CGPA"] or 0.0),
+                cgpa_val,
+                int(student["Active_Backlogs"] or 0),
+                backlogs_val,
+                proof_path,
+            ),
+        )
+        db.commit()
+        req_id = cursor.lastrowid
+        return api_response(
+            success=True,
+            message="Academic verification request submitted for TPO review",
+            data={"request_id": req_id, "status": "Pending"},
+            status=201,
+        )
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/students/<int:student_id>/academic-verification", methods=["GET"])
+@jwt_required()
+def list_student_academic_verifications(student_id):
+    if not _can_access_student(student_id):
+        return api_response(success=False, error={"message": "Forbidden"}, status=403)
+    try:
+        cursor.execute(
+            """
+            SELECT Request_ID, Student_ID, Current_CGPA, Proposed_CGPA, Current_Backlogs,
+                   Proposed_Backlogs, Proof_File_Path, Status, Admin_Remarks, Created_At, Reviewed_At
+            FROM ACADEMIC_VERIFICATION_REQUEST
+            WHERE Student_ID = %s
+            ORDER BY Created_At DESC, Request_ID DESC
+            """,
+            (student_id,),
+        )
+        return api_response(success=True, data=cursor.fetchall())
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/admin/verifications/academics", methods=["GET"])
+@admin_required
+def admin_list_academic_verifications():
+    try:
+        status_filter = request.args.get("status")
+        if status_filter and status_filter != "All":
+            cursor.execute(
+                """
+                SELECT r.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.Email
+                FROM ACADEMIC_VERIFICATION_REQUEST r
+                JOIN STUDENT s ON r.Student_ID = s.Student_ID
+                WHERE r.Status = %s
+                ORDER BY r.Created_At DESC, r.Request_ID DESC
+                """,
+                (status_filter,),
+            )
+        else:
+            cursor.execute(
+                """
+                SELECT r.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.Email
+                FROM ACADEMIC_VERIFICATION_REQUEST r
+                JOIN STUDENT s ON r.Student_ID = s.Student_ID
+                ORDER BY r.Created_At DESC, r.Request_ID DESC
+                """
+            )
+        return api_response(success=True, data=cursor.fetchall())
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/admin/verifications/academics/<int:req_id>", methods=["PATCH"])
+@admin_required
+def admin_review_academic_verification(req_id):
+    """Approve/Reject academic change. On Approved, atomically updates STUDENT,
+    flags stale resumes automatically via snapshot comparison, re-syncs eligibility,
+    logs ACADEMIC_VERIFIED to MongoDB, and sends a Verification notification.
+    """
+    try:
+        data = request.get_json() or {}
+        decision = data.get("status")
+        remarks = (data.get("remarks") or "").strip() or None
+        if decision not in ("Approved", "Rejected"):
+            return api_response(success=False, error={"message": "status must be 'Approved' or 'Rejected'"}, status=400)
+        if decision == "Rejected" and not remarks:
+            return api_response(success=False, error={"message": "Remarks are required when rejecting a request"}, status=400)
+
+        cursor.execute("SELECT * FROM ACADEMIC_VERIFICATION_REQUEST WHERE Request_ID = %s", (req_id,))
+        req_row = cursor.fetchone()
+        if not req_row:
+            return api_response(success=False, error={"message": "Verification request not found"}, status=404)
+
+        admin_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id") or 0
+        student_id = req_row["Student_ID"]
+
+        cursor.execute(
+            """
+            UPDATE ACADEMIC_VERIFICATION_REQUEST
+            SET Status = %s, Admin_Remarks = %s, Reviewed_By = %s, Reviewed_At = NOW()
+            WHERE Request_ID = %s
+            """,
+            (decision, remarks, admin_id, req_id),
+        )
+
+        elig_summary = None
+        if decision == "Approved":
+            cursor.execute(
+                "UPDATE STUDENT SET CGPA = %s, Active_Backlogs = %s WHERE Student_ID = %s",
+                (req_row["Proposed_CGPA"], req_row["Proposed_Backlogs"], student_id),
+            )
+            db.commit()
+
+            # Re-sync eligibility across all drives
+            elig_summary = sync_student_eligibility_all_drives(
+                student_id, cursor=cursor, db=db, actor_role="admin", actor_id=admin_id
+            )
+
+            log_automation_event(
+                activity_type="ACADEMIC_VERIFIED",
+                actor_role="admin",
+                actor_id=admin_id,
+                entity_type="student",
+                entity_id=student_id,
+                summary=(
+                    f"Academic update approved for student #{student_id}: "
+                    f"CGPA {req_row['Current_CGPA']} -> {req_row['Proposed_CGPA']}, "
+                    f"Backlogs {req_row['Current_Backlogs']} -> {req_row['Proposed_Backlogs']}"
+                ),
+                metadata={
+                    "request_id": req_id,
+                    "old_cgpa": float(req_row["Current_CGPA"]),
+                    "new_cgpa": float(req_row["Proposed_CGPA"]),
+                    "old_backlogs": int(req_row["Current_Backlogs"]),
+                    "new_backlogs": int(req_row["Proposed_Backlogs"]),
+                    "eligibility_summary": elig_summary,
+                },
+            )
+            create_notification(
+                cursor,
+                db,
+                category="Verification",
+                title="Academic Record Verified",
+                message=(
+                    f"Your updated CGPA ({float(req_row['Proposed_CGPA']):.2f}) and backlogs "
+                    f"({req_row['Proposed_Backlogs']}) have been approved. Existing resumes with old "
+                    f"academic snapshots are now marked Outdated."
+                ),
+                target_student_id=student_id,
+            )
+        else:
+            db.commit()
+            create_notification(
+                cursor,
+                db,
+                category="Verification",
+                title="Academic Verification Rejected",
+                message=f"Your academic change request #{req_id} was rejected. Reason: {remarks}",
+                target_student_id=student_id,
+            )
+
+        return api_response(
+            success=True,
+            message=f"Academic verification request {decision.lower()}",
+            data={"request_id": req_id, "status": decision, "eligibility_summary": elig_summary},
+        )
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/admin/verifications/academics/<int:req_id>/proof", methods=["GET"])
+@jwt_required()
+def download_academic_proof(req_id):
+    try:
+        cursor.execute("SELECT Student_ID, Proof_File_Path FROM ACADEMIC_VERIFICATION_REQUEST WHERE Request_ID = %s", (req_id,))
+        row = cursor.fetchone()
+        if not row:
+            return api_response(success=False, error={"message": "Request not found"}, status=404)
+        if not _can_access_student(row["Student_ID"]):
+            return api_response(success=False, error={"message": "Forbidden"}, status=403)
+        return _send_stored_file(row["Proof_File_Path"], f"academic_proof_{req_id}.pdf")
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+# ================================================================
+# MULTI-RESUME VAULT, VERIFICATION & PDF GENERATOR
+# ================================================================
+@app.route("/students/<int:student_id>/resumes", methods=["GET"])
+@jwt_required()
+def list_student_resumes(student_id):
+    """Return all resume versions with computed `is_outdated` and `used_in_drives`."""
+    if not _can_access_student(student_id):
+        return api_response(success=False, error={"message": "Forbidden"}, status=403)
+    try:
+        cursor.execute("SELECT Student_ID, CGPA, Active_Backlogs FROM STUDENT WHERE Student_ID = %s", (student_id,))
+        student = cursor.fetchone()
+        if not student:
+            return api_response(success=False, error={"message": "Student not found"}, status=404)
+
+        cursor.execute(
+            """
+            SELECT Resume_ID, Student_ID, Label, File_Path, Parsed_Skills, Is_Default,
+                   Verification_Status, Admin_Remarks, Snapshot_CGPA, Snapshot_Backlogs,
+                   Uploaded_At, Verified_At
+            FROM STUDENT_RESUME
+            WHERE Student_ID = %s
+            ORDER BY Is_Default DESC, Uploaded_At DESC, Resume_ID DESC
+            """,
+            (student_id,),
+        )
+        resumes = cursor.fetchall()
+
+        # Map which drives each resume was used in
+        cursor.execute(
+            """
+            SELECT a.Resume_ID, i.Internship_ID, c.Company_Name, i.Role, a.Status
+            FROM APPLICATION a
+            JOIN INTERNSHIP i ON a.Internship_ID = i.Internship_ID
+            JOIN COMPANY c ON i.Company_ID = c.Company_ID
+            WHERE a.Student_ID = %s AND a.Resume_ID IS NOT NULL
+            """,
+            (student_id,),
+        )
+        used_map = {}
+        for row in cursor.fetchall():
+            used_map.setdefault(row["Resume_ID"], []).append({
+                "internship_id": row["Internship_ID"],
+                "company_name": row["Company_Name"],
+                "role": row["Role"],
+                "status": row["Status"],
+            })
+
+        for r in resumes:
+            r["Is_Default"] = bool(r["Is_Default"])
+            r["Parsed_Skills"] = _parse_json_list(r.get("Parsed_Skills"))
+            r["is_outdated"] = _is_resume_outdated(r, student)
+            r["used_in_drives"] = used_map.get(r["Resume_ID"], [])
+            r["download_url"] = f"/students/{student_id}/resumes/{r['Resume_ID']}/download"
+
+        return api_response(success=True, data=resumes)
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/students/<int:student_id>/resumes", methods=["POST"])
+@jwt_required("student")
+def upload_resume_version(student_id):
+    """Upload a labeled PDF resume to the multi-resume vault as `Pending`."""
+    if not _can_access_student(student_id):
+        return api_response(success=False, error={"message": "Forbidden"}, status=403)
+    try:
+        label = (request.form.get("label") or "").strip() or "Resume Version"
+        set_default = str(request.form.get("set_default", "false")).lower() in ("1", "true", "yes")
+        file = request.files.get("resume_pdf") or request.files.get("file")
+
+        if not file or not file.filename:
+            return api_response(success=False, error={"message": "resume_pdf file is required"}, status=400)
         filename = secure_filename(file.filename)
         if not _allowed_file(filename, {"pdf"}):
-            return api_response(success=False, error={"message": "Only PDF resumes are supported"}, status=400)
+            return api_response(success=False, error={"message": "Only PDF resumes are allowed"}, status=400)
 
         file_bytes = file.read()
         if not file_bytes:
             return api_response(success=False, error={"message": "Uploaded file is empty"}, status=400)
 
-        # Parse PDF text and detect technical skills
+        cursor.execute("SELECT CGPA, Active_Backlogs FROM STUDENT WHERE Student_ID = %s", (student_id,))
+        student = cursor.fetchone()
+        if not student:
+            return api_response(success=False, error={"message": "Student not found"}, status=404)
+
         parsed = parse_and_log_resume(student_id, filename, file_bytes)
+        skills_json = json.dumps(parsed["extracted_skills"])
 
-        # Persist PDF durably in MongoDB GridFS (fallback to local uploads/ if Mongo is down)
-        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-        stored_name = f"resume_{student_id}_{timestamp}_{filename}"
-        if is_mongo_connected():
-            file_id = save_file_to_mongo(io.BytesIO(file_bytes), stored_name, content_type="application/pdf")
-            resume_path = f"mongodb://{file_id}"
+        stored_name = f"vault_r_{student_id}_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{filename}"
+        file_path = _store_pdf_file(file_bytes, stored_name)
+
+        if set_default:
+            cursor.execute("UPDATE STUDENT_RESUME SET Is_Default = FALSE WHERE Student_ID = %s", (student_id,))
+
+        cursor.execute(
+            """
+            INSERT INTO STUDENT_RESUME
+            (Student_ID, Label, File_Path, Parsed_Skills, Is_Default, Verification_Status,
+             Snapshot_CGPA, Snapshot_Backlogs)
+            VALUES (%s, %s, %s, %s, %s, 'Pending', %s, %s)
+            """,
+            (
+                student_id,
+                label,
+                file_path,
+                skills_json,
+                int(set_default),
+                float(student["CGPA"] or 0.0),
+                int(student["Active_Backlogs"] or 0),
+            ),
+        )
+        # Keep legacy single-resume column synced for convenience
+        cursor.execute(
+            "UPDATE STUDENT SET Resume_File_Path = %s, Parsed_Skills = %s WHERE Student_ID = %s",
+            (file_path, parsed["skills_csv"], student_id),
+        )
+        db.commit()
+        resume_id = cursor.lastrowid
+
+        return api_response(
+            success=True,
+            message="Resume uploaded to vault and queued for TPO verification",
+            data={
+                "resume_id": resume_id,
+                "label": label,
+                "verification_status": "Pending",
+                "is_default": set_default,
+                "extracted_skills": parsed["extracted_skills"],
+                "download_url": f"/students/{student_id}/resumes/{resume_id}/download",
+            },
+            status=201,
+        )
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/students/<int:student_id>/resumes/generate", methods=["POST"])
+@jwt_required("student")
+def generate_resume_version(student_id):
+    """Generate a standardized RNSIT PDF resume from verified records and store as Verified."""
+    if not _can_access_student(student_id):
+        return api_response(success=False, error={"message": "Forbidden"}, status=403)
+    try:
+        data = request.get_json(silent=True) or {}
+        label = (data.get("label") or f"RNSIT Standardized ({datetime.now().strftime('%b %Y')})").strip()
+        set_default = bool(data.get("set_default", True))
+
+        cursor.execute("SELECT * FROM STUDENT WHERE Student_ID = %s", (student_id,))
+        student = cursor.fetchone()
+        if not student:
+            return api_response(success=False, error={"message": "Student not found"}, status=404)
+
+        cursor.execute(
+            "SELECT Company_Name, Role, Offer_Type, Placement_Tier FROM DIRECT_OFFER WHERE Student_ID = %s AND Status = 'Approved'",
+            (student_id,),
+        )
+        offers = cursor.fetchall()
+
+        merged_skills = _combined_student_skills(student)
+        pdf_bytes = generate_standardized_resume_pdf(student, skills_list=merged_skills, offers=offers)
+
+        stored_name = f"rnsit_std_{student_id}_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}.pdf"
+        file_path = _store_pdf_file(pdf_bytes, stored_name)
+
+        if set_default:
+            cursor.execute("UPDATE STUDENT_RESUME SET Is_Default = FALSE WHERE Student_ID = %s", (student_id,))
+
+        cursor.execute(
+            """
+            INSERT INTO STUDENT_RESUME
+            (Student_ID, Label, File_Path, Parsed_Skills, Is_Default, Verification_Status,
+             Admin_Remarks, Snapshot_CGPA, Snapshot_Backlogs, Verified_At)
+            VALUES (%s, %s, %s, %s, %s, 'Verified', 'Auto-verified standardized RNSIT profile PDF', %s, %s, NOW())
+            """,
+            (
+                student_id,
+                label,
+                file_path,
+                json.dumps(merged_skills),
+                int(set_default),
+                float(student["CGPA"] or 0.0),
+                int(student["Active_Backlogs"] or 0),
+            ),
+        )
+        db.commit()
+        resume_id = cursor.lastrowid
+
+        log_automation_event(
+            activity_type="RESUME_VERIFIED",
+            actor_role="system",
+            actor_id=student_id,
+            entity_type="resume",
+            entity_id=resume_id,
+            summary=f"Generated standardized verified RNSIT resume for student #{student_id} ({student.get('USN') or student.get('Name')})",
+            metadata={"resume_id": resume_id, "label": label, "auto_generated": True},
+        )
+
+        return api_response(
+            success=True,
+            message="Standardized RNSIT PDF resume generated and verified",
+            data={
+                "resume_id": resume_id,
+                "label": label,
+                "verification_status": "Verified",
+                "is_default": set_default,
+                "parsed_skills": merged_skills,
+                "download_url": f"/students/{student_id}/resumes/{resume_id}/download",
+            },
+            status=201,
+        )
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/students/<int:student_id>/resumes/<int:resume_id>/download", methods=["GET"])
+@jwt_required()
+def download_vault_resume(student_id, resume_id):
+    if not _can_access_student(student_id):
+        return api_response(success=False, error={"message": "Forbidden"}, status=403)
+    try:
+        cursor.execute(
+            "SELECT Label, File_Path FROM STUDENT_RESUME WHERE Resume_ID = %s AND Student_ID = %s",
+            (resume_id, student_id),
+        )
+        row = cursor.fetchone()
+        if not row:
+            return api_response(success=False, error={"message": "Resume not found"}, status=404)
+        return _send_stored_file(row["File_Path"], f"{secure_filename(row['Label']) or 'resume'}.pdf")
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/students/<int:student_id>/resumes/<int:resume_id>/default", methods=["PATCH"])
+@jwt_required("student")
+def set_default_resume(student_id, resume_id):
+    if not _can_access_student(student_id):
+        return api_response(success=False, error={"message": "Forbidden"}, status=403)
+    try:
+        cursor.execute(
+            "SELECT Resume_ID FROM STUDENT_RESUME WHERE Resume_ID = %s AND Student_ID = %s",
+            (resume_id, student_id),
+        )
+        if not cursor.fetchone():
+            return api_response(success=False, error={"message": "Resume not found"}, status=404)
+
+        cursor.execute("UPDATE STUDENT_RESUME SET Is_Default = FALSE WHERE Student_ID = %s", (student_id,))
+        cursor.execute("UPDATE STUDENT_RESUME SET Is_Default = TRUE WHERE Resume_ID = %s", (resume_id,))
+        db.commit()
+        return api_response(success=True, message="Default resume updated")
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/students/<int:student_id>/resumes/<int:resume_id>", methods=["DELETE"])
+@jwt_required("student")
+def delete_vault_resume(student_id, resume_id):
+    if not _can_access_student(student_id):
+        return api_response(success=False, error={"message": "Forbidden"}, status=403)
+    try:
+        cursor.execute(
+            "SELECT COUNT(*) AS cnt FROM APPLICATION WHERE Resume_ID = %s AND Student_ID = %s",
+            (resume_id, student_id),
+        )
+        if int((cursor.fetchone() or {}).get("cnt") or 0) > 0:
+            return api_response(
+                success=False,
+                error={"message": "Cannot delete resume attached to an active application"},
+                status=400,
+            )
+
+        cursor.execute("DELETE FROM STUDENT_RESUME WHERE Resume_ID = %s AND Student_ID = %s", (resume_id, student_id))
+        db.commit()
+        if cursor.rowcount == 0:
+            return api_response(success=False, error={"message": "Resume not found"}, status=404)
+        return api_response(success=True, message="Resume deleted")
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/admin/verifications/resumes", methods=["GET"])
+@admin_required
+def admin_list_resumes():
+    try:
+        status_filter = request.args.get("status")
+        if status_filter and status_filter != "All":
+            cursor.execute(
+                """
+                SELECT r.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch,
+                       s.CGPA AS Current_CGPA, s.Active_Backlogs AS Current_Backlogs
+                FROM STUDENT_RESUME r
+                JOIN STUDENT s ON r.Student_ID = s.Student_ID
+                WHERE r.Verification_Status = %s
+                ORDER BY r.Uploaded_At DESC, r.Resume_ID DESC
+                """,
+                (status_filter,),
+            )
         else:
-            local_path = os.path.join(app.config["UPLOAD_FOLDER"], stored_name)
-            with open(local_path, "wb") as f:
-                f.write(file_bytes)
-            resume_path = os.path.join("uploads", stored_name)
+            cursor.execute(
+                """
+                SELECT r.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch,
+                       s.CGPA AS Current_CGPA, s.Active_Backlogs AS Current_Backlogs
+                FROM STUDENT_RESUME r
+                JOIN STUDENT s ON r.Student_ID = s.Student_ID
+                ORDER BY r.Uploaded_At DESC, r.Resume_ID DESC
+                """
+            )
+        rows = cursor.fetchall()
+        for r in rows:
+            r["Is_Default"] = bool(r["Is_Default"])
+            r["Parsed_Skills"] = _parse_json_list(r.get("Parsed_Skills"))
+            r["is_outdated"] = _is_resume_outdated(
+                r, {"CGPA": r.get("Current_CGPA"), "Active_Backlogs": r.get("Current_Backlogs")}
+            )
+            r["download_url"] = f"/students/{r['Student_ID']}/resumes/{r['Resume_ID']}/download"
+        return api_response(success=True, data=rows)
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
 
+
+@app.route("/admin/verifications/resumes/<int:resume_id>", methods=["PATCH"])
+@admin_required
+def admin_review_resume(resume_id):
+    try:
+        data = request.get_json() or {}
+        decision = data.get("status")
+        remarks = (data.get("remarks") or "").strip() or None
+        if decision not in ("Verified", "Rejected"):
+            return api_response(success=False, error={"message": "status must be 'Verified' or 'Rejected'"}, status=400)
+        if decision == "Rejected" and not remarks:
+            return api_response(success=False, error={"message": "Remarks are required when rejecting a resume"}, status=400)
+
+        cursor.execute("SELECT * FROM STUDENT_RESUME WHERE Resume_ID = %s", (resume_id,))
+        row = cursor.fetchone()
+        if not row:
+            return api_response(success=False, error={"message": "Resume not found"}, status=404)
+
+        admin_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id") or 0
+        cursor.execute(
+            """
+            UPDATE STUDENT_RESUME
+            SET Verification_Status = %s, Admin_Remarks = %s,
+                Verified_At = CASE WHEN %s = 'Verified' THEN NOW() ELSE NULL END
+            WHERE Resume_ID = %s
+            """,
+            (decision, remarks, decision, resume_id),
+        )
+        db.commit()
+
+        log_automation_event(
+            activity_type="RESUME_VERIFIED",
+            actor_role="admin",
+            actor_id=admin_id,
+            entity_type="resume",
+            entity_id=resume_id,
+            summary=f"Resume '{row['Label']}' (#{resume_id}) marked {decision} for student #{row['Student_ID']}",
+            metadata={"resume_id": resume_id, "student_id": row["Student_ID"], "status": decision, "remarks": remarks},
+        )
+        create_notification(
+            cursor,
+            db,
+            category="Verification",
+            title=f"Resume {decision}: {row['Label']}",
+            message=(
+                f"Your resume '{row['Label']}' has been verified and can now be attached to drive applications."
+                if decision == "Verified"
+                else f"Your resume '{row['Label']}' was rejected. Reason: {remarks}"
+            ),
+            target_student_id=row["Student_ID"],
+        )
+        return api_response(success=True, message=f"Resume marked as {decision}", data={"resume_id": resume_id, "status": decision})
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+# Legacy Phase 1 single-resume endpoints kept for backward compatibility
+@app.route("/students/<int:student_id>/resume", methods=["POST"])
+@jwt_required()
+def upload_student_resume_legacy(student_id):
+    if not _can_access_student(student_id):
+        return api_response(success=False, error={"message": "Forbidden"}, status=403)
+    try:
+        file = request.files.get("file")
+        if not file or not file.filename:
+            return api_response(success=False, error={"message": "No file uploaded (expected form field 'file')"}, status=400)
+        filename = secure_filename(file.filename)
+        if not _allowed_file(filename, {"pdf"}):
+            return api_response(success=False, error={"message": "Only PDF resumes are supported"}, status=400)
+        file_bytes = file.read()
+        parsed = parse_and_log_resume(student_id, filename, file_bytes)
+        stored_name = f"resume_{student_id}_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{filename}"
+        resume_path = _store_pdf_file(file_bytes, stored_name)
         cursor.execute(
             "UPDATE STUDENT SET Resume_File_Path = %s, Parsed_Skills = %s WHERE Student_ID = %s",
             (resume_path, parsed["skills_csv"], student_id),
         )
         db.commit()
-
         return api_response(
             success=True,
             message="Resume uploaded and parsed successfully",
-            data={
-                "student_id": student_id,
-                "resume_file_path": resume_path,
-                "extracted_skills": parsed["extracted_skills"],
-                "text_length": parsed["text_length"],
-                "text_preview": parsed["text_preview"],
-            },
+            data={"student_id": student_id, "resume_file_path": resume_path, "extracted_skills": parsed["extracted_skills"]},
             status=201,
         )
     except Exception as e:
@@ -581,52 +1317,28 @@ def upload_student_resume(student_id):
 
 @app.route("/students/<int:student_id>/resume/download", methods=["GET"])
 @jwt_required()
-def download_student_resume(student_id):
+def download_student_resume_legacy(student_id):
     if not _can_access_student(student_id):
         return api_response(success=False, error={"message": "Forbidden"}, status=403)
-    try:
-        cursor.execute("SELECT Resume_File_Path FROM STUDENT WHERE Student_ID = %s", (student_id,))
-        row = cursor.fetchone()
-        if not row or not row.get("Resume_File_Path"):
-            return api_response(success=False, error={"message": "Resume not found for this student"}, status=404)
-
-        file_path = row["Resume_File_Path"]
-        if file_path.startswith("mongodb://"):
-            file_id = file_path.replace("mongodb://", "")
-            grid_out = get_file_from_mongo(file_id)
-            return send_file(
-                io.BytesIO(grid_out.read()),
-                download_name=grid_out.filename,
-                mimetype="application/pdf",
-                as_attachment=True,
-            )
-
-        file_abspath = os.path.abspath(os.path.join(os.path.dirname(os.path.dirname(__file__)), file_path))
-        uploads_abs = os.path.abspath(app.config["UPLOAD_FOLDER"])
-        if os.path.commonpath([uploads_abs, file_abspath]) != uploads_abs or not os.path.exists(file_abspath):
-            return api_response(success=False, error={"message": "Resume file missing on server"}, status=404)
-
-        return send_from_directory(
-            os.path.dirname(file_abspath),
-            os.path.basename(file_abspath),
-            as_attachment=True,
-        )
-    except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+    cursor.execute("SELECT Resume_File_Path FROM STUDENT WHERE Student_ID = %s", (student_id,))
+    row = cursor.fetchone()
+    if not row or not row.get("Resume_File_Path"):
+        return api_response(success=False, error={"message": "Resume not found"}, status=404)
+    return _send_stored_file(row["Resume_File_Path"], f"resume_{student_id}.pdf")
 
 
 @app.route("/students/<int:student_id>/eligibility", methods=["GET"])
 @jwt_required()
 def get_student_eligibility(student_id):
-    """Return every drive paired with this student's eligibility status and reasons."""
     if not _can_access_student(student_id):
         return api_response(success=False, error={"message": "Forbidden"}, status=403)
     try:
         cursor.execute(
             """
             SELECT
-                i.Internship_ID, c.Company_Name, i.Role, i.Job_Type, i.Min_CGPA,
-                i.Max_Backlogs, i.Allowed_Branches, i.Status AS Drive_Status,
+                i.Internship_ID, c.Company_Name, i.Role, i.Job_Type, i.Package_LPA, i.Stipend,
+                i.Placement_Tier, i.Required_Skills, i.Min_CGPA, i.Max_Backlogs,
+                i.Allowed_Branches, i.Drive_Date, i.Deadline, i.Status AS Drive_Status,
                 e.Is_Eligible, e.Reasons, e.Evaluated_At
             FROM INTERNSHIP i
             JOIN COMPANY c ON i.Company_ID = c.Company_ID
@@ -639,7 +1351,7 @@ def get_student_eligibility(student_id):
         rows = cursor.fetchall()
         for r in rows:
             r["Is_Eligible"] = bool(r["Is_Eligible"]) if r["Is_Eligible"] is not None else None
-            r["Reasons"] = _parse_reasons(r.get("Reasons"))
+            r["Reasons"] = _parse_json_list(r.get("Reasons"))
         return api_response(success=True, data=rows)
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
@@ -652,11 +1364,7 @@ def get_student_eligibility(student_id):
 def get_companies():
     try:
         cursor.execute(
-            """
-            SELECT Company_ID, Company_Name, Industry, Location, Website, HR_Email, Created_At
-            FROM COMPANY
-            ORDER BY Company_ID ASC
-            """
+            "SELECT Company_ID, Company_Name, Industry, Location, Website, HR_Email, Created_At FROM COMPANY ORDER BY Company_ID ASC"
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
@@ -669,28 +1377,20 @@ def add_company():
     try:
         data = request.get_json() or {}
         name = (data.get("company_name") or "").strip()
-        industry = (data.get("industry") or "").strip() or None
-        location = (data.get("location") or "").strip() or None
-        website = (data.get("website") or "").strip() or None
-        hr_email = (data.get("hr_email") or "").strip().lower() or None
-
         if not name:
             return api_response(success=False, error={"message": "company_name is required"}, status=400)
-
         cursor.execute(
-            """
-            INSERT INTO COMPANY (Company_Name, Industry, Location, Website, HR_Email)
-            VALUES (%s, %s, %s, %s, %s)
-            """,
-            (name, industry, location, website, hr_email),
+            "INSERT INTO COMPANY (Company_Name, Industry, Location, Website, HR_Email) VALUES (%s, %s, %s, %s, %s)",
+            (
+                name,
+                (data.get("industry") or "").strip() or None,
+                (data.get("location") or "").strip() or None,
+                (data.get("website") or "").strip() or None,
+                (data.get("hr_email") or "").strip().lower() or None,
+            ),
         )
         db.commit()
-        return api_response(
-            success=True,
-            message="Company registered successfully",
-            data={"company_id": cursor.lastrowid},
-            status=201,
-        )
+        return api_response(success=True, message="Company registered successfully", data={"company_id": cursor.lastrowid}, status=201)
     except Exception as e:
         db.rollback()
         return api_response(success=False, error={"message": str(e)}, status=500)
@@ -707,15 +1407,11 @@ def delete_company(company_id):
         return api_response(success=True, message="Company deleted successfully")
     except Exception:
         db.rollback()
-        return api_response(
-            success=False,
-            error={"message": "Cannot delete company because recruitment drives reference it"},
-            status=400,
-        )
+        return api_response(success=False, error={"message": "Cannot delete company because recruitment drives reference it"}, status=400)
 
 
 # ================================================================
-# RECRUITMENT DRIVES & INTERNSHIPS (table: INTERNSHIP)
+# RECRUITMENT DRIVES (table: INTERNSHIP)
 # ================================================================
 @app.route("/internships", methods=["GET"])
 def get_internships():
@@ -723,23 +1419,10 @@ def get_internships():
         cursor.execute(
             """
             SELECT
-                i.Internship_ID,
-                i.Company_ID,
-                c.Company_Name,
-                c.Industry,
-                c.Location,
-                i.Role,
-                i.Job_Type,
-                i.Description,
-                i.Required_Skills,
-                i.Duration,
-                i.Stipend,
-                i.Min_CGPA,
-                i.Max_Backlogs,
-                i.Allowed_Branches,
-                i.Drive_Date,
-                i.Deadline,
-                i.Status
+                i.Internship_ID, i.Company_ID, c.Company_Name, c.Industry, c.Location,
+                i.Role, i.Job_Type, i.Description, i.Required_Skills, i.Duration,
+                i.Stipend, i.Package_LPA, i.Placement_Tier, i.Min_CGPA, i.Max_Backlogs,
+                i.Allowed_Branches, i.Drive_Date, i.Deadline, i.Status
             FROM INTERNSHIP i
             JOIN COMPANY c ON i.Company_ID = c.Company_ID
             ORDER BY i.Internship_ID DESC
@@ -753,7 +1436,6 @@ def get_internships():
 @app.route("/add-internship", methods=["POST"])
 @admin_required
 def add_internship():
-    """Create a recruitment drive and auto-compute student eligibility."""
     try:
         data = request.get_json() or {}
         company_id = data.get("company_id")
@@ -765,6 +1447,9 @@ def add_internship():
         if job_type not in ("Internship", "Full-Time", "Both"):
             job_type = "Internship"
 
+        package_lpa = float(data["package_lpa"]) if data.get("package_lpa") not in (None, "") else None
+        placement_tier = classify_placement_tier(job_type, package_lpa)
+
         min_cgpa = float(data.get("min_cgpa") or 0.0)
         max_backlogs = int(data.get("max_backlogs") if data.get("max_backlogs") not in (None, "") else 0)
         allowed_branches = (data.get("allowed_branches") or "ALL").strip().upper()
@@ -774,35 +1459,39 @@ def add_internship():
             """
             INSERT INTO INTERNSHIP
             (Company_ID, Role, Job_Type, Description, Required_Skills, Duration, Stipend,
-             Min_CGPA, Max_Backlogs, Allowed_Branches, Drive_Date, Deadline, Status)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+             Package_LPA, Placement_Tier, Min_CGPA, Max_Backlogs, Allowed_Branches,
+             Drive_Date, Deadline, Status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
-                company_id,
-                role,
-                job_type,
-                data.get("description"),
-                data.get("required_skills"),
+                company_id, role, job_type, data.get("description"), data.get("required_skills"),
                 data.get("duration"),
                 data.get("stipend") if data.get("stipend") not in ("", None) else None,
-                min_cgpa,
-                max_backlogs,
-                allowed_branches,
-                data.get("drive_date") or None,
-                data.get("deadline") or None,
-                status_val,
+                package_lpa, placement_tier, min_cgpa, max_backlogs, allowed_branches,
+                data.get("drive_date") or None, data.get("deadline") or None, status_val,
             ),
         )
         db.commit()
         internship_id = cursor.lastrowid
 
-        # Automatically evaluate eligibility for every student against this new drive
-        elig_summary = recompute_drive_eligibility(cursor, db, internship_id)
+        admin_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id") or 0
+        elig_summary = recompute_drive_eligibility(cursor, db, internship_id, actor_role="admin", actor_id=admin_id)
+
+        if status_val == "Open":
+            cursor.execute("SELECT Company_Name FROM COMPANY WHERE Company_ID = %s", (company_id,))
+            cname = (cursor.fetchone() or {}).get("Company_Name", "Company")
+            target_br = None if allowed_branches in ("ALL", "") or "," in allowed_branches else allowed_branches
+            create_notification(
+                cursor, db, category="Drive",
+                title=f"New {placement_tier} Drive: {cname}",
+                message=f"{role} ({job_type}) is now open. Min CGPA: {min_cgpa:.2f}, Max Backlogs: {max_backlogs}.",
+                target_branch=target_br,
+            )
 
         return api_response(
             success=True,
             message="Drive created and eligibility evaluated automatically",
-            data={"internship_id": internship_id, "eligibility_summary": elig_summary},
+            data={"internship_id": internship_id, "placement_tier": placement_tier, "eligibility_summary": elig_summary},
             status=201,
         )
     except Exception as e:
@@ -813,22 +1502,19 @@ def add_internship():
 @app.route("/internships/<int:internship_id>", methods=["PUT"])
 @admin_required
 def update_internship(internship_id):
-    """Update drive criteria/details and re-run automated eligibility engine."""
     try:
         data = request.get_json() or {}
+        cursor.execute("SELECT Job_Type, Package_LPA FROM INTERNSHIP WHERE Internship_ID = %s", (internship_id,))
+        existing = cursor.fetchone()
+        if not existing:
+            return api_response(success=False, error={"message": "Drive not found"}, status=404)
+
         field_map = {
-            "role": "Role",
-            "job_type": "Job_Type",
-            "description": "Description",
-            "required_skills": "Required_Skills",
-            "duration": "Duration",
-            "stipend": "Stipend",
-            "min_cgpa": "Min_CGPA",
-            "max_backlogs": "Max_Backlogs",
-            "allowed_branches": "Allowed_Branches",
-            "drive_date": "Drive_Date",
-            "deadline": "Deadline",
-            "status": "Status",
+            "role": "Role", "job_type": "Job_Type", "description": "Description",
+            "required_skills": "Required_Skills", "duration": "Duration", "stipend": "Stipend",
+            "package_lpa": "Package_LPA", "min_cgpa": "Min_CGPA", "max_backlogs": "Max_Backlogs",
+            "allowed_branches": "Allowed_Branches", "drive_date": "Drive_Date",
+            "deadline": "Deadline", "status": "Status",
         }
         updates = {}
         for key, col in field_map.items():
@@ -840,6 +1526,8 @@ def update_internship(internship_id):
                     val = float(val or 0.0)
                 elif key == "max_backlogs":
                     val = int(val or 0)
+                elif key == "package_lpa":
+                    val = float(val) if val not in (None, "") else None
                 elif key in ("drive_date", "deadline", "stipend") and val == "":
                     val = None
                 updates[col] = val
@@ -847,22 +1535,20 @@ def update_internship(internship_id):
         if not updates:
             return api_response(success=False, error={"message": "No valid fields to update"}, status=400)
 
-        set_clause = ", ".join(f"{col} = %s" for col in updates.keys())
-        cursor.execute(
-            f"UPDATE INTERNSHIP SET {set_clause} WHERE Internship_ID = %s",
-            tuple(list(updates.values()) + [internship_id]),
-        )
-        db.commit()
-        if cursor.rowcount == 0:
-            cursor.execute("SELECT Internship_ID FROM INTERNSHIP WHERE Internship_ID = %s", (internship_id,))
-            if not cursor.fetchone():
-                return api_response(success=False, error={"message": "Drive not found"}, status=404)
+        new_job_type = updates.get("Job_Type", existing["Job_Type"])
+        new_lpa = updates.get("Package_LPA", existing["Package_LPA"])
+        updates["Placement_Tier"] = classify_placement_tier(new_job_type, new_lpa)
 
-        elig_summary = recompute_drive_eligibility(cursor, db, internship_id)
+        set_clause = ", ".join(f"{col} = %s" for col in updates.keys())
+        cursor.execute(f"UPDATE INTERNSHIP SET {set_clause} WHERE Internship_ID = %s", tuple(list(updates.values()) + [internship_id]))
+        db.commit()
+
+        admin_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id") or 0
+        elig_summary = recompute_drive_eligibility(cursor, db, internship_id, actor_role="admin", actor_id=admin_id)
         return api_response(
             success=True,
             message="Drive updated and eligibility recomputed",
-            data={"internship_id": internship_id, "eligibility_summary": elig_summary},
+            data={"internship_id": internship_id, "placement_tier": updates["Placement_Tier"], "eligibility_summary": elig_summary},
         )
     except Exception as e:
         db.rollback()
@@ -876,23 +1562,17 @@ def delete_internship(internship_id):
         cursor.execute("SELECT Internship_ID FROM INTERNSHIP WHERE Internship_ID = %s", (internship_id,))
         if not cursor.fetchone():
             return api_response(success=False, error={"message": "Drive not found"}, status=404)
-
         cursor.execute("DELETE FROM INTERNSHIP WHERE Internship_ID = %s", (internship_id,))
         db.commit()
         return api_response(success=True, message="Drive deleted successfully")
     except Exception:
         db.rollback()
-        return api_response(
-            success=False,
-            error={"message": "Cannot delete drive because applications exist for it"},
-            status=400,
-        )
+        return api_response(success=False, error={"message": "Cannot delete drive because applications exist for it"}, status=400)
 
 
 @app.route("/drives/<int:internship_id>/eligibility", methods=["GET"])
 @admin_required
 def get_drive_eligibility(internship_id):
-    """Fetch Eligible/Ineligible student list + reasons for a drive."""
     try:
         if request.args.get("recompute", "").lower() in ("1", "true", "yes"):
             recompute_drive_eligibility(cursor, db, internship_id)
@@ -900,7 +1580,8 @@ def get_drive_eligibility(internship_id):
         cursor.execute(
             """
             SELECT
-                s.Student_ID, s.USN, s.Name, s.Dept, s.Email, s.CGPA, s.Active_Backlogs,
+                s.Student_ID, s.USN, s.Name, s.Dept, s.Email, s.CGPA,
+                s.Active_Backlogs, s.Highest_Offer_Tier,
                 e.Is_Eligible, e.Reasons, e.Evaluated_At
             FROM STUDENT s
             LEFT JOIN DRIVE_ELIGIBILITY e
@@ -914,7 +1595,7 @@ def get_drive_eligibility(internship_id):
         ineligible_count = 0
         for r in rows:
             r["Is_Eligible"] = bool(r["Is_Eligible"]) if r["Is_Eligible"] is not None else False
-            r["Reasons"] = _parse_reasons(r.get("Reasons"))
+            r["Reasons"] = _parse_json_list(r.get("Reasons"))
             if r["Is_Eligible"]:
                 eligible_count += 1
             else:
@@ -922,12 +1603,7 @@ def get_drive_eligibility(internship_id):
 
         return api_response(
             success=True,
-            data={
-                "internship_id": internship_id,
-                "eligible_count": eligible_count,
-                "ineligible_count": ineligible_count,
-                "students": rows,
-            },
+            data={"internship_id": internship_id, "eligible_count": eligible_count, "ineligible_count": ineligible_count, "students": rows},
         )
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
@@ -936,7 +1612,6 @@ def get_drive_eligibility(internship_id):
 @app.route("/drives/<int:internship_id>/skill-gap/<int:student_id>", methods=["GET"])
 @jwt_required()
 def get_drive_skill_gap(internship_id, student_id):
-    """Compute resume/profile skill match % and missing skills for a drive."""
     if not _can_access_student(student_id):
         return api_response(success=False, error={"message": "Forbidden"}, status=403)
     try:
@@ -950,29 +1625,32 @@ def get_drive_skill_gap(internship_id, student_id):
             (internship_id,),
         )
         drive = cursor.fetchone()
-
         if not student or not drive:
             return api_response(success=False, error={"message": "Student or drive not found"}, status=404)
 
-        combined_skills = _combined_student_skills(student)
+        # Include default/verified resume skills when available
+        cursor.execute(
+            """
+            SELECT Parsed_Skills FROM STUDENT_RESUME
+            WHERE Student_ID = %s AND Verification_Status = 'Verified'
+            ORDER BY Is_Default DESC, Verified_At DESC LIMIT 1
+            """,
+            (student_id,),
+        )
+        res_row = cursor.fetchone()
+        combined_skills = _combined_student_skills(student, res_row.get("Parsed_Skills") if res_row else None)
         gap = compute_skill_gap(combined_skills, drive.get("Required_Skills"))
 
         return api_response(
             success=True,
-            data={
-                "internship_id": internship_id,
-                "role": drive.get("Role"),
-                "student_id": student_id,
-                "usn": student.get("USN"),
-                **gap,
-            },
+            data={"internship_id": internship_id, "role": drive.get("Role"), "student_id": student_id, "usn": student.get("USN"), **gap},
         )
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
 
 
 # ================================================================
-# APPLICATIONS (with duplicate check + eligibility gate + skill gap)
+# APPLICATIONS (Verified Resume Gate + Duplicate + Tier Policy)
 # ================================================================
 @app.route("/applications", methods=["GET"])
 @admin_required
@@ -981,24 +1659,17 @@ def get_applications():
         cursor.execute(
             """
             SELECT
-                a.App_ID,
-                a.Student_ID,
-                s.USN,
-                s.Name AS Student_Name,
-                s.Dept AS Branch,
-                s.CGPA,
-                i.Internship_ID,
-                c.Company_Name,
-                i.Role,
-                a.Status,
-                a.Resume_Match_Score,
-                a.Missing_Skills,
+                a.App_ID, a.Student_ID, s.USN, s.Name AS Student_Name, s.Dept AS Branch,
+                s.CGPA, s.Highest_Offer_Tier, i.Internship_ID, c.Company_Name, i.Role,
+                i.Job_Type, i.Package_LPA, i.Placement_Tier, a.Resume_ID,
+                r.Label AS Resume_Label, a.Status, a.Resume_Match_Score, a.Missing_Skills,
                 a.Apply_Date
             FROM APPLICATION a
             JOIN STUDENT s ON a.Student_ID = s.Student_ID
             JOIN INTERNSHIP i ON a.Internship_ID = i.Internship_ID
             JOIN COMPANY c ON i.Company_ID = c.Company_ID
-            ORDER BY a.Apply_Date DESC, a.App_ID DESC
+            LEFT JOIN STUDENT_RESUME r ON a.Resume_ID = r.Resume_ID
+            ORDER BY a.Resume_Match_Score DESC, s.CGPA DESC, a.App_ID DESC
             """
         )
         return api_response(success=True, data=cursor.fetchall())
@@ -1025,18 +1696,13 @@ def get_student_applications(student_id):
         cursor.execute(
             """
             SELECT
-                a.App_ID,
-                i.Internship_ID,
-                c.Company_Name,
-                i.Role,
-                i.Job_Type,
-                a.Status,
-                a.Resume_Match_Score,
-                a.Missing_Skills,
-                a.Apply_Date
+                a.App_ID, i.Internship_ID, c.Company_Name, i.Role, i.Job_Type,
+                i.Package_LPA, i.Placement_Tier, a.Resume_ID, r.Label AS Resume_Label,
+                a.Status, a.Resume_Match_Score, a.Missing_Skills, a.Apply_Date
             FROM APPLICATION a
             JOIN INTERNSHIP i ON a.Internship_ID = i.Internship_ID
             JOIN COMPANY c ON i.Company_ID = c.Company_ID
+            LEFT JOIN STUDENT_RESUME r ON a.Resume_ID = r.Resume_ID
             WHERE a.Student_ID = %s
             ORDER BY a.App_ID DESC
             """,
@@ -1053,9 +1719,8 @@ def get_company_applications(company_id):
     try:
         cursor.execute(
             """
-            SELECT
-                a.App_ID, s.USN, s.Name AS Student_Name, i.Role,
-                a.Status, a.Resume_Match_Score, a.Apply_Date
+            SELECT a.App_ID, s.USN, s.Name AS Student_Name, i.Role,
+                   a.Status, a.Resume_Match_Score, a.Apply_Date
             FROM APPLICATION a
             JOIN STUDENT s ON a.Student_ID = s.Student_ID
             JOIN INTERNSHIP i ON a.Internship_ID = i.Internship_ID
@@ -1072,91 +1737,121 @@ def get_company_applications(company_id):
 @app.route("/apply", methods=["POST"])
 @jwt_required()
 def apply_internship():
-    """Submit an application guarded by:
-      1. services/duplicate_check.py (strict USN/email + drive ID check, Mongo audit)
-      2. services/eligibility.py (blocks ineligible applicants with explicit reasons)
-      3. services/resume_parser.py (stores skill-gap match score & missing skills)
+    """Submit an application guarded by 4 mandatory checks:
+      1. Duplicate check (`409` + logs `DUPLICATE_BLOCKED`)
+      2. Eligibility & Placement Tier policy (`403` + logs `TIER_POLICY_BLOCKED` if tier-blocked)
+      3. Verified Resume Gate (`403` if missing or not `Verified`)
+      4. Skill-Gap Snapshot stored on `APPLICATION`
     """
     try:
         data = request.get_json() or {}
         student_id = data.get("student_id")
         internship_id = data.get("internship_id")
+        requested_resume_id = data.get("resume_id")
+
         if not student_id or not internship_id:
             return api_response(success=False, error={"message": "student_id and internship_id are required"}, status=400)
-
         if not _can_access_student(student_id):
             return api_response(success=False, error={"message": "Cannot apply on behalf of another student"}, status=403)
 
-        # 1. Duplicate Application Detection
+        # 1. Duplicate check
         dup_result = check_duplicate_application(
-            cursor,
-            student_id=student_id,
-            internship_id=internship_id,
-            email=data.get("email"),
-            usn=data.get("usn"),
+            cursor, student_id=student_id, internship_id=internship_id,
+            email=data.get("email"), usn=data.get("usn"),
         )
         if dup_result["is_duplicate"]:
             return api_response(
                 success=False,
-                error={"message": dup_result["reason"], "code": "DUPLICATE_APPLICATION"},
+                error={"message": dup_result["reason"], "code": "DUPLICATE_BLOCKED"},
                 data={"existing_app_id": dup_result["existing_app_id"]},
                 status=409,
             )
 
-        # 2. Automated Eligibility Engine Gate
+        # 2. Eligibility + Placement Tier & One-Offer Policy Gate
         elig = check_student_drive_eligibility(cursor, student_id, internship_id)
         if not elig["exists"]:
             return api_response(success=False, error={"message": "Student or drive not found"}, status=404)
         if not elig["is_eligible"]:
-            log_activity(
-                student_id=student_id,
-                activity_type="ineligible_application_blocked",
-                description=f"Blocked ineligible application to drive #{internship_id}",
-                module="automation.eligibility",
-                api="/apply",
-                method="POST",
-                extra_data={"internship_id": internship_id, "reasons": elig["reasons"]},
-            )
+            if elig.get("blocked_by_tier"):
+                log_automation_event(
+                    activity_type="TIER_POLICY_BLOCKED",
+                    actor_role="student",
+                    actor_id=student_id,
+                    entity_type="application",
+                    entity_id=internship_id,
+                    summary=f"Tier policy blocked student #{student_id} ({elig['student'].get('Highest_Offer_Tier')}) from drive #{internship_id} ({elig['drive'].get('Placement_Tier')})",
+                    metadata={"internship_id": internship_id, "reasons": elig["reasons"]},
+                )
             return api_response(
                 success=False,
                 error={
                     "message": "Application blocked: student is not eligible for this drive",
-                    "code": "INELIGIBLE",
+                    "code": "TIER_POLICY_BLOCKED" if elig.get("blocked_by_tier") else "INELIGIBLE",
                     "reasons": elig["reasons"],
                 },
                 status=403,
             )
 
-        # 3. Skill-Gap Analysis snapshot
-        combined_skills = _combined_student_skills(elig["student"])
+        # 3. Verified Resume Gate
+        if requested_resume_id:
+            cursor.execute(
+                """
+                SELECT Resume_ID, Label, Parsed_Skills, Verification_Status
+                FROM STUDENT_RESUME
+                WHERE Resume_ID = %s AND Student_ID = %s
+                """,
+                (int(requested_resume_id), student_id),
+            )
+            resume_row = cursor.fetchone()
+        else:
+            cursor.execute(
+                """
+                SELECT Resume_ID, Label, Parsed_Skills, Verification_Status
+                FROM STUDENT_RESUME
+                WHERE Student_ID = %s
+                ORDER BY Is_Default DESC, Uploaded_At DESC
+                LIMIT 1
+                """,
+                (student_id,),
+            )
+            resume_row = cursor.fetchone()
+
+        if not resume_row or resume_row.get("Verification_Status") != "Verified":
+            return api_response(
+                success=False,
+                error={
+                    "message": "A verified resume is required to apply for drives",
+                    "code": "RESUME_NOT_VERIFIED",
+                },
+                status=403,
+            )
+
+        # 4. Skill-Gap Snapshot from selected verified resume + profile skills
+        combined_skills = _combined_student_skills(elig["student"], resume_row.get("Parsed_Skills"))
         gap = compute_skill_gap(combined_skills, elig["drive"].get("Required_Skills"))
         missing_csv = ", ".join(gap["missing_skills"]) if gap["missing_skills"] else None
 
         cursor.execute(
             """
             INSERT INTO APPLICATION
-            (Student_ID, Internship_ID, Status, Apply_Date, Resume_Match_Score, Missing_Skills)
-            VALUES (%s, %s, 'Applied', CURDATE(), %s, %s)
+            (Student_ID, Internship_ID, Resume_ID, Status, Apply_Date, Resume_Match_Score, Missing_Skills)
+            VALUES (%s, %s, %s, 'Applied', CURDATE(), %s, %s)
             """,
-            (student_id, internship_id, gap["match_score"], missing_csv),
+            (student_id, internship_id, resume_row["Resume_ID"], gap["match_score"], missing_csv),
         )
         db.commit()
         app_id = cursor.lastrowid
 
         log_activity(
             student_id=student_id,
-            activity_type="apply_drive",
-            description=f"Student applied to {elig['drive'].get('Role')} (Match: {gap['match_score']}%)",
+            activity_type="APPLICATION_SUBMITTED",
+            description=f"Student #{student_id} applied to {elig['drive'].get('Role')} (Match: {gap['match_score']}%)",
             module="applications",
             api="/apply",
             method="POST",
-            extra_data={
-                "app_id": app_id,
-                "internship_id": internship_id,
-                "match_score": gap["match_score"],
-                "missing_skills": gap["missing_skills"],
-                "other_company_applications": dup_result["other_company_applications"],
-            },
+            entity_type="application",
+            entity_id=app_id,
+            extra_data={"internship_id": internship_id, "resume_id": resume_row["Resume_ID"], "match_score": gap["match_score"]},
         )
 
         return api_response(
@@ -1164,6 +1859,7 @@ def apply_internship():
             message="Application submitted successfully",
             data={
                 "app_id": app_id,
+                "resume_id": resume_row["Resume_ID"],
                 "match_score": gap["match_score"],
                 "matched_skills": gap["matched_skills"],
                 "missing_skills": gap["missing_skills"],
@@ -1184,32 +1880,45 @@ def update_application_status():
         status_val = data.get("status")
         notes = data.get("notes")
 
-        if not app_id or not status_val:
-            return api_response(success=False, error={"message": "app_id and status are required"}, status=400)
-        if status_val not in VALID_APP_STATUSES:
-            return api_response(
-                success=False,
-                error={"message": f"Invalid status. Allowed: {', '.join(VALID_APP_STATUSES)}"},
-                status=400,
-            )
+        if not app_id or status_val not in VALID_APP_STATUSES:
+            return api_response(success=False, error={"message": f"app_id and valid status ({', '.join(VALID_APP_STATUSES)}) required"}, status=400)
 
         cursor.execute(
-            "UPDATE APPLICATION SET Status = %s, Notes = COALESCE(%s, Notes) WHERE App_ID = %s",
-            (status_val, notes, app_id),
+            """
+            SELECT a.Student_ID, a.Internship_ID, i.Placement_Tier, i.Role, c.Company_Name, s.Highest_Offer_Tier
+            FROM APPLICATION a
+            JOIN INTERNSHIP i ON a.Internship_ID = i.Internship_ID
+            JOIN COMPANY c ON i.Company_ID = c.Company_ID
+            JOIN STUDENT s ON a.Student_ID = s.Student_ID
+            WHERE a.App_ID = %s
+            """,
+            (app_id,),
         )
-        db.commit()
-        if cursor.rowcount == 0:
+        app_row = cursor.fetchone()
+        if not app_row:
             return api_response(success=False, error={"message": "Application not found"}, status=404)
 
-        log_activity(
-            student_id="admin",
-            activity_type="application_status_updated",
-            description=f"Application #{app_id} moved to '{status_val}'",
-            module="applications",
-            api="/update-status",
-            method="PUT",
-            extra_data={"app_id": app_id, "new_status": status_val, "notes": notes},
-            role="admin",
+        cursor.execute("UPDATE APPLICATION SET Status = %s, Notes = COALESCE(%s, Notes) WHERE App_ID = %s", (status_val, notes, app_id))
+
+        # Upgrade student's Highest_Offer_Tier when selected on a Full-Time drive
+        if status_val == "Selected" and app_row.get("Placement_Tier") in ("Standard", "Dream", "Super Dream"):
+            cur_rank = TIER_RANK.get(app_row.get("Highest_Offer_Tier") or "None", 0)
+            new_rank = TIER_RANK.get(app_row["Placement_Tier"], 0)
+            if new_rank > cur_rank:
+                cursor.execute(
+                    "UPDATE STUDENT SET Highest_Offer_Tier = %s WHERE Student_ID = %s",
+                    (app_row["Placement_Tier"], app_row["Student_ID"]),
+                )
+        db.commit()
+
+        if status_val == "Selected" and app_row.get("Placement_Tier") in ("Standard", "Dream", "Super Dream"):
+            sync_student_eligibility_all_drives(app_row["Student_ID"], cursor=cursor, db=db, actor_role="admin")
+
+        create_notification(
+            cursor, db, category="Offer" if status_val == "Selected" else "Drive",
+            title=f"Application Update: {app_row['Company_Name']}",
+            message=f"Your application for {app_row['Role']} is now '{status_val}'.",
+            target_student_id=app_row["Student_ID"],
         )
         return api_response(success=True, message="Application status updated successfully")
     except Exception as e:
@@ -1218,12 +1927,206 @@ def update_application_status():
 
 
 # ================================================================
-# INTERVIEW SLOT SCHEDULING (services/slot_allocator.py)
+# DIRECT / OFF-CAMPUS OFFERS
+# ================================================================
+@app.route("/offers", methods=["GET"])
+@jwt_required()
+def list_offers():
+    try:
+        payload = getattr(request, "jwt_payload", {}) or {}
+        if payload.get("role") == "admin":
+            status_filter = request.args.get("status")
+            if status_filter and status_filter != "All":
+                cursor.execute(
+                    """
+                    SELECT o.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.Highest_Offer_Tier
+                    FROM DIRECT_OFFER o
+                    JOIN STUDENT s ON o.Student_ID = s.Student_ID
+                    WHERE o.Status = %s
+                    ORDER BY o.Created_At DESC, o.Offer_ID DESC
+                    """,
+                    (status_filter,),
+                )
+            else:
+                cursor.execute(
+                    """
+                    SELECT o.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.Highest_Offer_Tier
+                    FROM DIRECT_OFFER o
+                    JOIN STUDENT s ON o.Student_ID = s.Student_ID
+                    ORDER BY o.Created_At DESC, o.Offer_ID DESC
+                    """
+                )
+        else:
+            cursor.execute(
+                """
+                SELECT o.*, s.USN, s.Name AS Student_Name
+                FROM DIRECT_OFFER o
+                JOIN STUDENT s ON o.Student_ID = s.Student_ID
+                WHERE o.Student_ID = %s
+                ORDER BY o.Created_At DESC, o.Offer_ID DESC
+                """,
+                (payload.get("user_id"),),
+            )
+        rows = cursor.fetchall()
+        for r in rows:
+            r["letter_url"] = f"/offers/{r['Offer_ID']}/letter"
+        return api_response(success=True, data=rows)
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/offers", methods=["POST"])
+@jwt_required("student")
+def submit_direct_offer():
+    try:
+        student_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id")
+        company_name = (request.form.get("company_name") or "").strip()
+        role = (request.form.get("role") or "").strip()
+        offer_type = request.form.get("offer_type")
+        package_lpa = request.form.get("package_lpa")
+        stipend_monthly = request.form.get("stipend_monthly")
+        letter = request.files.get("offer_letter_pdf")
+
+        if not company_name or not role or offer_type not in ("Internship", "Full-Time") or not letter or not letter.filename:
+            return api_response(
+                success=False,
+                error={"message": "company_name, role, offer_type ('Internship'|'Full-Time'), and offer_letter_pdf are required"},
+                status=400,
+            )
+
+        filename = secure_filename(letter.filename)
+        if not _allowed_file(filename, {"pdf"}):
+            return api_response(success=False, error={"message": "Offer letter must be a PDF"}, status=400)
+
+        lpa_val = float(package_lpa) if package_lpa not in (None, "") else None
+        stipend_val = int(stipend_monthly) if stipend_monthly not in (None, "") else None
+        tier = classify_placement_tier(offer_type, lpa_val)
+
+        file_bytes = letter.read()
+        stored_name = f"offer_{student_id}_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{filename}"
+        letter_path = _store_pdf_file(file_bytes, stored_name)
+
+        cursor.execute(
+            """
+            INSERT INTO DIRECT_OFFER
+            (Student_ID, Company_Name, Role, Offer_Type, Package_LPA, Stipend_Monthly,
+             Placement_Tier, Offer_Letter_Path, Status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'Pending')
+            """,
+            (student_id, company_name, role, offer_type, lpa_val, stipend_val, tier, letter_path),
+        )
+        db.commit()
+        offer_id = cursor.lastrowid
+        return api_response(
+            success=True,
+            message="Direct offer submitted for TPO verification",
+            data={"offer_id": offer_id, "placement_tier": tier, "status": "Pending"},
+            status=201,
+        )
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/admin/offers/<int:offer_id>", methods=["PATCH"])
+@admin_required
+def admin_review_offer(offer_id):
+    try:
+        data = request.get_json() or {}
+        decision = data.get("status")
+        remarks = (data.get("remarks") or "").strip() or None
+        if decision not in ("Approved", "Rejected"):
+            return api_response(success=False, error={"message": "status must be 'Approved' or 'Rejected'"}, status=400)
+        if decision == "Rejected" and not remarks:
+            return api_response(success=False, error={"message": "Remarks are required when rejecting an offer"}, status=400)
+
+        cursor.execute("SELECT * FROM DIRECT_OFFER WHERE Offer_ID = %s", (offer_id,))
+        offer = cursor.fetchone()
+        if not offer:
+            return api_response(success=False, error={"message": "Offer not found"}, status=404)
+
+        admin_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id") or 0
+        student_id = offer["Student_ID"]
+
+        cursor.execute(
+            """
+            UPDATE DIRECT_OFFER
+            SET Status = %s, Admin_Remarks = %s, Reviewed_By = %s, Reviewed_At = NOW()
+            WHERE Offer_ID = %s
+            """,
+            (decision, remarks, admin_id, offer_id),
+        )
+
+        elig_summary = None
+        if decision == "Approved":
+            offer_tier = offer["Placement_Tier"]
+            if offer_tier in ("Standard", "Dream", "Super Dream"):
+                cursor.execute("SELECT Highest_Offer_Tier FROM STUDENT WHERE Student_ID = %s", (student_id,))
+                cur_tier = (cursor.fetchone() or {}).get("Highest_Offer_Tier") or "None"
+                if TIER_RANK.get(offer_tier, 0) > TIER_RANK.get(cur_tier, 0):
+                    cursor.execute(
+                        "UPDATE STUDENT SET Highest_Offer_Tier = %s WHERE Student_ID = %s",
+                        (offer_tier, student_id),
+                    )
+            db.commit()
+            elig_summary = sync_student_eligibility_all_drives(
+                student_id, cursor=cursor, db=db, actor_role="admin", actor_id=admin_id
+            )
+            log_automation_event(
+                activity_type="OFFER_APPROVED",
+                actor_role="admin",
+                actor_id=admin_id,
+                entity_type="offer",
+                entity_id=offer_id,
+                summary=f"Approved {offer_tier} offer for student #{student_id}: {offer['Company_Name']} — {offer['Role']}",
+                metadata={"offer_id": offer_id, "student_id": student_id, "placement_tier": offer_tier, "company_name": offer["Company_Name"]},
+            )
+            create_notification(
+                cursor, db, category="Offer",
+                title=f"Direct Offer Approved: {offer['Company_Name']}",
+                message=f"Your {offer_tier} offer ({offer['Role']}) has been verified. Drive eligibility has been updated.",
+                target_student_id=student_id,
+            )
+        else:
+            db.commit()
+            create_notification(
+                cursor, db, category="Offer",
+                title=f"Direct Offer Rejected: {offer['Company_Name']}",
+                message=f"Your submitted offer #{offer_id} was rejected. Reason: {remarks}",
+                target_student_id=student_id,
+            )
+
+        return api_response(
+            success=True,
+            message=f"Offer {decision.lower()}",
+            data={"offer_id": offer_id, "status": decision, "eligibility_summary": elig_summary},
+        )
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/offers/<int:offer_id>/letter", methods=["GET"])
+@jwt_required()
+def download_offer_letter(offer_id):
+    try:
+        cursor.execute("SELECT Student_ID, Offer_Letter_Path FROM DIRECT_OFFER WHERE Offer_ID = %s", (offer_id,))
+        row = cursor.fetchone()
+        if not row:
+            return api_response(success=False, error={"message": "Offer not found"}, status=404)
+        if not _can_access_student(row["Student_ID"]):
+            return api_response(success=False, error={"message": "Forbidden"}, status=403)
+        return _send_stored_file(row["Offer_Letter_Path"], f"offer_letter_{offer_id}.pdf")
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+# ================================================================
+# INTERVIEW SLOT SCHEDULING
 # ================================================================
 @app.route("/interviews/allocate", methods=["POST"])
 @admin_required
 def allocate_interviews():
-    """Deterministically assign non-overlapping interview slots for a drive."""
     try:
         data = request.get_json() or {}
         internship_id = data.get("internship_id")
@@ -1231,9 +2134,7 @@ def allocate_interviews():
             return api_response(success=False, error={"message": "internship_id is required"}, status=400)
 
         result = allocate_interview_slots(
-            cursor=cursor,
-            db=db,
-            internship_id=int(internship_id),
+            cursor=cursor, db=db, internship_id=int(internship_id),
             round_type=data.get("round_type", "Technical"),
             start_time_str=data.get("start_time"),
             slot_duration_minutes=int(data.get("slot_duration_minutes", 30)),
@@ -1241,12 +2142,7 @@ def allocate_interviews():
             location_or_link=data.get("location_or_link", "Placement Cell / Online Meet"),
             include_statuses=data.get("include_statuses") or ["Interview"],
         )
-        return api_response(
-            success=True,
-            message=f"Allocated {result['allocated_count']} interview slot(s)",
-            data=result,
-            status=201,
-        )
+        return api_response(success=True, message=f"Allocated {result['allocated_count']} interview slot(s)", data=result, status=201)
     except ValueError as ve:
         db.rollback()
         return api_response(success=False, error={"message": str(ve)}, status=400)
@@ -1258,11 +2154,9 @@ def allocate_interviews():
 @app.route("/interviews", methods=["GET"])
 @jwt_required()
 def list_interviews():
-    """List scheduled interview slots (students see only their own slots)."""
     try:
         payload = getattr(request, "jwt_payload", {}) or {}
-        conditions = []
-        params = []
+        conditions, params = [], []
 
         if payload.get("role") != "admin":
             conditions.append("sl.Student_ID = %s")
@@ -1281,9 +2175,8 @@ def list_interviews():
             SELECT
                 sl.Slot_ID, sl.App_ID, sl.Internship_ID, sl.Student_ID,
                 s.USN, s.Name AS Student_Name, s.Dept AS Branch,
-                c.Company_Name, i.Role,
-                sl.Round_Type, sl.Panel_Name, sl.Start_Time, sl.End_Time,
-                sl.Location_Or_Link
+                c.Company_Name, i.Role, sl.Round_Type, sl.Panel_Name,
+                sl.Start_Time, sl.End_Time, sl.Location_Or_Link
             FROM INTERVIEW_SLOT sl
             JOIN STUDENT s ON sl.Student_ID = s.Student_ID
             JOIN INTERNSHIP i ON sl.Internship_ID = i.Internship_ID
@@ -1313,7 +2206,7 @@ def delete_interview_slot(slot_id):
 
 
 # ================================================================
-# REPORTS (INTERNSHIP / PLACEMENT COMPLETION DOCUMENTS)
+# REPORTS (INTERNSHIP COMPLETION DOCUMENTS)
 # ================================================================
 @app.route("/reports", methods=["GET"])
 @admin_required
@@ -1336,63 +2229,29 @@ def list_reports():
 @app.route("/reports/<int:report_id>", methods=["GET"])
 @jwt_required()
 def get_report(report_id):
-    try:
-        cursor.execute(
-            "SELECT Report_ID, Student_ID, Faculty_ID, File_Path, Submission_Date FROM REPORT WHERE Report_ID = %s",
-            (report_id,),
-        )
-        report = cursor.fetchone()
-        if not report:
-            return api_response(success=False, error={"message": "Report not found"}, status=404)
-        return api_response(success=True, data=report)
-    except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+    cursor.execute("SELECT Report_ID, Student_ID, Faculty_ID, File_Path, Submission_Date FROM REPORT WHERE Report_ID = %s", (report_id,))
+    report = cursor.fetchone()
+    if not report:
+        return api_response(success=False, error={"message": "Report not found"}, status=404)
+    return api_response(success=True, data=report)
 
 
 @app.route("/reports/<int:report_id>/download", methods=["GET"])
 def download_report(report_id):
-    try:
-        cursor.execute("SELECT File_Path FROM REPORT WHERE Report_ID = %s", (report_id,))
-        row = cursor.fetchone()
-        if not row:
-            return api_response(success=False, error={"message": "Report not found"}, status=404)
-
-        file_path = row["File_Path"]
-        if file_path.startswith("mongodb://"):
-            file_id = file_path.replace("mongodb://", "")
-            grid_out = get_file_from_mongo(file_id)
-            return send_file(io.BytesIO(grid_out.read()), download_name=grid_out.filename, as_attachment=True)
-
-        file_abspath = os.path.abspath(os.path.join(os.path.dirname(os.path.dirname(__file__)), file_path))
-        uploads_abs = os.path.abspath(app.config["UPLOAD_FOLDER"])
-        if os.path.commonpath([uploads_abs, file_abspath]) != uploads_abs or not os.path.exists(file_abspath):
-            return api_response(success=False, error={"message": "File not found on server"}, status=404)
-
-        filename = os.path.basename(file_abspath)
-        log_activity(
-            student_id="system",
-            activity_type="download_report",
-            description="Report downloaded from platform",
-            module="reports",
-            api=f"/reports/{report_id}/download",
-            method="GET",
-            extra_data={"report_id": report_id, "file_name": filename},
-        )
-        return send_from_directory(os.path.dirname(file_abspath), filename, as_attachment=True)
-    except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+    cursor.execute("SELECT File_Path FROM REPORT WHERE Report_ID = %s", (report_id,))
+    row = cursor.fetchone()
+    if not row:
+        return api_response(success=False, error={"message": "Report not found"}, status=404)
+    return _send_stored_file(row["File_Path"], f"report_{report_id}.pdf")
 
 
 @app.route("/upload-report", methods=["POST"])
 @jwt_required()
 def upload_report():
     try:
-        if "file" not in request.files:
-            return api_response(success=False, error={"message": "No file part in the request"}, status=400)
-        file = request.files["file"]
-        if file.filename == "":
-            return api_response(success=False, error={"message": "No selected file"}, status=400)
-
+        file = request.files.get("file")
+        if not file or not file.filename:
+            return api_response(success=False, error={"message": "No file selected"}, status=400)
         student_id = request.form.get("student_id")
         faculty_id = request.form.get("faculty_id") or None
         if not student_id:
@@ -1400,52 +2259,23 @@ def upload_report():
 
         filename = secure_filename(file.filename)
         if not _allowed_file(filename):
-            return api_response(
-                success=False,
-                error={"message": f"Invalid file type. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"},
-                status=400,
-            )
+            return api_response(success=False, error={"message": f"Allowed file types: {', '.join(sorted(ALLOWED_EXTENSIONS))}"}, status=400)
 
-        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-        stored_filename = f"{timestamp}_{filename}"
-
-        if is_mongo_connected():
-            file_id = save_file_to_mongo(file, stored_filename)
-            rel_path = f"mongodb://{file_id}"
-        else:
-            local_path = os.path.join(app.config["UPLOAD_FOLDER"], stored_filename)
-            file.save(local_path)
-            rel_path = os.path.join("uploads", stored_filename)
-
+        stored_filename = f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{filename}"
+        rel_path = _store_pdf_file(file.read(), stored_filename)
         cursor.execute(
             "INSERT INTO REPORT (Student_ID, Faculty_ID, File_Path, Submission_Date) VALUES (%s, %s, %s, CURDATE())",
             (student_id, faculty_id, rel_path),
         )
         db.commit()
-        report_id = cursor.lastrowid
-
-        log_activity(
-            student_id=student_id,
-            activity_type="upload_report",
-            description="Student uploaded placement/internship report",
-            module="reports",
-            api="/upload-report",
-            method="POST",
-            extra_data={"report_id": report_id, "file_name": stored_filename},
-        )
-        return api_response(
-            success=True,
-            message="Report uploaded successfully",
-            data={"report_id": report_id, "file_path": rel_path},
-            status=201,
-        )
+        return api_response(success=True, message="Report uploaded successfully", data={"report_id": cursor.lastrowid, "file_path": rel_path}, status=201)
     except Exception as e:
         db.rollback()
         return api_response(success=False, error={"message": str(e)}, status=500)
 
 
 # ================================================================
-# ANALYTICS & DOWNLOADABLE REPORTS (CSV / PDF)
+# INTELLIGENCE, AUDIT FEED, NOTIFICATIONS & EXPORTS
 # ================================================================
 @app.route("/analytics/summary", methods=["GET"])
 @admin_required
@@ -1453,14 +2283,15 @@ def analytics_summary():
     try:
         def _count(sql):
             cursor.execute(sql)
-            row = cursor.fetchone()
-            return int(row["cnt"]) if row and row.get("cnt") is not None else 0
+            return int((cursor.fetchone() or {}).get("cnt") or 0)
 
         total_students = _count("SELECT COUNT(*) AS cnt FROM STUDENT")
-        total_selected_students = _count(
-            "SELECT COUNT(DISTINCT Student_ID) AS cnt FROM APPLICATION WHERE Status = 'Selected'"
-        )
-        placement_rate = round((total_selected_students / total_students) * 100, 1) if total_students else 0.0
+        placed_students = _count("SELECT COUNT(*) AS cnt FROM STUDENT WHERE Highest_Offer_Tier != 'None'")
+        placement_rate = round((placed_students / total_students) * 100, 1) if total_students else 0.0
+
+        pending_academics = _count("SELECT COUNT(*) AS cnt FROM ACADEMIC_VERIFICATION_REQUEST WHERE Status = 'Pending'")
+        pending_resumes = _count("SELECT COUNT(*) AS cnt FROM STUDENT_RESUME WHERE Verification_Status = 'Pending'")
+        pending_offers = _count("SELECT COUNT(*) AS cnt FROM DIRECT_OFFER WHERE Status = 'Pending'")
 
         return api_response(
             success=True,
@@ -1472,9 +2303,16 @@ def analytics_summary():
                 "total_selected": _count("SELECT COUNT(*) AS cnt FROM APPLICATION WHERE Status = 'Selected'"),
                 "total_interviews_scheduled": _count("SELECT COUNT(*) AS cnt FROM INTERVIEW_SLOT"),
                 "total_reports": _count("SELECT COUNT(*) AS cnt FROM REPORT"),
-                "placed_students": total_selected_students,
+                "placed_students": placed_students,
                 "placement_rate": placement_rate,
-                "blocked_duplicates": get_activity_count("duplicate_application_blocked"),
+                "pending_verifications": pending_academics + pending_resumes + pending_offers,
+                "pending_breakdown": {
+                    "academics": pending_academics,
+                    "resumes": pending_resumes,
+                    "offers": pending_offers,
+                },
+                "blocked_duplicates": get_activity_count("DUPLICATE_BLOCKED"),
+                "blocked_tier_policy": get_activity_count("TIER_POLICY_BLOCKED"),
                 "total_activity_logs": get_activity_count(),
             },
         )
@@ -1496,16 +2334,14 @@ def analytics_app_status_breakdown():
 @app.route("/analytics/branch-breakdown", methods=["GET"])
 @admin_required
 def analytics_branch_breakdown():
-    """Return student count, selected count, and placement % grouped by branch."""
     try:
         cursor.execute(
             """
             SELECT
                 s.Dept AS branch,
                 COUNT(DISTINCT s.Student_ID) AS total_students,
-                COUNT(DISTINCT CASE WHEN a.Status = 'Selected' THEN s.Student_ID END) AS placed_students
+                COUNT(DISTINCT CASE WHEN s.Highest_Offer_Tier != 'None' THEN s.Student_ID END) AS placed_students
             FROM STUDENT s
-            LEFT JOIN APPLICATION a ON s.Student_ID = a.Student_ID
             GROUP BY s.Dept
             ORDER BY total_students DESC
             """
@@ -1525,7 +2361,6 @@ def analytics_branch_breakdown():
 @app.route("/analytics/company-breakdown", methods=["GET"])
 @admin_required
 def analytics_company_breakdown():
-    """Return drives, applicants, and selected count per company."""
     try:
         cursor.execute(
             """
@@ -1546,38 +2381,164 @@ def analytics_company_breakdown():
         return api_response(success=False, error={"message": str(e)}, status=500)
 
 
+@app.route("/analytics/skill-radar", methods=["GET"])
+@admin_required
+def analytics_skill_radar():
+    """Campus Skill Demand vs. Supply Gap Radar."""
+    try:
+        limit = int(request.args.get("limit", 15))
+        return api_response(success=True, data=get_campus_skill_radar(cursor, limit=limit))
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/analytics/funnel/<int:drive_id>", methods=["GET"])
+@admin_required
+def analytics_drive_funnel(drive_id):
+    """Drive conversion funnel: eligible -> applied -> shortlisted -> selected."""
+    try:
+        cursor.execute("SELECT COUNT(*) AS cnt FROM DRIVE_ELIGIBILITY WHERE Internship_ID = %s AND Is_Eligible = 1", (drive_id,))
+        eligible = int((cursor.fetchone() or {}).get("cnt") or 0)
+
+        cursor.execute("SELECT COUNT(*) AS cnt FROM APPLICATION WHERE Internship_ID = %s", (drive_id,))
+        applied = int((cursor.fetchone() or {}).get("cnt") or 0)
+
+        cursor.execute("SELECT COUNT(*) AS cnt FROM APPLICATION WHERE Internship_ID = %s AND Status IN ('Interview', 'Selected')", (drive_id,))
+        shortlisted = int((cursor.fetchone() or {}).get("cnt") or 0)
+
+        cursor.execute("SELECT COUNT(*) AS cnt FROM APPLICATION WHERE Internship_ID = %s AND Status = 'Selected'", (drive_id,))
+        selected = int((cursor.fetchone() or {}).get("cnt") or 0)
+
+        return api_response(success=True, data={"eligible": eligible, "applied": applied, "shortlisted": shortlisted, "selected": selected})
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/admin/audit-feed", methods=["GET"])
+@admin_required
+def admin_audit_feed():
+    """Fetch canonical automation audit events from MongoDB Atlas."""
+    try:
+        activity_type = request.args.get("activity_type") or None
+        limit = int(request.args.get("limit", 50))
+        events = get_recent_activities(limit=limit, activity_type=activity_type)
+        return api_response(success=True, data={"events": events, "mongo_connected": is_mongo_connected()})
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
 @app.route("/analytics/recent-activities", methods=["GET"])
 @admin_required
 def analytics_recent_activities():
     try:
         limit = int(request.args.get("limit", 15))
         activity_type = request.args.get("type") or None
-        return api_response(
-            success=True,
-            data={"activities": get_recent_activities(limit=limit, activity_type=activity_type)},
-        )
+        return api_response(success=True, data={"activities": get_recent_activities(limit=limit, activity_type=activity_type)})
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
 
 
+# --- Notifications & Broadcasts ---
+@app.route("/notifications", methods=["GET"])
+@jwt_required()
+def get_notifications():
+    try:
+        payload = getattr(request, "jwt_payload", {}) or {}
+        if payload.get("role") == "admin":
+            cursor.execute("SELECT * FROM NOTIFICATION ORDER BY Created_At DESC, Notification_ID DESC LIMIT 50")
+            rows = cursor.fetchall()
+        else:
+            student_id = payload.get("user_id")
+            cursor.execute("SELECT Dept FROM STUDENT WHERE Student_ID = %s", (student_id,))
+            branch = (cursor.fetchone() or {}).get("Dept")
+            cursor.execute(
+                """
+                SELECT * FROM NOTIFICATION
+                WHERE Target_Student_ID = %s
+                   OR (Target_Student_ID IS NULL AND (Target_Branch IS NULL OR UPPER(Target_Branch) = UPPER(%s)))
+                ORDER BY Created_At DESC, Notification_ID DESC
+                LIMIT 50
+                """,
+                (student_id, branch or ""),
+            )
+            rows = cursor.fetchall()
+
+        unread_count = 0
+        for r in rows:
+            r["Is_Read"] = bool(r["Is_Read"])
+            if not r["Is_Read"]:
+                unread_count += 1
+        return api_response(success=True, data={"notifications": rows, "unread_count": unread_count})
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/notifications/<int:notification_id>/read", methods=["PATCH"])
+@jwt_required()
+def mark_notification_read(notification_id):
+    try:
+        cursor.execute("UPDATE NOTIFICATION SET Is_Read = TRUE WHERE Notification_ID = %s", (notification_id,))
+        db.commit()
+        if cursor.rowcount == 0:
+            return api_response(success=False, error={"message": "Notification not found"}, status=404)
+        return api_response(success=True, message="Notification marked as read")
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/admin/notifications/broadcast", methods=["POST"])
+@admin_required
+def send_broadcast_notification():
+    try:
+        data = request.get_json() or {}
+        title = (data.get("title") or "").strip()
+        message = (data.get("message") or "").strip()
+        target_branch = (data.get("target_branch") or "").strip().upper() or None
+        if target_branch == "ALL":
+            target_branch = None
+
+        if not title or not message:
+            return api_response(success=False, error={"message": "title and message are required"}, status=400)
+
+        admin_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id") or 0
+        notif_id = create_notification(
+            cursor, db, category="Broadcast", title=title, message=message, target_branch=target_branch
+        )
+        log_automation_event(
+            activity_type="BROADCAST_SENT",
+            actor_role="admin",
+            actor_id=admin_id,
+            entity_type="student",
+            entity_id=notif_id,
+            summary=f"Broadcast sent to {target_branch or 'ALL branches'}: {title}",
+            metadata={"notification_id": notif_id, "target_branch": target_branch, "title": title},
+        )
+        return api_response(success=True, message="Broadcast sent", data={"notification_id": notif_id}, status=201)
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+# --- CSV / PDF Analytics Export ---
 def _fetch_export_rows(report_type):
-    """Fetch tabular headers & rows for CSV/PDF analytics exports."""
     if report_type == "placements":
         cursor.execute(
             """
-            SELECT USN, Student_Name, Branch, CGPA, Company_Name, Internship_Role, Job_Type, Apply_Date
+            SELECT USN, Student_Name, Branch, CGPA, Company_Name, Internship_Role,
+                   Placement_Tier, Package_LPA, Apply_Date
             FROM student_application_view
             WHERE Application_Status = 'Selected'
             ORDER BY Company_Name, Student_Name
             """
         )
-        headers = ["USN", "Student Name", "Branch", "CGPA", "Company", "Role", "Type", "Apply Date"]
-        keys = ["USN", "Student_Name", "Branch", "CGPA", "Company_Name", "Internship_Role", "Job_Type", "Apply_Date"]
+        headers = ["USN", "Student Name", "Branch", "CGPA", "Company", "Role", "Tier", "Package LPA", "Apply Date"]
+        keys = ["USN", "Student_Name", "Branch", "CGPA", "Company_Name", "Internship_Role", "Placement_Tier", "Package_LPA", "Apply_Date"]
     elif report_type == "eligibility":
         cursor.execute(
             """
-            SELECT s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.CGPA,
-                   s.Active_Backlogs, c.Company_Name, i.Role,
+            SELECT s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.CGPA, s.Active_Backlogs,
+                   c.Company_Name, i.Role, i.Placement_Tier,
                    CASE WHEN e.Is_Eligible = 1 THEN 'Eligible' ELSE 'Ineligible' END AS Eligibility,
                    e.Reasons
             FROM DRIVE_ELIGIBILITY e
@@ -1587,54 +2548,43 @@ def _fetch_export_rows(report_type):
             ORDER BY c.Company_Name, i.Role, e.Is_Eligible DESC, s.USN
             """
         )
-        headers = ["USN", "Student", "Branch", "CGPA", "Backlogs", "Company", "Role", "Status", "Reasons"]
-        keys = ["USN", "Student_Name", "Branch", "CGPA", "Active_Backlogs", "Company_Name", "Role", "Eligibility", "Reasons"]
+        headers = ["USN", "Student", "Branch", "CGPA", "Backlogs", "Company", "Role", "Tier", "Status", "Reasons"]
+        keys = ["USN", "Student_Name", "Branch", "CGPA", "Active_Backlogs", "Company_Name", "Role", "Placement_Tier", "Eligibility", "Reasons"]
     else:
         cursor.execute(
             """
             SELECT USN, Student_Name, Branch, CGPA, Company_Name, Internship_Role,
-                   Application_Status, Resume_Match_Score, Apply_Date
+                   Placement_Tier, Application_Status, Resume_Match_Score, Apply_Date
             FROM student_application_view
             ORDER BY Apply_Date DESC, App_ID DESC
             """
         )
-        headers = ["USN", "Student", "Branch", "CGPA", "Company", "Role", "Status", "Match %", "Apply Date"]
-        keys = [
-            "USN", "Student_Name", "Branch", "CGPA", "Company_Name",
-            "Internship_Role", "Application_Status", "Resume_Match_Score", "Apply_Date",
-        ]
+        headers = ["USN", "Student", "Branch", "CGPA", "Company", "Role", "Tier", "Status", "Match %", "Apply Date"]
+        keys = ["USN", "Student_Name", "Branch", "CGPA", "Company_Name", "Internship_Role", "Placement_Tier", "Application_Status", "Resume_Match_Score", "Apply_Date"]
 
-    raw_rows = cursor.fetchall()
     rows = []
-    for r in raw_rows:
-        row_vals = []
+    for r in cursor.fetchall():
+        vals = []
         for k in keys:
             val = r.get(k)
             if k == "Reasons":
-                val = "; ".join(_parse_reasons(val))
+                val = "; ".join(_parse_json_list(val))
             elif isinstance(val, (datetime, date)):
                 val = val.isoformat()
             elif val is None:
                 val = ""
-            row_vals.append(str(val))
-        rows.append(row_vals)
+            vals.append(str(val))
+        rows.append(vals)
     return headers, rows
 
 
 @app.route("/analytics/export", methods=["GET"])
 @admin_required
 def export_analytics_report():
-    """Download placement analytics as CSV or formatted PDF."""
     fmt = (request.args.get("format") or "csv").lower()
     report_type = (request.args.get("type") or "applications").lower()
-    if fmt not in ("csv", "pdf"):
-        return api_response(success=False, error={"message": "format must be 'csv' or 'pdf'"}, status=400)
-    if report_type not in ("applications", "placements", "eligibility"):
-        return api_response(
-            success=False,
-            error={"message": "type must be 'applications', 'placements', or 'eligibility'"},
-            status=400,
-        )
+    if fmt not in ("csv", "pdf") or report_type not in ("applications", "placements", "eligibility"):
+        return api_response(success=False, error={"message": "Invalid format or report type"}, status=400)
 
     try:
         headers, rows = _fetch_export_rows(report_type)
@@ -1651,7 +2601,6 @@ def export_analytics_report():
                 headers={"Content-Disposition": f'attachment; filename="{filename_base}.csv"'},
             )
 
-        # PDF export via ReportLab
         from reportlab.lib import colors
         from reportlab.lib.pagesizes import A4, landscape
         from reportlab.lib.styles import getSampleStyleSheet
@@ -1661,28 +2610,20 @@ def export_analytics_report():
         doc = SimpleDocTemplate(pdf_buf, pagesize=landscape(A4), leftMargin=24, rightMargin=24, topMargin=28, bottomMargin=28)
         styles = getSampleStyleSheet()
         elements = [
-            Paragraph("RNSIT Student Placement &amp; Career Intelligence Platform", styles["Title"]),
-            Paragraph(
-                f"Report: {report_type.title()} &nbsp;|&nbsp; Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')} &nbsp;|&nbsp; Rows: {len(rows)}",
-                styles["Normal"],
-            ),
+            Paragraph("RNSIT Placement &amp; Career Intelligence Platform", styles["Title"]),
+            Paragraph(f"Report: {report_type.title()} &nbsp;|&nbsp; Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')} &nbsp;|&nbsp; Rows: {len(rows)}", styles["Normal"]),
             Spacer(1, 12),
         ]
-
         table_data = [headers] + (rows if rows else [["No records found"] + [""] * (len(headers) - 1)])
-        # Trim very long reason strings so columns stay readable
-        formatted_data = [
-            [cell[:65] + "..." if len(cell) > 68 else cell for cell in row]
-            for row in table_data
-        ]
-        tbl = Table(formatted_data, repeatRows=1)
+        formatted = [[c[:62] + "..." if len(c) > 65 else c for c in r] for r in table_data]
+        tbl = Table(formatted, repeatRows=1)
         tbl.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e293b")),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1B365D")),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
             ("FONTSIZE", (0, 0), (-1, -1), 7.5),
-            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
-            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#DDE2E9")),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F6F7F9")]),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ("LEFTPADDING", (0, 0), (-1, -1), 4),
             ("RIGHTPADDING", (0, 0), (-1, -1), 4),
@@ -1690,13 +2631,7 @@ def export_analytics_report():
         elements.append(tbl)
         doc.build(elements)
         pdf_buf.seek(0)
-
-        return send_file(
-            pdf_buf,
-            mimetype="application/pdf",
-            as_attachment=True,
-            download_name=f"{filename_base}.pdf",
-        )
+        return send_file(pdf_buf, mimetype="application/pdf", as_attachment=True, download_name=f"{filename_base}.pdf")
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
 
