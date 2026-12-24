@@ -72,6 +72,7 @@ export default function InterviewAllocator() {
         internship_id: Number(form.internship_id),
         round_type: form.round_type,
         start_time: `${form.date}T${form.start_time}`,
+        end_time: form.end_time || null,
         slot_duration_minutes: Number(form.slot_duration_minutes),
         panels: buildPanelNames(form.panel_count),
         location_or_link: form.location_or_link,
@@ -79,10 +80,19 @@ export default function InterviewAllocator() {
       };
       const res = await api.allocateInterviews(payload);
       const d = res.data || {};
-      setBanner({
-        type: "success",
-        message: `Allocated ${d.allocated_count || 0} ${d.round_type} slot(s) across ${(d.panels || []).join(", ")}. Skipped already scheduled: ${d.skipped_already_scheduled || 0}.`,
-      });
+      const overflow = d.unallocated_overflow || [];
+      if (overflow.length > 0) {
+        const names = overflow.map((o) => o.usn || o.student_name || `App#${o.app_id}`).join(", ");
+        setBanner({
+          type: "warning",
+          message: `Allocated ${d.allocated_count || 0} slot(s). ${overflow.length} candidate(s) could not fit before ${form.end_time} (${names}). Extend end time, add panels, or shorten slot duration.`,
+        });
+      } else {
+        setBanner({
+          type: "success",
+          message: `Allocated ${d.allocated_count || 0} ${d.round_type} slot(s) across ${(d.panels || []).join(", ")}. Skipped already scheduled: ${d.skipped_already_scheduled || 0}.`,
+        });
+      }
       await loadData();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
@@ -133,10 +143,12 @@ export default function InterviewAllocator() {
           className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-start gap-2 ${
             banner.type === "error"
               ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+              : banner.type === "warning"
+              ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
               : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
           }`}
         >
-          {banner.type === "error" ? (
+          {banner.type === "error" || banner.type === "warning" ? (
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
           ) : (
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />

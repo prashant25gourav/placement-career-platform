@@ -1014,13 +1014,13 @@ def upload_resume_version(student_id):
                 int(student["Active_Backlogs"] or 0),
             ),
         )
+        resume_id = cursor.lastrowid
         # Keep legacy single-resume column synced for convenience
         cursor.execute(
             "UPDATE STUDENT SET Resume_File_Path = %s, Parsed_Skills = %s WHERE Student_ID = %s",
             (file_path, parsed["skills_csv"], student_id),
         )
         db.commit()
-        resume_id = cursor.lastrowid
 
         return api_response(
             success=True,
@@ -2137,12 +2137,16 @@ def allocate_interviews():
             cursor=cursor, db=db, internship_id=int(internship_id),
             round_type=data.get("round_type", "Technical"),
             start_time_str=data.get("start_time"),
+            end_time_str=data.get("end_time"),
             slot_duration_minutes=int(data.get("slot_duration_minutes", 30)),
             panels=data.get("panels"),
             location_or_link=data.get("location_or_link", "Placement Cell / Online Meet"),
             include_statuses=data.get("include_statuses") or ["Interview"],
         )
-        return api_response(success=True, message=f"Allocated {result['allocated_count']} interview slot(s)", data=result, status=201)
+        msg = f"Allocated {result['allocated_count']} interview slot(s)"
+        if result["unallocated_overflow_count"] > 0:
+            msg += f"; {result['unallocated_overflow_count']} candidate(s) exceeded end_time capacity"
+        return api_response(success=True, message=msg, data=result, status=201)
     except ValueError as ve:
         db.rollback()
         return api_response(success=False, error={"message": str(ve)}, status=400)

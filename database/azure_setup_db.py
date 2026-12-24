@@ -49,6 +49,36 @@ def connect_server(host, user, password, port):
     return mysql.connector.connect(**kwargs)
 
 
+def _split_sql_statements(sql_text):
+    """Split SQL text on semicolons OUTSIDE single/double quoted strings."""
+    stmts = []
+    buf = []
+    in_single = False
+    in_double = False
+    escape = False
+    for ch in sql_text:
+        if escape:
+            buf.append(ch)
+            escape = False
+            continue
+        if ch == "\\":
+            buf.append(ch)
+            escape = True
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == ";" and not in_single and not in_double:
+            stmts.append("".join(buf))
+            buf = []
+            continue
+        buf.append(ch)
+    if "".join(buf).strip():
+        stmts.append("".join(buf))
+    return stmts
+
+
 def execute_script(cursor, filepath):
     print(f"\n[*] Applying {os.path.basename(filepath)}...")
     with open(filepath, "r", encoding="utf-8") as f:
@@ -65,12 +95,12 @@ def execute_script(cursor, filepath):
             if cleaned_t:
                 trigger_stmts.append(cleaned_t + "\nEND")
 
-    # Execute standard SQL statements
-    for stmt in standard_part.split(";"):
+    failures = 0
+    # Execute standard SQL statements (quote-aware split)
+    for stmt in _split_sql_statements(standard_part):
         cleaned = stmt.strip()
         if not cleaned:
             continue
-        # Strip leading SQL comment lines before checking statement type
         non_comment_lines = [ln for ln in cleaned.splitlines() if not ln.strip().startswith("--")]
         first_active = "\n".join(non_comment_lines).strip()
         if not first_active:
@@ -83,6 +113,7 @@ def execute_script(cursor, filepath):
             summary = first_active.split("\n")[0][:60]
             print(f"  [OK] {summary}...")
         except Exception as e:
+            failures += 1
             summary = first_active.split("\n")[0][:60]
             print(f"  [WARN] {summary}... => {e}")
 
@@ -93,7 +124,10 @@ def execute_script(cursor, filepath):
             summary = trig.split("\n")[0][:60]
             print(f"  [OK] {summary}...")
         except Exception as e:
+            failures += 1
             print(f"  [WARN] Trigger creation: {e}")
+
+    return failures
 
 
 def verify_database(cursor):
@@ -153,14 +187,17 @@ def main():
         print(f"[+] Using database `{db_name}`.")
 
         base_dir = os.path.dirname(__file__)
-        execute_script(cursor, os.path.join(base_dir, "schema.sql"))
-        execute_script(cursor, os.path.join(base_dir, "sample_data.sql"))
+        f1 = execute_script(cursor, os.path.join(base_dir, "schema.sql"))
+        f2 = execute_script(cursor, os.path.join(base_dir, "sample_data.sql"))
         conn.commit()
 
         verify_database(cursor)
 
         cursor.close()
         conn.close()
+        if f1 + f2 > 0:
+            print(f"\n[ERROR] MySQL setup finished with {f1 + f2} warning(s)/error(s).")
+            sys.exit(1)
         print("\n[SUCCESS] MySQL setup completed successfully!")
 
     except mysql.connector.Error as err:

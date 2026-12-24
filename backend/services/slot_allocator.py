@@ -8,7 +8,10 @@ interview time slots using a deterministic round-robin scheduler:
   3. Both panel availability and student time conflicts are checked across
      ALL existing `INTERVIEW_SLOT` records so no panel or student is ever
      double-booked.
-  4. Allocated schedules are saved in MySQL and logged to MongoDB Atlas.
+  4. When optional `end_time` (`HH:MM` or ISO datetime) is provided, no slot's
+     end time may exceed it; candidates that exceed available panel capacity
+     are returned in `unallocated_overflow` instead of scheduled past the window.
+  5. Allocated schedules are saved in MySQL and logged to MongoDB Atlas.
 """
 
 from datetime import datetime, timedelta
@@ -32,12 +35,48 @@ def _parse_start_datetime(start_time_str):
     raise ValueError(f"Invalid start_time format '{start_time_str}'. Use YYYY-MM-DDTHH:MM.")
 
 
+def _parse_end_datetime(end_time_str, base_start):
+    """Parse optional `end_time` as either `HH:MM` (on `base_start`'s date) or full ISO datetime."""
+    if not end_time_str:
+        return None
+    cleaned = str(end_time_str).strip().replace("Z", "")
+    for fmt in ("%H:%M:%S", "%H:%M"):
+        try:
+            t = datetime.strptime(cleaned, fmt).time()
+            return datetime.combine(base_start.date(), t)
+        except ValueError:
+            continue
+    return _parse_start_datetime(cleaned)
+
+
+def _find_slot_for_panel(panel, base_start, panel_cursor_time, duration, panel_busy, student_busy, student_id, window_end):
+    """Return `(start, end)` for the earliest conflict-free slot on `panel`, or `None` if it exceeds `window_end`."""
+    candidate_start = max(base_start, panel_cursor_time.get(panel, base_start))
+    for _ in range(500):
+        candidate_end = candidate_start + duration
+        if window_end is not None and candidate_end > window_end:
+            return None
+        panel_conflict = any(
+            _overlaps(candidate_start, candidate_end, b_start, b_end)
+            for b_start, b_end in panel_busy.get(panel, [])
+        )
+        student_conflict = any(
+            _overlaps(candidate_start, candidate_end, b_start, b_end)
+            for b_start, b_end in student_busy.get(student_id, [])
+        )
+        if not panel_conflict and not student_conflict:
+            return (candidate_start, candidate_end)
+        candidate_start += duration
+    return None
+
+
 def allocate_interview_slots(
     cursor,
     db,
     internship_id,
     round_type="Technical",
     start_time_str=None,
+    end_time_str=None,
     slot_duration_minutes=30,
     panels=None,
     location_or_link="Placement Cell / Online Meet",
@@ -45,7 +84,8 @@ def allocate_interview_slots(
 ):
     """Deterministically assign non-overlapping interview slots for a drive.
 
-    Returns a dict summarizing `allocated`, `skipped_already_scheduled`, and `slots`.
+    Returns a dict summarizing `allocated_count`, `skipped_already_scheduled`,
+    `unallocated_overflow_count`, `unallocated_overflow`, and `slots`.
     """
     valid_rounds = ("Assessment", "Technical", "HR")
     if round_type not in valid_rounds:
@@ -63,6 +103,10 @@ def allocate_interview_slots(
     base_start = _parse_start_datetime(start_time_str) if start_time_str else (
         datetime.now().replace(minute=0, second=0, microsecond=0) + timedelta(days=1)
     )
+    window_end = _parse_end_datetime(end_time_str, base_start) if end_time_str else None
+    if window_end is not None and window_end <= base_start:
+        raise ValueError("end_time must be strictly after start_time")
+
     duration = timedelta(minutes=duration_min)
 
     # Fetch drive info for audit log
@@ -101,7 +145,7 @@ def allocate_interview_slots(
     )
     candidates = cursor.fetchall()
 
-    # Load existing slots for this round/drive to skip already-scheduled apps
+    # Load existing slots across ALL drives to prevent panel & student overlaps
     cursor.execute(
         """
         SELECT App_ID, Student_ID, Panel_Name, Start_Time, End_Time
@@ -111,10 +155,6 @@ def allocate_interview_slots(
     existing_slots = cursor.fetchall()
 
     already_scheduled_apps = set()
-    panel_busy = {}
-    student_busy = {}
-
-    # Check which apps already have a slot for this exact (internship_id, round_type)
     cursor.execute(
         """
         SELECT App_ID FROM INTERVIEW_SLOT
@@ -125,15 +165,17 @@ def allocate_interview_slots(
     for row in cursor.fetchall():
         already_scheduled_apps.add(row["App_ID"])
 
+    panel_busy = {}
+    student_busy = {}
     for s in existing_slots:
         st, et = s["Start_Time"], s["End_Time"]
         panel_busy.setdefault(s["Panel_Name"], []).append((st, et))
         student_busy.setdefault(s["Student_ID"], []).append((st, et))
 
-    # Track each panel's next candidate slot pointer starting from base_start
     panel_cursor_time = {panel: base_start for panel in panel_list}
 
     allocated_slots = []
+    unallocated_overflow = []
     skipped_count = 0
     rr_index = 0
 
@@ -151,29 +193,42 @@ def allocate_interview_slots(
             skipped_count += 1
             continue
 
-        # Round-robin panel selection
-        panel = panel_list[rr_index % len(panel_list)]
-        rr_index += 1
-
-        # Advance candidate start time until BOTH panel and student are free
-        candidate_start = panel_cursor_time[panel]
-        for _ in range(500):  # bounded safety loop
-            candidate_end = candidate_start + duration
-            panel_conflict = any(
-                _overlaps(candidate_start, candidate_end, b_start, b_end)
-                for b_start, b_end in panel_busy.get(panel, [])
+        # Try preferred round-robin panel first; fall back to other panels in deterministic order
+        chosen_panel = None
+        chosen_window = None
+        for offset in range(len(panel_list)):
+            panel_candidate = panel_list[(rr_index + offset) % len(panel_list)]
+            slot_window = _find_slot_for_panel(
+                panel=panel_candidate,
+                base_start=base_start,
+                panel_cursor_time=panel_cursor_time,
+                duration=duration,
+                panel_busy=panel_busy,
+                student_busy=student_busy,
+                student_id=student_id,
+                window_end=window_end,
             )
-            student_conflict = any(
-                _overlaps(candidate_start, candidate_end, b_start, b_end)
-                for b_start, b_end in student_busy.get(student_id, [])
-            )
-            if not panel_conflict and not student_conflict:
+            if slot_window is not None:
+                chosen_panel = panel_candidate
+                chosen_window = slot_window
+                rr_index = (rr_index + offset + 1) % len(panel_list)
                 break
-            candidate_start += duration
-        else:
-            raise RuntimeError(f"Could not find a conflict-free slot for student #{student_id}")
 
-        candidate_end = candidate_start + duration
+        if chosen_window is None:
+            unallocated_overflow.append({
+                "app_id": app_id,
+                "student_id": student_id,
+                "usn": cand.get("USN"),
+                "student_name": cand.get("Student_Name"),
+                "reason": (
+                    f"Exceeds interview window end time ({window_end.strftime('%Y-%m-%d %H:%M')})"
+                    if window_end is not None
+                    else "No conflict-free slot found within safety bound"
+                ),
+            })
+            continue
+
+        candidate_start, candidate_end = chosen_window
         cursor.execute(
             insert_sql,
             (
@@ -181,7 +236,7 @@ def allocate_interview_slots(
                 internship_id,
                 student_id,
                 round_type,
-                panel,
+                chosen_panel,
                 candidate_start,
                 candidate_end,
                 location_or_link,
@@ -189,7 +244,6 @@ def allocate_interview_slots(
         )
         slot_id = cursor.lastrowid
 
-        # Notify student of their assigned slot (batch committed with slots below)
         try:
             create_notification(
                 cursor,
@@ -198,8 +252,8 @@ def allocate_interview_slots(
                 title=f"Interview Slot Assigned: {drive.get('Company_Name')}",
                 message=(
                     f"{round_type} round for {drive.get('Role')} on "
-                    f"{candidate_start.strftime('%Y-%m-%d %H:%M')} – {candidate_end.strftime('%H:%M')} "
-                    f"({panel}, {location_or_link})."
+                    f"{candidate_start.strftime('%Y-%m-%d %H:%M')} - {candidate_end.strftime('%H:%M')} "
+                    f"({chosen_panel}, {location_or_link})."
                 ),
                 target_student_id=student_id,
                 commit=False,
@@ -207,10 +261,9 @@ def allocate_interview_slots(
         except Exception:
             pass
 
-        # Update busy maps and panel pointer immediately
-        panel_busy.setdefault(panel, []).append((candidate_start, candidate_end))
+        panel_busy.setdefault(chosen_panel, []).append((candidate_start, candidate_end))
         student_busy.setdefault(student_id, []).append((candidate_start, candidate_end))
-        panel_cursor_time[panel] = candidate_end
+        panel_cursor_time[chosen_panel] = candidate_end
 
         allocated_slots.append({
             "slot_id": slot_id,
@@ -218,7 +271,7 @@ def allocate_interview_slots(
             "student_id": student_id,
             "usn": cand.get("USN"),
             "student_name": cand.get("Student_Name"),
-            "panel_name": panel,
+            "panel_name": chosen_panel,
             "round_type": round_type,
             "start_time": candidate_start.isoformat(),
             "end_time": candidate_end.isoformat(),
@@ -234,8 +287,12 @@ def allocate_interview_slots(
         "round_type": round_type,
         "panels": panel_list,
         "slot_duration_minutes": duration_min,
+        "start_time": base_start.isoformat(),
+        "end_time": window_end.isoformat() if window_end is not None else None,
         "allocated_count": len(allocated_slots),
         "skipped_already_scheduled": skipped_count,
+        "unallocated_overflow_count": len(unallocated_overflow),
+        "unallocated_overflow": unallocated_overflow,
     }
 
     log_automation_event(
@@ -247,6 +304,7 @@ def allocate_interview_slots(
         summary=(
             f"Allocated {len(allocated_slots)} {round_type} slot(s) for "
             f"{drive.get('Company_Name')} - {drive.get('Role')}"
+            + (f" ({len(unallocated_overflow)} overflow)" if unallocated_overflow else "")
         ),
         metadata={**summary, "slots": allocated_slots},
     )
