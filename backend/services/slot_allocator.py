@@ -1,0 +1,235 @@
+"""Automated Interview Slot Allocation (services/slot_allocator.py).
+
+Assigns shortlisted students for a recruitment drive to non-overlapping
+interview time slots using a deterministic round-robin scheduler:
+  1. Candidates without a slot for `(App_ID, Round_Type)` are sorted by:
+     `Resume_Match_Score DESC`, `CGPA DESC`, `Student_ID ASC`.
+  2. Panels are assigned in round-robin order (`Panel A`, `Panel B`, ...).
+  3. Both panel availability and student time conflicts are checked across
+     ALL existing `INTERVIEW_SLOT` records so no panel or student is ever
+     double-booked.
+  4. Allocated schedules are saved in MySQL and logged to MongoDB Atlas.
+"""
+
+from datetime import datetime, timedelta
+from mongo_config import log_automation_event
+
+
+def _overlaps(start_a, end_a, start_b, end_b):
+    """Return True if two half-open intervals [start_a, end_a) and [start_b, end_b) overlap."""
+    return start_a < end_b and start_b < end_a
+
+
+def _parse_start_datetime(start_time_str):
+    """Parse an ISO-8601 datetime string (with space or 'T' separator)."""
+    cleaned = str(start_time_str).strip().replace("Z", "")
+    for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            return datetime.strptime(cleaned, fmt)
+        except ValueError:
+            continue
+    raise ValueError(f"Invalid start_time format '{start_time_str}'. Use YYYY-MM-DDTHH:MM.")
+
+
+def allocate_interview_slots(
+    cursor,
+    db,
+    internship_id,
+    round_type="Technical",
+    start_time_str=None,
+    slot_duration_minutes=30,
+    panels=None,
+    location_or_link="Placement Cell / Online Meet",
+    include_statuses=None,
+):
+    """Deterministically assign non-overlapping interview slots for a drive.
+
+    Returns a dict summarizing `allocated`, `skipped_already_scheduled`, and `slots`.
+    """
+    valid_rounds = ("Assessment", "Technical", "HR")
+    if round_type not in valid_rounds:
+        raise ValueError(f"round_type must be one of {valid_rounds}")
+
+    duration_min = int(slot_duration_minutes)
+    if duration_min < 10 or duration_min > 180:
+        raise ValueError("slot_duration_minutes must be between 10 and 180")
+
+    panel_list = [p.strip() for p in (panels or ["Panel A", "Panel B"]) if p.strip()]
+    if not panel_list:
+        panel_list = ["Panel A"]
+
+    statuses = include_statuses or ["Interview"]
+    base_start = _parse_start_datetime(start_time_str) if start_time_str else (
+        datetime.now().replace(minute=0, second=0, microsecond=0) + timedelta(days=1)
+    )
+    duration = timedelta(minutes=duration_min)
+
+    # Fetch drive info for audit log
+    cursor.execute(
+        """
+        SELECT i.Internship_ID, i.Role, c.Company_Name
+        FROM INTERNSHIP i
+        JOIN COMPANY c ON i.Company_ID = c.Company_ID
+        WHERE i.Internship_ID = %s
+        """,
+        (internship_id,),
+    )
+    drive = cursor.fetchone()
+    if not drive:
+        raise ValueError(f"Drive #{internship_id} not found")
+
+    # Fetch eligible candidate applications in deterministic priority order
+    placeholders = ", ".join(["%s"] * len(statuses))
+    cursor.execute(
+        f"""
+        SELECT
+            a.App_ID,
+            a.Student_ID,
+            a.Status,
+            COALESCE(a.Resume_Match_Score, 0) AS Match_Score,
+            s.USN,
+            s.Name AS Student_Name,
+            COALESCE(s.CGPA, 0) AS CGPA
+        FROM APPLICATION a
+        JOIN STUDENT s ON a.Student_ID = s.Student_ID
+        WHERE a.Internship_ID = %s
+          AND a.Status IN ({placeholders})
+        ORDER BY Match_Score DESC, CGPA DESC, s.Student_ID ASC
+        """,
+        tuple([internship_id] + statuses),
+    )
+    candidates = cursor.fetchall()
+
+    # Load existing slots for this round/drive to skip already-scheduled apps
+    cursor.execute(
+        """
+        SELECT App_ID, Student_ID, Panel_Name, Start_Time, End_Time
+        FROM INTERVIEW_SLOT
+        """
+    )
+    existing_slots = cursor.fetchall()
+
+    already_scheduled_apps = set()
+    panel_busy = {}
+    student_busy = {}
+
+    # Check which apps already have a slot for this exact (internship_id, round_type)
+    cursor.execute(
+        """
+        SELECT App_ID FROM INTERVIEW_SLOT
+        WHERE Internship_ID = %s AND Round_Type = %s
+        """,
+        (internship_id, round_type),
+    )
+    for row in cursor.fetchall():
+        already_scheduled_apps.add(row["App_ID"])
+
+    for s in existing_slots:
+        st, et = s["Start_Time"], s["End_Time"]
+        panel_busy.setdefault(s["Panel_Name"], []).append((st, et))
+        student_busy.setdefault(s["Student_ID"], []).append((st, et))
+
+    # Track each panel's next candidate slot pointer starting from base_start
+    panel_cursor_time = {panel: base_start for panel in panel_list}
+
+    allocated_slots = []
+    skipped_count = 0
+    rr_index = 0
+
+    insert_sql = """
+        INSERT INTO INTERVIEW_SLOT
+        (App_ID, Internship_ID, Student_ID, Round_Type, Panel_Name, Start_Time, End_Time, Location_Or_Link)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+    """
+
+    for cand in candidates:
+        app_id = cand["App_ID"]
+        student_id = cand["Student_ID"]
+
+        if app_id in already_scheduled_apps:
+            skipped_count += 1
+            continue
+
+        # Round-robin panel selection
+        panel = panel_list[rr_index % len(panel_list)]
+        rr_index += 1
+
+        # Advance candidate start time until BOTH panel and student are free
+        candidate_start = panel_cursor_time[panel]
+        for _ in range(500):  # bounded safety loop
+            candidate_end = candidate_start + duration
+            panel_conflict = any(
+                _overlaps(candidate_start, candidate_end, b_start, b_end)
+                for b_start, b_end in panel_busy.get(panel, [])
+            )
+            student_conflict = any(
+                _overlaps(candidate_start, candidate_end, b_start, b_end)
+                for b_start, b_end in student_busy.get(student_id, [])
+            )
+            if not panel_conflict and not student_conflict:
+                break
+            candidate_start += duration
+        else:
+            raise RuntimeError(f"Could not find a conflict-free slot for student #{student_id}")
+
+        candidate_end = candidate_start + duration
+        cursor.execute(
+            insert_sql,
+            (
+                app_id,
+                internship_id,
+                student_id,
+                round_type,
+                panel,
+                candidate_start,
+                candidate_end,
+                location_or_link,
+            ),
+        )
+        slot_id = cursor.lastrowid
+
+        # Update busy maps and panel pointer immediately
+        panel_busy.setdefault(panel, []).append((candidate_start, candidate_end))
+        student_busy.setdefault(student_id, []).append((candidate_start, candidate_end))
+        panel_cursor_time[panel] = candidate_end
+
+        allocated_slots.append({
+            "slot_id": slot_id,
+            "app_id": app_id,
+            "student_id": student_id,
+            "usn": cand.get("USN"),
+            "student_name": cand.get("Student_Name"),
+            "panel_name": panel,
+            "round_type": round_type,
+            "start_time": candidate_start.isoformat(),
+            "end_time": candidate_end.isoformat(),
+            "location_or_link": location_or_link,
+        })
+
+    db.commit()
+
+    summary = {
+        "internship_id": internship_id,
+        "company_name": drive.get("Company_Name"),
+        "role": drive.get("Role"),
+        "round_type": round_type,
+        "panels": panel_list,
+        "slot_duration_minutes": duration_min,
+        "allocated_count": len(allocated_slots),
+        "skipped_already_scheduled": skipped_count,
+    }
+
+    log_automation_event(
+        event_type="interview_slots_allocated",
+        service_name="slot_allocator",
+        description=(
+            f"Allocated {len(allocated_slots)} {round_type} slot(s) for "
+            f"{drive.get('Company_Name')} - {drive.get('Role')}"
+        ),
+        metadata={**summary, "slots": allocated_slots},
+    )
+
+    return {
+        **summary,
+        "slots": allocated_slots,
+    }

@@ -1,33 +1,25 @@
-"""Database connection helper for MySQL.
+"""MySQL connection helper for the Placement & Career Intelligence Platform.
 
-This module establishes a single MySQL connection using environment
-variables. It creates a buffered, dictionary cursor to make common
-select/iterate patterns easier in the Flask app.
-
-Important: keep credentials in environment variables and out of
-source control. For local development, use a `.env` file loaded by
-`python-dotenv`.
+Reads credentials from environment variables (defaults database name to
+`placement_platform`). Supports both local MySQL and remote cloud MySQL
+instances (e.g., Azure Database for MySQL) with TLS negotiation.
 """
 
-import mysql.connector
 import os
+import mysql.connector
 from dotenv import load_dotenv
 
 load_dotenv()
 
+DEFAULT_DB_NAME = "placement_platform"
+
 
 def _connect():
-    """Create and return a new MySQL connection.
-
-    Reads credentials from environment variables. When connecting to
-    remote/cloud MySQL (like Azure Database for MySQL), enables SSL and forces the
-    pure-Python connector implementation to avoid C-extension SSL
-    handshake crashes.
-    """
-    host = os.getenv("DB_HOST")
-    user = os.getenv("DB_USER")
+    """Create and return a new MySQL connection using env vars."""
+    host = os.getenv("DB_HOST", "localhost")
+    user = os.getenv("DB_USER", "root")
     password = os.getenv("DB_PASSWORD")
-    database = os.getenv("DB_NAME")
+    database = os.getenv("DB_NAME", DEFAULT_DB_NAME)
     raw_port = os.getenv("DB_PORT")
     port = int(raw_port.strip()) if raw_port and raw_port.strip().isdigit() else 3306
 
@@ -41,8 +33,7 @@ def _connect():
         use_pure=True,
     )
 
-    # For remote databases (including Azure, AWS, etc.), negotiate SSL without
-    # strict certificate chain verification (cloud proxies often lack trusted CAs).
+    # Enable SSL for remote/cloud MySQL servers without strict CA chain checks
     is_remote = host and host.strip() not in ("localhost", "127.0.0.1")
     if is_remote:
         kwargs["ssl_disabled"] = False
@@ -53,31 +44,27 @@ def _connect():
 
 
 def get_db():
-    """Return the current module-level connection, reconnecting if needed."""
+    """Return the active module-level MySQL connection, reconnecting if dropped."""
     global db, cursor
-    try:
-        need_reconnect = False
-        if db is None:
+    need_reconnect = False
+    if db is None:
+        need_reconnect = True
+    else:
+        try:
+            db.ping(reconnect=False)
+        except Exception:
             need_reconnect = True
-        else:
-            try:
-                db.ping(reconnect=False)
-            except Exception:
-                need_reconnect = True
 
-        if need_reconnect:
-            db = _connect()
-            cursor = db.cursor(dictionary=True, buffered=True)
-        elif cursor is None and db is not None:
-            cursor = db.cursor(dictionary=True, buffered=True)
-    except Exception:
-        # Re-raise so callers know the DB is unavailable
-        raise
+    if need_reconnect:
+        db = _connect()
+        cursor = db.cursor(dictionary=True, buffered=True)
+    elif cursor is None and db is not None:
+        cursor = db.cursor(dictionary=True, buffered=True)
     return db
 
 
 def get_cursor():
-    """Return a cursor on a live connection."""
+    """Return a buffered dictionary cursor on a live MySQL connection."""
     global db, cursor
     get_db()
     if cursor is None and db is not None:
@@ -85,15 +72,9 @@ def get_cursor():
     return cursor
 
 
-# Initial connection — wrapped in try/except so the app can still
-# start even if the database is temporarily unreachable. Routes will
-# attempt to reconnect via get_db()/get_cursor() on each request.
+# Initial connection is non-fatal so the API starts even if MySQL is warming up.
 try:
     db = _connect()
-    # Use a buffered, dictionary cursor by default. `dictionary=True`
-    # returns rows as dicts which simplifies JSON serialization, and
-    # `buffered=True` avoids 'Commands out of sync' when multiple
-    # execute/fetch cycles are used on the same connection.
     cursor = db.cursor(dictionary=True, buffered=True)
 except Exception as e:
     print(f"[db_config] Initial MySQL connection failed: {e}")

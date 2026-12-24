@@ -1,7 +1,7 @@
-"""Azure MySQL Database Setup and Migration Script.
+"""MySQL Database Setup and Migration Script (Local or Azure).
 
-Connects to Azure Database for MySQL Flexible Server, ensures the database
-exists, creates all schema tables, views, triggers, and populates sample data.
+Connects to MySQL, ensures the `placement_platform` database exists,
+creates all schema tables, views, triggers, and populates sample data.
 
 Usage:
     python database/azure_setup_db.py
@@ -19,11 +19,11 @@ load_dotenv(os.path.join(os.path.dirname(__file__), '..', 'backend', '.env'))
 
 
 def get_db_credentials():
-    host = os.getenv("DB_HOST") or "internship-portal-mysql.mysql.database.azure.com"
-    user = os.getenv("DB_USER") or "azureadmin"
+    host = os.getenv("DB_HOST") or "localhost"
+    user = os.getenv("DB_USER") or "root"
     raw_port = os.getenv("DB_PORT") or "3306"
     port = int(raw_port.strip()) if raw_port and raw_port.strip().isdigit() else 3306
-    db_name = os.getenv("DB_NAME") or "internship_portal"
+    db_name = os.getenv("DB_NAME") or "placement_platform"
 
     password = os.getenv("DB_PASSWORD")
     if not password:
@@ -41,10 +41,11 @@ def connect_server(host, user, password, port):
         "port": port,
         "connection_timeout": 15,
         "use_pure": True,
-        "ssl_disabled": False,
-        "ssl_verify_cert": False,
-        "ssl_verify_identity": False,
     }
+    if host.strip() not in ("localhost", "127.0.0.1"):
+        kwargs["ssl_disabled"] = False
+        kwargs["ssl_verify_cert"] = False
+        kwargs["ssl_verify_identity"] = False
     return mysql.connector.connect(**kwargs)
 
 
@@ -53,44 +54,62 @@ def execute_script(cursor, filepath):
     with open(filepath, "r", encoding="utf-8") as f:
         content = f.read()
 
-    # Handle trigger delimiter
+    # Handle delimiter blocks for triggers
     parts = content.split("DELIMITER $$")
     standard_part = parts[0]
-    trigger_part = ""
+    trigger_stmts = []
     if len(parts) > 1:
-        trigger_sub = parts[1].split("DELIMITER ;")[0]
-        trigger_part = trigger_sub.replace("END$$", "END").strip()
+        trigger_block = parts[1].split("DELIMITER ;")[0]
+        for t in trigger_block.split("END$$"):
+            cleaned_t = t.strip()
+            if cleaned_t:
+                trigger_stmts.append(cleaned_t + "\nEND")
 
-    # Execute standard statements
+    # Execute standard SQL statements
     for stmt in standard_part.split(";"):
         cleaned = stmt.strip()
         if not cleaned:
             continue
-        # Skip top-level CREATE/USE statements since we handle database creation explicitly
-        if cleaned.upper().startswith("CREATE DATABASE") or cleaned.upper().startswith("USE "):
+        # Strip leading SQL comment lines before checking statement type
+        non_comment_lines = [ln for ln in cleaned.splitlines() if not ln.strip().startswith("--")]
+        first_active = "\n".join(non_comment_lines).strip()
+        if not first_active:
+            continue
+        upper = first_active.upper()
+        if upper.startswith("CREATE DATABASE") or upper.startswith("USE "):
             continue
         try:
-            cursor.execute(cleaned)
-            summary = cleaned.split("\n")[0][:60]
+            cursor.execute(first_active)
+            summary = first_active.split("\n")[0][:60]
             print(f"  [OK] {summary}...")
         except Exception as e:
-            summary = cleaned.split("\n")[0][:60]
+            summary = first_active.split("\n")[0][:60]
             print(f"  [WARN] {summary}... => {e}")
 
-    # Execute trigger if present
-    if trigger_part:
+    # Execute triggers
+    for trig in trigger_stmts:
         try:
-            cursor.execute(trigger_part)
-            print("  [OK] Trigger created successfully.")
+            cursor.execute(trig)
+            summary = trig.split("\n")[0][:60]
+            print(f"  [OK] {summary}...")
         except Exception as e:
             print(f"  [WARN] Trigger creation: {e}")
 
 
 def verify_database(cursor):
-    print("\n" + "=" * 50)
+    print("\n" + "=" * 55)
     print("[*] Verifying Database Schema and Tables:")
-    print("=" * 50)
-    tables = ["STUDENT", "COMPANY", "FACULTY", "INTERNSHIP", "APPLICATION", "REPORT"]
+    print("=" * 55)
+    tables = [
+        "STUDENT",
+        "COMPANY",
+        "FACULTY",
+        "INTERNSHIP",
+        "APPLICATION",
+        "REPORT",
+        "DRIVE_ELIGIBILITY",
+        "INTERVIEW_SLOT",
+    ]
     for table in tables:
         try:
             cursor.execute(f"SELECT COUNT(*) FROM {table}")
@@ -99,7 +118,6 @@ def verify_database(cursor):
         except Exception as e:
             print(f"  Table `{table}`: Error - {e}")
 
-    # Check view
     try:
         cursor.execute("SELECT COUNT(*) FROM student_application_view")
         count = cursor.fetchone()[0]
@@ -107,15 +125,13 @@ def verify_database(cursor):
     except Exception as e:
         print(f"  View `student_application_view`: Error - {e}")
 
-    # Check triggers
     try:
         cursor.execute("SHOW TRIGGERS")
         triggers = cursor.fetchall()
-        trigger_names = [t[0] for t in triggers]
-        print(f"  Triggers found: {trigger_names}")
+        print(f"  Triggers found: {[t[0] for t in triggers]}")
     except Exception as e:
         print(f"  Triggers check: Error - {e}")
-    print("=" * 50)
+    print("=" * 55)
 
 
 def main():
@@ -123,31 +139,25 @@ def main():
     try:
         conn = connect_server(host, user, password, port)
         cursor = conn.cursor()
-        print("[+] Connection to Azure MySQL Flexible Server established successfully!")
+        print("[+] Connection to MySQL established successfully!")
 
-        # Step 1: Ensure database exists
-        print(f"[*] Ensuring database `{db_name}` exists...")
-        cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
+        cursor.execute(
+            f"CREATE DATABASE IF NOT EXISTS `{db_name}` "
+            "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+        )
         cursor.execute(f"USE `{db_name}`;")
         print(f"[+] Using database `{db_name}`.")
 
-        # Step 2: Apply schema
         base_dir = os.path.dirname(__file__)
-        schema_file = os.path.join(base_dir, "schema.sql")
-        execute_script(cursor, schema_file)
-
-        # Step 3: Apply sample data
-        sample_file = os.path.join(base_dir, "sample_data.sql")
-        execute_script(cursor, sample_file)
-
+        execute_script(cursor, os.path.join(base_dir, "schema.sql"))
+        execute_script(cursor, os.path.join(base_dir, "sample_data.sql"))
         conn.commit()
 
-        # Step 4: Verification
         verify_database(cursor)
 
         cursor.close()
         conn.close()
-        print("\n[SUCCESS] Azure MySQL setup completed flawlessly!")
+        print("\n[SUCCESS] MySQL setup completed successfully!")
 
     except mysql.connector.Error as err:
         print(f"\n[ERROR] MySQL Error: {err}")

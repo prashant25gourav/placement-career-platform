@@ -1,76 +1,84 @@
-import os
-import jwt
-from functools import wraps
-from datetime import datetime, timedelta
-from flask import request, jsonify
-"""Authentication helpers: JWT creation and decorators.
+"""Authentication helpers: JWT creation and role-based route decorators.
 
-This module centralizes lightweight JWT creation and request
-decorators used by the Flask app during development and demos.
-
-Security note: `AUTH_SECRET` should be provided via environment
-variables in deployment (not committed into source control).
+Centralizes JWT signing/verification for the Flask API.
+Set `AUTH_SECRET` in environment variables for production deployments.
 """
 
+import os
+from functools import wraps
+from datetime import datetime, timedelta, timezone
+import jwt
+from flask import request, jsonify
 from dotenv import load_dotenv
 
-# Load environment variables from a .env file (if present). This keeps
-# secret configuration (AUTH_SECRET, ADMIN_PASSWORD, DB credentials)
-# out of source control and makes local development predictable.
 load_dotenv()
 
-# Secret used to sign JWTs. Override in production via environment.
 AUTH_SECRET = os.getenv('AUTH_SECRET', 'dev-change-me')
 
 
-def create_token(role: str, expires_delta: timedelta = None):
-    """Create a JWT token with a `role` claim.
-
-    Keeps things minimal using PyJWT. Returns a string token.
-    """
+def create_token(role: str, user_id=None, email: str = None, usn: str = None, expires_delta: timedelta = None):
+    """Create a signed HS256 JWT containing role and optional user identity claims."""
     if expires_delta is None:
         expires_delta = timedelta(hours=12)
+
+    now = datetime.now(timezone.utc)
     payload = {
         'role': role,
-        'exp': datetime.utcnow() + expires_delta,
-        'iat': datetime.utcnow()
+        'exp': now + expires_delta,
+        'iat': now,
     }
+    if user_id is not None:
+        payload['user_id'] = user_id
+    if email:
+        payload['email'] = email
+    if usn:
+        payload['usn'] = usn
+
     token = jwt.encode(payload, AUTH_SECRET, algorithm='HS256')
-    # PyJWT v1 returned bytes; ensure a str is returned for callers.
     if isinstance(token, bytes):
         token = token.decode('utf-8')
     return token
 
 
 def jwt_required(role: str = None):
-    """Decorator to protect endpoints with a JWT `Authorization: Bearer <token>`.
+    """Protect an endpoint with `Authorization: Bearer <token>`.
 
-    Optionally restrict by `role`. Usage:
-      @jwt_required()           # any valid token
-      @jwt_required('admin')    # token.role must equal 'admin'
+    Usage:
+      @jwt_required()           # any authenticated user (student or admin)
+      @jwt_required('admin')    # admin/faculty only
+      @jwt_required('student')  # student only
     """
-
     def decorator(fn):
         @wraps(fn)
         def wrapper(*args, **kwargs):
             auth = request.headers.get('Authorization', '')
             if not auth.startswith('Bearer '):
-                return jsonify({'success': False, 'error': {'message': 'Missing or invalid Authorization header'}}), 401
+                return jsonify({
+                    'success': False,
+                    'error': {'message': 'Missing or invalid Authorization header'}
+                }), 401
+
             token = auth.split(' ', 1)[1].strip()
             try:
                 payload = jwt.decode(token, AUTH_SECRET, algorithms=['HS256'])
             except jwt.ExpiredSignatureError:
-                return jsonify({'success': False, 'error': {'message': 'Token expired'}}), 401
+                return jsonify({
+                    'success': False,
+                    'error': {'message': 'Token expired'}
+                }), 401
             except Exception:
-                return jsonify({'success': False, 'error': {'message': 'Invalid token'}}), 401
+                return jsonify({
+                    'success': False,
+                    'error': {'message': 'Invalid token'}
+                }), 401
 
-            token_role = payload.get('role')
-            if role and token_role != role:
-                return jsonify({'success': False, 'error': {'message': 'Insufficient role permissions'}}), 403
+            if role and payload.get('role') != role:
+                return jsonify({
+                    'success': False,
+                    'error': {'message': 'Insufficient role permissions'}
+                }), 403
 
-            # Expose payload to route handlers if they need it
             request.jwt_payload = payload
-
             return fn(*args, **kwargs)
 
         return wrapper
@@ -79,23 +87,12 @@ def jwt_required(role: str = None):
 
 
 def admin_required(fn=None):
-    """Require an admin JWT.
-
-    Convenience wrapper around `jwt_required('admin')` so routes can use
-    `@admin_required` for improved readability.
-    """
+    """Convenience wrapper requiring an `admin` (faculty/coordinator) JWT."""
     decorator = jwt_required('admin')
-    if fn:
-        return decorator(fn)
-    return decorator
+    return decorator(fn) if fn else decorator
 
 
 def student_required(fn=None):
-    """Require a student JWT.
-
-    Convenience wrapper around `jwt_required('student')`.
-    """
+    """Convenience wrapper requiring a `student` JWT."""
     decorator = jwt_required('student')
-    if fn:
-        return decorator(fn)
-    return decorator
+    return decorator(fn) if fn else decorator

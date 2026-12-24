@@ -1,5 +1,5 @@
 # =============================================================================
-# Dockerfile for Internship Tracking Portal - Python/Flask Backend
+# Dockerfile for Placement & Career Intelligence Platform - Python/Flask Backend
 # =============================================================================
 # Multi-stage / production-ready container definition
 # Optimized for: Azure Container Apps, minimal image size, high security

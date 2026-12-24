@@ -1,198 +1,153 @@
-# Internship Tracking Portal
+# Student Placement & Career Intelligence Platform
 
-A full-stack enterprise web application for managing internship opportunities, student applications, report submissions, and administrative monitoring within an academic institution.
-
----
-
-## 🌐 Live Deployments
-
-### ☁️ Microsoft Azure Microservices (Primary Production)
-* **Frontend Web Portal (React + Nginx)**: [https://internship-portal-frontend.lemongrass-caaf84c0.uaenorth.azurecontainerapps.io](https://internship-portal-frontend.lemongrass-caaf84c0.uaenorth.azurecontainerapps.io)
-* **Backend REST API (Flask + Gunicorn)**: [https://internship-backend.lemongrass-caaf84c0.uaenorth.azurecontainerapps.io](https://internship-backend.lemongrass-caaf84c0.uaenorth.azurecontainerapps.io)
-* **Relational Database**: Azure Database for MySQL Flexible Server (`internship-portal-mysql.mysql.database.azure.com:3306`)
-* **Container Registry**: GitHub Container Registry (`ghcr.io`)
-* **CI/CD**: GitHub Actions Cloud Pipelines
-
+A full-stack placement management and workflow automation platform built for the **RNS Institute of Technology (RNSIT)** Software Automation Internship assignment (Option 3). It streamlines student academic records, company registration, recruitment drives, automated eligibility evaluation, duplicate application blocking, PDF resume skill-gap analysis, deterministic interview slot allocation, and placement analytics with CSV/PDF exports.
 
 ---
 
+## Tech Stack & Justification
 
-## 🛠️ Tech Stack
-
-| Domain | Technologies |
-| :--- | :--- |
-| **Frontend** | React 19, Vite, Tailwind CSS 4, React Router DOM, Framer Motion, Lucide Icons |
-| **Backend** | Python 3.11, Flask, Gunicorn, PyJWT, Werkzeug (PBKDF2 Hashing) |
-| **Databases** | MySQL 8.0 (Azure Database for MySQL Flexible Server), MongoDB Atlas (NoSQL Telemetry & GridFS) |
-| **DevOps & Containers** | Docker, Docker Compose, Nginx Alpine, Multi-Stage Builds |
-| **Cloud & Serverless** | Azure Container Apps (Scale-to-Zero), Azure Database for MySQL, GitHub Actions, GHCR |
-
----
-
-## 🚀 Core Features
-
-### 🎓 Student Module
-* **Student Registration & Login**: Department selection, skill tagging, and secure PBKDF2 password hashing.
-* **Internship Catalog**: Filterable opportunity listings with stipend, duration, and corporate details.
-* **One-Click Application**: Streamlined application workflow with database-level duplicate prevention.
-* **Real-time Status Tracking**: Live visual stages (`Applied` → `Interview` → `Selected` / `Rejected`).
-* **Internship Report Submission**: PDF/DOC file upload stored durably via MongoDB GridFS.
-
-### 🛡️ Administrative & Faculty Module
-* **Departmental Analytics Hub**: Visual metric counters (Total Openings, Applicants, Selected Rates, Audit Counts).
-* **Application Review System**: Instant status transitions with audit logs.
-* **Document Verification**: Real-time polling and streaming download of submitted student reports.
-* **Internship Management**: Create new company openings and archive expired postings.
-* **Live Activity Monitoring**: Real-time reverse-chronological event audit stream.
+| Layer | Technology | Why It Fits |
+| :--- | :--- | :--- |
+| **Frontend** | React 19, Vite, Tailwind CSS 4, Recharts, React Router | Fast dev/build cycle, modular component architecture, and built-in charting for placement analytics. |
+| **Backend** | Python 3.11, Flask, Gunicorn, PyJWT, Werkzeug, pypdf, ReportLab | Lightweight REST API ideal for clean, testable automation services (`backend/services/`), PDF parsing, and downloadable PDF/CSV reports. |
+| **Relational DB** | MySQL 8.0 (`placement_platform`) | Enforces ACID integrity across students, companies, drives, eligibility snapshots, applications, and interview schedules via foreign keys, `CHECK` constraints, `UNIQUE` keys, views, and triggers. |
+| **NoSQL / Files** | MongoDB Atlas + GridFS (`placement_platform`) | Stores flexible automation/audit event logs (blocked duplicates, eligibility runs, resume analyses, slot allocations) and durable PDF resumes/reports. |
+| **Deployment** | Docker, Nginx Alpine, Azure Container Apps | Reproducible multi-stage containers ready for cloud deployment. |
 
 ---
 
-## 📸 Screenshots
+## Core Modules
 
-### Login Page
-![Login](docs/diagrams/dashboard.png)
-
-### Student Dashboard
-![Student Dashboard](docs/diagrams/student.png)
-
-### Admin Dashboard
-![Admin Dashboard](docs/diagrams/admin.png)
-
----
-
-## 🗄️ Database Architecture & Integrity
-
-### Relational Schema (MySQL)
-* **`STUDENT`**: Stores academic profiles with CGPA domain constraints.
-* **`COMPANY`**: Corporate partner records with unique HR contact emails.
-* **`FACULTY`**: Academic department coordinators and administrators.
-* **`INTERNSHIP`**: Corporate job postings linked by `Company_ID` foreign key.
-* **`APPLICATION`**: Bridge entity linking students to internships with foreign key constraints and status domain checks.
-* **`REPORT`**: Internship completion report metadata linking students and faculty coordinators.
-
-### Database View: `student_application_view`
-Encapsulates a 4-table relational join (`APPLICATION`, `STUDENT`, `INTERNSHIP`, `COMPANY`) into a single virtual table for real-time reporting and administrative dashboards.
-
-### Database Trigger: `prevent_invalid_cgpa`
-Enforces domain integrity at the database storage engine level (`BEFORE INSERT`). Rejects CGPA values outside the allowed `0.00 – 10.00` range using `SIGNAL SQLSTATE '45000'`.
+1. **Student Profiles & Academic Records:** `USN`, branch (`Dept`), semester, `CGPA`, `Active_Backlogs`, skills, and profile updates.
+2. **Resume Upload & Management:** PDF upload stored in MongoDB GridFS with automatic text & skill extraction.
+3. **Company Registration & Job/Drive Postings:** Register companies and create/update recruitment drives with explicit eligibility rules (`Min_CGPA`, `Max_Backlogs`, `Allowed_Branches`, `Required_Skills`).
+4. **Placement Eligibility Management:** Automatic Eligible/Ineligible calculation with human-readable reasons per student × drive.
+5. **Recruitment Drive & Application Management:** Track applications through the 4-stage pipeline (`Applied` → `Interview` → `Selected` / `Rejected`).
+6. **Assessment & Interview Scheduling:** Automated non-overlapping slot allocation across panels and rounds (`Assessment`, `Technical`, `HR`).
+7. **Internship & Placement Tracking:** Unified tracking for internships and full-time roles alongside PDF report submissions.
+8. **Placement Analytics & Exports:** Summary KPIs, status/branch/company breakdowns, automation audit feed, and downloadable **CSV / PDF** reports.
 
 ---
 
-## 🏗️ Cloud & Microservices Architecture
+## Mandatory Automation Services (`backend/services/`)
 
-```
-Internet ──▶ [ Azure Container Apps: Frontend (Nginx Alpine) ] ── (Port 80)
-                             │
-                             ▼ (HTTPS / CORS)
-             [ Azure Container Apps: Backend (Flask + Gunicorn) ] ── (Port 5000)
-                             │
-             ┌───────────────┴───────────────┐
-             ▼ (TLS 1.2 Encrypted)           ▼
-  [ Azure Database for MySQL ]      [ MongoDB Atlas Cloud ]
-  • Flexible Server (B1ms)          • Activity Logs
-  • Tables, Triggers, Views         • GridFS Report Blobs
-```
+| Module | Purpose | Audit / Persistence |
+| :--- | :--- | :--- |
+| `eligibility.py` | Evaluates every student against a drive's `Min_CGPA`, `Max_Backlogs`, and `Allowed_Branches` whenever a drive is created/updated (or a student profile changes). Blocks ineligible applications on the backend. | Saves per-student results + explicit failure reasons to MySQL `DRIVE_ELIGIBILITY` and logs runs to MongoDB Atlas. |
+| `duplicate_check.py` | Blocks duplicate applications for the same student + drive by checking `Student_ID`, `USN`, and `Email` (plus MySQL `UNIQUE(Student_ID, Internship_ID)` safety net). | Logs every blocked duplicate attempt to MongoDB Atlas `activity_logs`. |
+| `resume_parser.py` | Parses uploaded PDF resumes using `pypdf`, extracts normalized technical skills, and compares against a drive's `Required_Skills` to compute match percentage and missing skills. | Saves parsed skills to `STUDENT.Parsed_Skills`, match metadata to `APPLICATION`, and logs analyses to MongoDB Atlas. |
+| `slot_allocator.py` | Deterministically assigns shortlisted/applied students to non-overlapping interview slots using round-robin panel assignment while checking both panel and student time conflicts. | Saves schedule to MySQL `INTERVIEW_SLOT` and logs batch allocation to MongoDB Atlas. |
 
 ---
 
-## 💻 Local Development Quickstart
-
-### Prerequisites
-* Python 3.11+
-* Node.js 20+
-* MySQL 8.0 & MongoDB (or free cloud instances)
-
-### 1. Backend Setup
-```bash
-# Clone the repository
-git clone https://github.com/prashant25gourav/internship-tracking-portal.git
-cd internship-tracking-portal
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Configure environment variables (copy and fill in credentials)
-cp .env.example .env
-
-# Run database migration (if using Azure MySQL or local MySQL)
-python database/azure_setup_db.py
-
-# Start Flask backend
-cd backend
-python -m flask run --port 5000
-```
-
-### 2. Frontend Setup
-```bash
-cd frontend
-
-# Install NPM dependencies
-npm install
-
-# Start Vite development server
-npm run dev
-```
-Open `http://localhost:5173` in your browser!
-
-### 3. Docker Local Build
-```bash
-# Build backend image
-docker build -t internship-backend:local .
-
-# Build frontend image
-docker build -t internship-frontend:local ./frontend
-```
-
----
-
-## 📁 Project Structure
+## System Architecture
 
 ```text
-internship-tracking-portal/
-│
-├── .github/
-│   └── workflows/
-│       └── docker-build.yml    # GitHub Actions CI/CD to build & push to GHCR
-│
-├── backend/                    # Python Flask REST API
-│   ├── app.py                  # API routes, business logic, CORS, handlers
-│   ├── auth.py                 # JWT generation and role verification decorators
-│   ├── db_config.py            # MySQL connector, SSL, and reconnection logic
-│   └── mongo_config.py         # MongoDB Atlas client & GridFS file handlers
-│
-├── frontend/                   # React + Vite Frontend
-│   ├── public/                 # Static assets (favicon, SVG icons)
-│   ├── src/                    # UI Components, Views, and API clients
-│   │   ├── api.js              # Centralized Fetch wrapper with JWT headers
-│   │   └── pages/              # Student, Admin, and Authentication views
-│   ├── Dockerfile              # Multi-stage build (Node 20 -> Nginx Alpine)
-│   ├── nginx.conf              # Production Nginx server configuration
-│   ├── package.json
-│   └── vite.config.js
-│
-├── database/                   # Database Schemas & Migrations
-│   ├── azure_setup_db.py       # Automated Azure MySQL schema & data setup script
-│   ├── schema.sql              # MySQL DDL (Tables, constraints, view, trigger)
-│   └── sample_data.sql         # Seed data for academic demo
-│
-├── docs/                       # Project presentation, ER diagram, and poster
-├── Dockerfile                  # Production backend Dockerfile (Python 3.11 Slim)
-├── .dockerignore               # Optimized Docker build context exclusions
-├── requirements.txt            # Python dependencies
-└── README.md
+React + Vite Frontend (Nginx Alpine)
+        │  HTTPS / REST + JWT Bearer Auth
+        ▼
+Flask REST API (Gunicorn) + backend/services/
+        ├── eligibility.py      (automated criteria evaluation)
+        ├── duplicate_check.py  (USN/email/drive duplicate guard)
+        ├── resume_parser.py    (PDF text + skill-gap analysis)
+        └── slot_allocator.py   (deterministic interview scheduler)
+        │
+        ├──────────────────────────────┐
+        ▼                              ▼
+MySQL 8.0 (`placement_platform`)   MongoDB Atlas (`placement_platform`)
+• Relational core tables           • Audit & automation event logs
+• Views & CGPA/backlog triggers    • GridFS PDF resumes & reports
 ```
 
 ---
 
-## 👥 Team Members
+## Project Structure
 
-* **Prashant Gourav**
-* **Mohan Murari Sharma**
-* **Bhavika Chandar**
-* **Shivangi Tiwari**
+```text
+placement-career-platform/
+├── backend/
+│   ├── app.py                      # Flask REST API routes & response helpers
+│   ├── auth.py                     # JWT creation (role, user_id, email, usn) & decorators
+│   ├── db_config.py                # MySQL connection helper & auto-reconnect
+│   ├── mongo_config.py             # MongoDB Atlas client, GridFS, & automation logging
+│   └── services/                   # Dedicated Option 3 automation modules
+│       ├── __init__.py
+│       ├── eligibility.py
+│       ├── duplicate_check.py
+│       ├── resume_parser.py
+│       └── slot_allocator.py
+├── database/
+│   ├── schema.sql                  # Full MySQL DDL (tables, constraints, view, triggers)
+│   ├── sample_data.sql             # Seed students, companies, drives, applications
+│   ├── reset_db.sql                # Clean truncate & re-seed script
+│   ├── azure_setup_db.py           # Automated MySQL schema & seed loader
+│   └── migrations/
+│       └── 001_option3_upgrade.sql # Incremental migration from 6-table baseline
+├── frontend/                       # React + Vite + Tailwind CSS 4 UI
+├── Dockerfile                      # Production backend container (Python 3.11 Slim)
+├── requirements.txt                # Backend Python dependencies
+└── .env.example                    # Environment variable template
+```
 
 ---
 
-## 🎓 Academic Evaluation
+## Local Setup
 
-Developed as a **Database Management Systems (DBMS)** project demonstrating advanced full-stack web engineering, ACID relational schema design, NoSQL document telemetry, cloud containerization, and modern CI/CD DevOps workflows.
+### Prerequisites
+- Python 3.11+
+- Node.js 20+
+- MySQL 8.0 (local or Azure Flexible Server)
+- MongoDB Atlas URI (or local MongoDB; backend degrades gracefully if unavailable)
+
+### 1. Configure Environment
+```bash
+cp .env.example .env
+# Edit .env with your MySQL credentials, MONGO_URI, ADMIN_PASSWORD, and AUTH_SECRET
+```
+
+### 2. Initialize Database
+```bash
+# Option A: Fresh install via mysql CLI
+mysql -u root -p < database/schema.sql
+mysql -u root -p < database/sample_data.sql
+
+# Option B: Automated Python setup (works with local & Azure MySQL)
+python database/azure_setup_db.py
+
+# Option C: Upgrading an existing 6-table baseline database
+mysql -u root -p < database/migrations/001_option3_upgrade.sql
+```
+
+### 3. Run Backend
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cd backend
+python -m flask --app app run --port 5000
+```
+
+Demo seed credentials (after loading `database/sample_data.sql`):
+- **Student:** `rahul.sharma@rnsit.ac.in` / `password123` (or any seeded student)
+- **Admin / Faculty:** `ramesh.kumar@rnsit.ac.in` / `admin123`
+
+### 4. Run Frontend
+```bash
+cd frontend
+npm install
+# Create frontend/.env.local with:
+# VITE_API_URL=http://127.0.0.1:5000
+npm run dev
+```
+
+### 5. Docker Build
+```bash
+docker build -t placement-platform-backend:local .
+docker build -t placement-platform-frontend:local ./frontend
+```
+
+---
+
+## Author
+
+Individual submission for the **RNSIT Software Automation Internship** final-round assignment (Option 3: Student Placement & Career Intelligence Platform).
