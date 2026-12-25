@@ -59,7 +59,6 @@ EXPOSE 5000
 # Step 10: Entrypoint / Execution Command
 # Use Gunicorn as the production WSGI HTTP server (Flask's built-in server is dev-only).
 # -b 0.0.0.0:${PORT}: Listens on all network interfaces
-# -w 2: 2 worker processes (ideal for 0.25 vCPU Azure Container Apps)
-# -t 2: 2 threads per worker for handling concurrent I/O
-# --timeout 60: 60s timeout for database queries
-CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 2 --threads 2 --timeout 60 app:app"]
+# --workers 2 --threads 1: avoids sharing the module-level MySQL cursor across threads in one worker
+# --timeout 60: 60s timeout for database queries and PDF generation
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 2 --threads 1 --timeout 60 app:app"]

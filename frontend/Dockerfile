@@ -19,7 +19,9 @@ RUN npm ci
 COPY . .
 
 # Build Vite application (creates /app/dist)
-# Reads VITE_API_URL from .env.production
+# Reads VITE_API_BASE_URL from build arg or .env.production
+ARG VITE_API_BASE_URL
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build
 
 # --- Stage 2: Production Web Server ---

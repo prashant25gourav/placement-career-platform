@@ -56,7 +56,17 @@ from services.skill_radar import get_campus_skill_radar
 from services.slot_allocator import allocate_interview_slots
 
 app = Flask(__name__)
-CORS(app)
+
+# Read comma-separated allowed origins from env (supports local Vite + deployed frontend URL)
+_raw_cors_origins = os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173",
+).strip()
+if _raw_cors_origins == "*":
+    CORS(app)
+else:
+    _allowed_origins = [o.strip().rstrip("/") for o in _raw_cors_origins.split(",") if o.strip()]
+    CORS(app, origins=_allowed_origins)
 
 ALLOWED_EXTENSIONS = {"pdf", "doc", "docx"}
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB
