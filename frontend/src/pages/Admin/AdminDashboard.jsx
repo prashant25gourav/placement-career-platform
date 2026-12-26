@@ -50,13 +50,15 @@ function formatAuditTime(ts) {
 }
 
 const tooltipStyle = {
-  backgroundColor: "#FFFFFF",
-  border: "1px solid #DDE2E9",
-  borderRadius: "6px",
+  backgroundColor: "#1F1F1D",
+  border: "1px solid #3F3F3B",
+  borderRadius: "8px",
   fontSize: "12px",
-  color: "#111827",
+  color: "#F5F4EF",
   boxShadow: "none",
 };
+const tooltipItemStyle = { color: "#F5F4EF" };
+const tooltipLabelStyle = { color: "#B4B2A8", fontWeight: 600, marginBottom: "2px" };
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -143,22 +145,22 @@ export default function AdminDashboard() {
 
   const funnelStages = funnel
     ? [
-        { label: "Eligible", count: funnel.eligible, color: "#94A3B8" },
-        { label: "Applied", count: funnel.applied, color: "#4A6FA5" },
-        { label: "Shortlisted", count: funnel.shortlisted, color: "#1B365D" },
-        { label: "Selected", count: funnel.selected, color: "#2E7D5B" },
+        { label: "Eligible", count: funnel.eligible, color: "#9A9890" },
+        { label: "Applied", count: funnel.applied, color: "#7BA3C9" },
+        { label: "Shortlisted", count: funnel.shortlisted, color: "#D97757" },
+        { label: "Selected", count: funnel.selected, color: "#73B391" },
       ]
     : [];
   const funnelMax = Math.max(1, ...funnelStages.map((s) => s.count || 0));
 
   return (
     <Layout
-      title="Placement Analytics Hub"
+      title="Placement Analytics"
       subtitle="Campus placement metrics, conversion funnel, skill gap radar, and automation audit stream"
       requiredRole="admin"
     >
       {error && (
-        <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] text-[13px] flex items-center gap-2">
+        <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5] text-[14px] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           <span>{error}</span>
         </div>
@@ -166,8 +168,8 @@ export default function AdminDashboard() {
 
       {/* Export Toolbar */}
       <div className="inst-card px-4 py-3 mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
-          <span className="text-[#475569] font-medium">Blocked Automation Guards:</span>
+        <div className="flex flex-wrap items-center gap-2 text-[14px]">
+          <span className="text-[#B4B2A8] font-medium">Blocked Automation Guards:</span>
           <span className="badge-base badge-danger font-mono-data">
             {summary ? summary.blocked_duplicates : 0} Duplicate
           </span>
@@ -183,7 +185,7 @@ export default function AdminDashboard() {
           <select
             value={exportType}
             onChange={(e) => setExportType(e.target.value)}
-            className="inst-input w-auto py-1.5 text-[12.5px]"
+            className="inst-input w-auto max-w-full py-1.5 text-xs"
           >
             <option value="applications">Applications Report</option>
             <option value="placements">Selected Placements</option>
@@ -193,7 +195,7 @@ export default function AdminDashboard() {
             type="button"
             disabled={exporting === "csv"}
             onClick={() => handleExport("csv")}
-            className="inst-btn-secondary py-1.5 px-3 text-[12.5px]"
+            className="inst-btn-secondary py-1.5 px-3 text-xs"
           >
             <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
             {exporting === "csv" ? "Exporting..." : "CSV"}
@@ -202,7 +204,7 @@ export default function AdminDashboard() {
             type="button"
             disabled={exporting === "pdf"}
             onClick={() => handleExport("pdf")}
-            className="inst-btn-primary py-1.5 px-3 text-[12.5px]"
+            className="inst-btn-primary py-1.5 px-3 text-xs"
           >
             <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
             {exporting === "pdf" ? "Exporting..." : "PDF"}
@@ -221,30 +223,30 @@ export default function AdminDashboard() {
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <div className="inst-card p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
             Total Students
           </div>
-          <div className="font-mono-data text-[26px] font-semibold text-[#111827] mt-1">
+          <div className="font-mono-data text-[26px] font-semibold text-[#F5F4EF] mt-1">
             {loading ? "—" : summary?.total_students ?? 0}
           </div>
         </div>
         <div className="inst-card p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
             Active Drives
           </div>
-          <div className="font-mono-data text-[26px] font-semibold text-[#1B365D] mt-1">
+          <div className="font-mono-data text-[26px] font-semibold text-[#D97757] mt-1">
             {loading ? "—" : summary?.total_internships ?? 0}
           </div>
         </div>
         <div className="inst-card p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
             Placed Students
           </div>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="font-mono-data text-[26px] font-semibold text-[#166534]">
+            <span className="font-mono-data text-[26px] font-semibold text-[#86EFAC]">
               {loading ? "—" : summary?.placed_students ?? 0}
             </span>
-            <span className="font-mono-data text-[12.5px] text-[#64748B]">
+            <span className="font-mono-data text-xs text-[#95938A]">
               ({summary?.placement_rate ?? 0}%)
             </span>
           </div>
@@ -252,17 +254,17 @@ export default function AdminDashboard() {
         <button
           type="button"
           onClick={() => navigate("/admin/verifications")}
-          className="inst-card p-4 text-left hover:border-[#1B365D] transition-colors"
+          className="inst-card p-4 text-left hover:border-[#D97757] transition-colors"
         >
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
             Pending Verifications
           </div>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="font-mono-data text-[26px] font-semibold text-[#8C2D19]">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1">
+            <span className="font-mono-data text-[26px] font-semibold text-[#D97757]">
               {loading ? "—" : summary?.pending_verifications ?? 0}
             </span>
             {summary?.pending_breakdown && (
-              <span className="font-mono-data text-[11px] text-[#64748B]">
+              <span className="font-mono-data text-xs text-[#95938A] tracking-[0.03em] whitespace-nowrap">
                 A:{summary.pending_breakdown.academics} R:{summary.pending_breakdown.resumes} O:{summary.pending_breakdown.offers}
               </span>
             )}
@@ -274,23 +276,23 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
         <section className="inst-card p-5">
           <div className="mb-4">
-            <h2 className="text-[15px] font-semibold text-[#111827]">
+            <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
               Department-wise Placements
             </h2>
-            <p className="text-[12px] text-[#64748B]">
+            <p className="text-[12px] text-[#95938A]">
               Total students vs. students holding an approved placement offer tier
             </p>
           </div>
           <div className="h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={branches} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="branch" tick={{ fill: "#475569", fontSize: 12 }} axisLine={{ stroke: "#DDE2E9" }} tickLine={false} />
-                <YAxis allowDecimals={false} tick={{ fill: "#475569", fontSize: 12 }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: "12px" }} />
-                <Bar dataKey="total_students" name="Total Students" fill="#1B365D" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="placed_students" name="Placed" fill="#2E7D5B" radius={[3, 3, 0, 0]} />
+              <BarChart data={branches} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#2A2A27" vertical={false} />
+                <XAxis dataKey="branch" tick={{ fill: "#95938A", fontSize: 12 }} axisLine={{ stroke: "#2E2E2B" }} tickLine={false} />
+                <YAxis width={36} allowDecimals={false} tick={{ fill: "#95938A", fontSize: 12 }} axisLine={false} tickLine={false} />
+                <Tooltip cursor={{ fill: "rgba(255, 255, 255, 0.04)" }} contentStyle={tooltipStyle} itemStyle={tooltipItemStyle} labelStyle={tooltipLabelStyle} />
+                <Legend wrapperStyle={{ fontSize: "12px", color: "#B4B2A8" }} />
+                <Bar dataKey="total_students" name="Total Students" fill="#7BA3C9" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="placed_students" name="Placed" fill="#73B391" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -298,23 +300,33 @@ export default function AdminDashboard() {
 
         <section className="inst-card p-5">
           <div className="mb-4">
-            <h2 className="text-[15px] font-semibold text-[#111827]">
+            <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
               Company-wise Hiring Activity
             </h2>
-            <p className="text-[12px] text-[#64748B]">
+            <p className="text-[12px] text-[#95938A]">
               Applications received vs. final selections across recruiters
             </p>
           </div>
           <div className="h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={companies} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="company_name" tick={{ fill: "#475569", fontSize: 11 }} axisLine={{ stroke: "#DDE2E9" }} tickLine={false} />
-                <YAxis allowDecimals={false} tick={{ fill: "#475569", fontSize: 12 }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: "12px" }} />
-                <Bar dataKey="total_applications" name="Applications" fill="#4A6FA5" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="selected_count" name="Selected" fill="#8C2D19" radius={[3, 3, 0, 0]} />
+              <BarChart data={companies} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#2A2A27" vertical={false} />
+                <XAxis
+                  dataKey="company_name"
+                  interval={0}
+                  angle={-25}
+                  textAnchor="end"
+                  height={48}
+                  tickFormatter={(v) => (v && v.length > 10 ? `${v.slice(0, 9)}…` : v)}
+                  tick={{ fill: "#95938A", fontSize: 12 }}
+                  axisLine={{ stroke: "#2E2E2B" }}
+                  tickLine={false}
+                />
+                <YAxis width={36} allowDecimals={false} tick={{ fill: "#95938A", fontSize: 12 }} axisLine={false} tickLine={false} />
+                <Tooltip cursor={{ fill: "rgba(255, 255, 255, 0.04)" }} contentStyle={tooltipStyle} itemStyle={tooltipItemStyle} labelStyle={tooltipLabelStyle} />
+                <Legend wrapperStyle={{ fontSize: "12px", color: "#B4B2A8" }} />
+                <Bar dataKey="total_applications" name="Applications" fill="#D4A857" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="selected_count" name="Selected" fill="#D97757" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -326,11 +338,11 @@ export default function AdminDashboard() {
         <section className="lg:col-span-5 inst-card p-5">
           <div className="flex items-start justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-[15px] font-semibold text-[#111827]">
+              <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
                 Drive Conversion Funnel
               </h2>
-              <p className="text-[12px] text-[#64748B]">
-                Eligible -&gt; Applied -&gt; Shortlisted -&gt; Selected
+              <p className="text-[12px] text-[#95938A]">
+                Eligible → Applied → Shortlisted → Selected
               </p>
             </div>
           </div>
@@ -338,7 +350,7 @@ export default function AdminDashboard() {
           <select
             value={selectedDriveId}
             onChange={(e) => setSelectedDriveId(e.target.value)}
-            className="inst-input py-1.5 text-[12.5px] mb-5"
+            className="inst-input py-1.5 text-xs mb-5"
           >
             {drives.length === 0 && <option value="">No drives available</option>}
             {drives.map((d) => (
@@ -355,14 +367,14 @@ export default function AdminDashboard() {
               const conv = idx > 0 && prevCount > 0 ? Math.round((st.count / prevCount) * 100) : null;
               return (
                 <div key={st.label}>
-                  <div className="flex items-center justify-between text-[12.5px] mb-1">
-                    <span className="font-medium text-[#111827]">{st.label}</span>
-                    <span className="font-mono-data text-[#475569]">
-                      <strong className="text-[#111827]">{st.count}</strong>
+                  <div className="flex items-center justify-between text-xs mb-1">
+                    <span className="font-medium text-[#F5F4EF]">{st.label}</span>
+                    <span className="font-mono-data text-[#B4B2A8]">
+                      <strong className="text-[#F5F4EF]">{st.count}</strong>
                       {conv !== null ? ` (${conv}% conv.)` : ""}
                     </span>
                   </div>
-                  <div className="w-full h-5 bg-[#EEF2F6] border border-[#DDE2E9] rounded-[4px] overflow-hidden">
+                  <div className="w-full h-5 bg-[#262624] border border-[#2E2E2B] rounded-[4px] overflow-hidden">
                     <div
                       className="h-full transition-all duration-300"
                       style={{ width: `${widthPct}%`, backgroundColor: st.color }}
@@ -377,55 +389,65 @@ export default function AdminDashboard() {
         {/* Campus Skill Demand vs. Supply Gap Radar */}
         <section className="lg:col-span-7 inst-card p-5">
           <div className="mb-3">
-            <h2 className="text-[15px] font-semibold text-[#111827]">
+            <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
               Campus Skill Demand vs. Supply Gap Radar
             </h2>
-            <p className="text-[12px] text-[#64748B]">
+            <p className="text-[12px] text-[#95938A]">
               Open drive requirements (%) vs. verified student resume coverage (%) ranked by gap score
             </p>
           </div>
 
           {skillRadar.length === 0 ? (
-            <div className="py-10 text-center text-[13px] text-[#64748B]">
+            <div className="py-10 text-center text-[14px] text-[#95938A]">
               No skill gap data available yet. Ensure drives have required skills and students have verified resumes.
             </div>
           ) : (
             <>
-              <div className="h-[210px] mb-3">
+              <div className="h-[220px] mb-3">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={skillRadar.slice(0, 8)} margin={{ top: 6, right: 12, left: -16, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                    <XAxis dataKey="skill" tick={{ fill: "#475569", fontSize: 11 }} axisLine={{ stroke: "#DDE2E9" }} tickLine={false} />
-                    <YAxis domain={[0, 100]} unit="%" tick={{ fill: "#475569", fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Legend wrapperStyle={{ fontSize: "12px" }} />
-                    <Bar dataKey="demand_pct" name="Drive Demand %" fill="#1B365D" radius={[3, 3, 0, 0]} />
-                    <Bar dataKey="supply_pct" name="Verified Supply %" fill="#2E7D5B" radius={[3, 3, 0, 0]} />
+                  <BarChart data={skillRadar.slice(0, 8)} margin={{ top: 6, right: 12, left: 0, bottom: 6 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#2A2A27" vertical={false} />
+                    <XAxis
+                      dataKey="skill"
+                      interval={0}
+                      angle={-20}
+                      textAnchor="end"
+                      height={44}
+                      tickFormatter={(v) => (v && v.length > 10 ? `${v.slice(0, 9)}…` : v)}
+                      tick={{ fill: "#95938A", fontSize: 12 }}
+                      axisLine={{ stroke: "#2E2E2B" }}
+                      tickLine={false}
+                    />
+                    <YAxis width={44} domain={[0, 100]} unit="%" tick={{ fill: "#95938A", fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: "rgba(255, 255, 255, 0.04)" }} contentStyle={tooltipStyle} itemStyle={tooltipItemStyle} labelStyle={tooltipLabelStyle} />
+                    <Legend wrapperStyle={{ fontSize: "12px", color: "#B4B2A8" }} />
+                    <Bar dataKey="demand_pct" name="Drive Demand %" fill="#D97757" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="supply_pct" name="Verified Supply %" fill="#73B391" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="overflow-x-auto border border-[#DDE2E9] rounded-[6px]">
-                <table className="w-full text-left border-collapse text-[12.5px]">
+              <div className="overflow-x-auto border border-[#2E2E2B] rounded-[6px]">
+                <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
-                      <th className="px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Skill</th>
-                      <th className="px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Demand</th>
-                      <th className="px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Supply</th>
-                      <th className="px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Gap Score</th>
+                    <tr className="bg-[#262624] border-b border-[#2E2E2B]">
+                      <th className="px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Skill</th>
+                      <th className="px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Demand</th>
+                      <th className="px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Supply</th>
+                      <th className="px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Gap Score</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EEF2F6]">
+                  <tbody className="divide-y divide-[#2E2E2B]">
                     {skillRadar.slice(0, 6).map((row) => (
                       <tr key={row.skill}>
-                        <td className="px-3 py-1.5 font-medium text-[#111827]">{row.skill}</td>
-                        <td className="px-3 py-1.5 text-right font-mono-data text-[#475569]">
+                        <td className="px-3 py-1.5 font-medium text-[#F5F4EF]">{row.skill}</td>
+                        <td className="px-3 py-1.5 text-right font-mono-data text-[#B4B2A8]">
                           {row.demand_pct.toFixed(1)}% ({row.demand_count})
                         </td>
-                        <td className="px-3 py-1.5 text-right font-mono-data text-[#475569]">
+                        <td className="px-3 py-1.5 text-right font-mono-data text-[#B4B2A8]">
                           {row.supply_pct.toFixed(1)}% ({row.supply_count})
                         </td>
                         <td className="px-3 py-1.5 text-right font-mono-data font-semibold">
-                          <span className={row.gap_score > 0 ? "text-[#8C2D19]" : "text-[#166534]"}>
+                          <span className={row.gap_score > 0 ? "text-[#D97757]" : "text-[#86EFAC]"}>
                             {row.gap_score > 0 ? "+" : ""}
                             {row.gap_score.toFixed(1)}%
                           </span>
@@ -442,12 +464,12 @@ export default function AdminDashboard() {
 
       {/* Live Automation Audit Feed */}
       <section className="inst-card overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#DDE2E9] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-3.5 border-b border-[#2E2E2B] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-[15px] font-semibold text-[#111827]">
+            <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
               Live Automation Audit Feed (MongoDB Atlas)
             </h2>
-            <p className="text-[12px] text-[#64748B]">
+            <p className="text-[12px] text-[#95938A]">
               {mongoConnected
                 ? "Connected — showing real-time automation and verification events."
                 : "MongoDB unavailable — configure MONGO_URI to stream live audit logs."}
@@ -456,7 +478,7 @@ export default function AdminDashboard() {
           <select
             value={auditType}
             onChange={(e) => refreshAudit(e.target.value)}
-            className="inst-input w-auto py-1.5 text-[12.5px] font-mono-data"
+            className="inst-input w-full sm:w-auto max-w-full py-1.5 text-xs font-mono-data"
           >
             {AUDIT_TYPES.map((t) => (
               <option key={t || "ALL"} value={t}>
@@ -468,23 +490,23 @@ export default function AdminDashboard() {
 
         <div className="overflow-x-auto">
           {auditEvents.length === 0 ? (
-            <div className="p-8 text-center text-[13px] text-[#64748B]">
+            <div className="p-8 text-center text-[14px] text-[#95938A]">
               No audit events recorded for this filter.
             </div>
           ) : (
-            <table className="w-full text-left border-collapse text-[13px]">
+            <table className="w-full text-left border-collapse text-[14px]">
               <thead>
-                <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
-                  <th className="px-4 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Timestamp</th>
-                  <th className="px-4 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Event Type</th>
-                  <th className="px-4 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Actor</th>
-                  <th className="px-4 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Summary</th>
+                <tr className="bg-[#262624] border-b border-[#2E2E2B]">
+                  <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Timestamp</th>
+                  <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Event Type</th>
+                  <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Actor</th>
+                  <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Summary</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF2F6]">
+              <tbody className="divide-y divide-[#2E2E2B]">
                 {auditEvents.map((ev, i) => (
-                  <tr key={ev.id || i} className="hover:bg-[#F8FAFC]">
-                    <td className="px-4 py-2.5 font-mono-data text-[12px] text-[#64748B] whitespace-nowrap">
+                  <tr key={ev.id || i} className="hover:bg-[#262624]">
+                    <td className="px-4 py-2.5 font-mono-data text-[12px] text-[#95938A] whitespace-nowrap">
                       {formatAuditTime(ev.timestamp)}
                     </td>
                     <td className="px-4 py-2.5 whitespace-nowrap">
@@ -492,10 +514,10 @@ export default function AdminDashboard() {
                         {ev.activity_type}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 font-mono-data text-[12px] text-[#475569] whitespace-nowrap">
-                      {ev.actor_role}#{ev.actor_id ?? "0"}
+                    <td className="px-4 py-2.5 font-mono-data text-[12px] text-[#B4B2A8] whitespace-nowrap">
+                      {ev.actor_role === "system" || !ev.actor_id ? "System" : ev.actor_role.charAt(0).toUpperCase() + ev.actor_role.slice(1)}
                     </td>
-                    <td className="px-4 py-2.5 text-[#111827]">{ev.summary}</td>
+                    <td className="px-4 py-2.5 text-[#F5F4EF]">{ev.summary}</td>
                   </tr>
                 ))}
               </tbody>

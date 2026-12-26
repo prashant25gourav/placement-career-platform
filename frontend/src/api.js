@@ -36,7 +36,7 @@ export function getStoredUser() {
     }
   }
   if (localStorage.getItem("adminToken")) {
-    return { role: "admin", data: { Name: "Placement Coordinator" } };
+    return { role: "admin", data: { Name: "Admin" } };
   }
   return { role: null, data: null };
 }
@@ -322,6 +322,11 @@ export const deleteInterviewSlot = (slotId) =>
 export const sendBroadcast = (payload) =>
   apiFetch("/admin/notifications/broadcast", { method: "POST", body: JSON.stringify(payload) });
 
+// Multi-Admin Provisioning (Admin-only)
+export const listAdmins = () => apiFetch("/admin/admins");
+export const createAdmin = (payload) =>
+  apiFetch("/admin/admins", { method: "POST", body: JSON.stringify(payload) });
+
 // Report file download (authenticated)
 export const downloadReportFile = (reportId, filename = `report_${reportId}.pdf`) =>
   downloadAuthenticatedFile(`/reports/${reportId}/download`, filename);
@@ -390,5 +395,7 @@ export default {
   allocateInterviews,
   deleteInterviewSlot,
   sendBroadcast,
+  listAdmins,
+  createAdmin,
   downloadReportFile,
 };

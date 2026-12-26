@@ -69,8 +69,8 @@ export default function CompanyDirectory() {
       requiredRole="admin"
     >
       <div className="flex items-center justify-between mb-4">
-        <div className="text-[13px] text-[#475569]">
-          <strong className="font-mono-data text-[#111827]">{companies.length}</strong> registered partner(s)
+        <div className="text-[14px] text-[#B4B2A8]">
+          <strong className="font-mono-data text-[#F5F4EF]">{companies.length}</strong> registered partner(s)
         </div>
         <button type="button" onClick={() => setModalOpen(true)} className="inst-btn-primary">
           <Plus className="w-4 h-4" strokeWidth={1.75} />
@@ -80,10 +80,10 @@ export default function CompanyDirectory() {
 
       {banner && (
         <div
-          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-center gap-2 ${
+          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-center gap-2 ${
             banner.type === "error"
-              ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-              : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
+              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
           }`}
         >
           {banner.type === "error" ? (
@@ -98,42 +98,42 @@ export default function CompanyDirectory() {
       <div className="inst-card overflow-hidden">
         <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-8 text-center text-[13px] text-[#64748B]">Loading companies...</div>
+            <div className="p-8 text-center text-[14px] text-[#95938A]">Loading companies...</div>
           ) : companies.length === 0 ? (
-            <div className="p-8 text-center text-[13px] text-[#64748B]">No companies registered yet.</div>
+            <div className="p-8 text-center text-[14px] text-[#95938A]">No companies registered yet.</div>
           ) : (
-            <table className="w-full text-left border-collapse text-[13.5px]">
+            <table className="w-full text-left border-collapse text-[14px]">
               <thead>
-                <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">ID</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Company</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Industry</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Location</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">HR Contact</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Actions</th>
+                <tr className="bg-[#262624] border-b border-[#2E2E2B]">
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">ID</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Company</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Industry</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Location</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">HR Contact</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF2F6]">
+              <tbody className="divide-y divide-[#2E2E2B]">
                 {companies.map((c) => (
-                  <tr key={c.Company_ID} className="hover:bg-[#F8FAFC]">
-                    <td className="px-4 py-3 font-mono-data text-[12px] text-[#64748B]">#{c.Company_ID}</td>
+                  <tr key={c.Company_ID} className="hover:bg-[#262624]">
+                    <td className="px-4 py-3 font-mono-data text-[12px] text-[#95938A]">{c.Company_ID}</td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-[#111827]">{c.Company_Name}</div>
+                      <div className="font-medium text-[#F5F4EF]">{c.Company_Name}</div>
                       {c.Website && (
                         <a
                           href={c.Website}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[12px] text-[#1B365D] hover:underline"
+                          className="inline-flex items-center gap-1 text-[12px] text-[#D97757] hover:underline"
                         >
                           {c.Website.replace(/^https?:\/\//, "")}
                           <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
                         </a>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-[#475569]">{c.Industry || "—"}</td>
-                    <td className="px-4 py-3 text-[#475569]">{c.Location || "—"}</td>
-                    <td className="px-4 py-3 font-mono-data text-[12.5px] text-[#475569]">{c.HR_Email || "—"}</td>
+                    <td className="px-4 py-3 text-[#B4B2A8]">{c.Industry || "—"}</td>
+                    <td className="px-4 py-3 text-[#B4B2A8]">{c.Location || "—"}</td>
+                    <td className="px-4 py-3 font-mono-data text-xs text-[#B4B2A8]">{c.HR_Email || "—"}</td>
                     <td className="px-4 py-3 text-right">
                       <button
                         type="button"
@@ -153,17 +153,17 @@ export default function CompanyDirectory() {
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
           <div className="inst-card w-full max-w-[460px] p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#DDE2E9] mb-4">
-              <h3 className="text-[16px] font-semibold text-[#111827]">Register Company</h3>
+            <div className="flex items-center justify-between pb-3 border-b border-[#2E2E2B] mb-4">
+              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">Register Company</h3>
               <button type="button" onClick={() => setModalOpen(false)}>
-                <X className="w-4 h-4 text-[#64748B]" strokeWidth={1.75} />
+                <X className="w-4 h-4 text-[#95938A]" strokeWidth={1.75} />
               </button>
             </div>
             <form onSubmit={handleAdd} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Company Name</label>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Company Name</label>
                 <input
                   type="text"
                   required
@@ -174,7 +174,7 @@ export default function CompanyDirectory() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Industry</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Industry</label>
                   <input
                     type="text"
                     value={form.industry}
@@ -184,7 +184,7 @@ export default function CompanyDirectory() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Location</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Location</label>
                   <input
                     type="text"
                     value={form.location}
@@ -195,7 +195,7 @@ export default function CompanyDirectory() {
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Website</label>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Website</label>
                 <input
                   type="url"
                   value={form.website}
@@ -205,7 +205,7 @@ export default function CompanyDirectory() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">HR Email</label>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">HR Email</label>
                 <input
                   type="email"
                   value={form.hr_email}

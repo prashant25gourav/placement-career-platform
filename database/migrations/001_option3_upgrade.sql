@@ -32,7 +32,7 @@ ALTER TABLE INTERNSHIP
     ADD COLUMN Required_Skills TEXT NULL AFTER Description,
     ADD COLUMN Min_CGPA DECIMAL(3,2) NOT NULL DEFAULT 0.00 AFTER Stipend,
     ADD COLUMN Max_Backlogs INT NOT NULL DEFAULT 0 AFTER Min_CGPA,
-    ADD COLUMN Allowed_Branches VARCHAR(255) NULL COMMENT 'Comma-separated e.g. CSE,ISE,AIML (NULL or ALL = all branches)' AFTER Max_Backlogs,
+    ADD COLUMN Allowed_Branches VARCHAR(255) NULL COMMENT 'Comma-separated e.g. CSE,CY,AIML (NULL or ALL = all branches)' AFTER Max_Backlogs,
     ADD COLUMN Drive_Date DATE NULL AFTER Allowed_Branches,
     ADD COLUMN Deadline DATE NULL AFTER Drive_Date,
     ADD COLUMN Status ENUM('Open', 'Closed') NOT NULL DEFAULT 'Open' AFTER Deadline;

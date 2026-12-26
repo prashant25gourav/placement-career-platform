@@ -37,7 +37,7 @@ export default function UploadReport() {
       setFile(null);
       setBanner({
         type: "success",
-        message: `Completion report submitted (Report #${(res.data && res.data.report_id) || "—"}).`,
+        message: "Completion report submitted successfully.",
       });
     } catch (err) {
       setBanner({ type: "error", message: err.message || "Report upload failed." });
@@ -55,10 +55,10 @@ export default function UploadReport() {
       <div className="max-w-[680px]">
         {banner && (
           <div
-            className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-start gap-2 ${
+            className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-start gap-2 ${
               banner.type === "error"
-                ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-                : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+                ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
+                : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
             }`}
           >
             {banner.type === "error" ? (
@@ -71,16 +71,16 @@ export default function UploadReport() {
         )}
 
         <div className="inst-card p-6">
-          <h2 className="text-[15px] font-semibold text-[#111827] mb-1">
+          <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF] mb-1">
             Submit Completion Report
           </h2>
-          <p className="text-[13px] text-[#64748B] mb-5">
-            Accepted formats: PDF, DOC, or DOCX (maximum size 10 MB). Stored securely for coordinator verification.
+          <p className="text-[14px] text-[#95938A] mb-5">
+            Accepted formats: PDF, DOC, or DOCX (maximum size 10 MB). Stored securely for admin verification.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                 Report Title
               </label>
               <input
@@ -94,7 +94,7 @@ export default function UploadReport() {
             </div>
 
             <div>
-              <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                 Summary of Deliverables
               </label>
               <textarea
@@ -107,22 +107,22 @@ export default function UploadReport() {
             </div>
 
             <div>
-              <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                 Report Document
               </label>
-              <div className="border border-dashed border-[#C5CED8] rounded-[6px] bg-[#F6F7F9] p-5">
+              <div className="border border-dashed border-[#3F3F3B] rounded-[6px] bg-[#141413] p-5">
                 <input
                   type="file"
                   accept=".pdf,.doc,.docx"
                   required
                   onChange={(e) => setFile(e.target.files[0] || null)}
-                  className="inst-input text-[12.5px] bg-white"
+                  className="inst-input text-xs bg-[#1F1F1D]"
                 />
                 {file && (
-                  <div className="mt-2.5 flex items-center gap-2 text-[12.5px] text-[#1B365D]">
+                  <div className="mt-2.5 flex items-center gap-2 text-xs text-[#D97757]">
                     <FileText className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-                    <span className="font-medium truncate">{file.name}</span>
-                    <span className="font-mono-data text-[#64748B] shrink-0">
+                    <span title={file.name} className="font-medium truncate">{file.name}</span>
+                    <span className="font-mono-data text-[#95938A] shrink-0">
                       ({(file.size / 1024 / 1024).toFixed(2)} MB)
                     </span>
                   </div>

@@ -31,7 +31,7 @@ export default function ReviewReports() {
       requiredRole="admin"
     >
       {error && (
-        <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] text-[13px] flex items-center gap-2">
+        <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5] text-[14px] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           <span>{error}</span>
         </div>
@@ -40,34 +40,34 @@ export default function ReviewReports() {
       <div className="inst-card overflow-hidden">
         <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-8 text-center text-[13px] text-[#64748B]">Loading submitted reports...</div>
+            <div className="p-8 text-center text-[14px] text-[#95938A]">Loading submitted reports...</div>
           ) : reports.length === 0 ? (
-            <div className="p-8 text-center text-[13px] text-[#64748B]">No internship reports submitted yet.</div>
+            <div className="p-8 text-center text-[14px] text-[#95938A]">No internship reports submitted yet.</div>
           ) : (
-            <table className="w-full text-left border-collapse text-[13.5px]">
+            <table className="w-full text-left border-collapse text-[14px]">
               <thead>
-                <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Report ID</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Student</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Stored Path</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Submitted On</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Document</th>
+                <tr className="bg-[#262624] border-b border-[#2E2E2B]">
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Report ID</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Student</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Stored Path</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Submitted On</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Document</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF2F6]">
+              <tbody className="divide-y divide-[#2E2E2B]">
                 {reports.map((r) => (
-                  <tr key={r.Report_ID} className="hover:bg-[#F8FAFC]">
-                    <td className="px-4 py-3 font-mono-data text-[12.5px] text-[#64748B]">
-                      #{r.Report_ID}
+                  <tr key={r.Report_ID} className="hover:bg-[#262624]">
+                    <td className="px-4 py-3 font-mono-data text-xs text-[#95938A]">
+                      {r.Report_ID}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-[#111827]">{r.Student_Name || `Student #${r.Student_ID}`}</div>
-                      <div className="font-mono-data text-[12px] text-[#64748B]">{r.USN || "—"}</div>
+                      <div className="font-medium text-[#F5F4EF]">{r.Student_Name || "Unknown student"}</div>
+                      <div className="font-mono-data text-[12px] text-[#95938A]">{r.USN || "—"}</div>
                     </td>
-                    <td className="px-4 py-3 font-mono-data text-[12px] text-[#475569] max-w-[280px] truncate">
+                    <td title={r.File_Path} className="px-4 py-3 font-mono-data text-[12px] text-[#B4B2A8] max-w-[280px] truncate">
                       {r.File_Path}
                     </td>
-                    <td className="px-4 py-3 font-mono-data text-[12.5px] text-[#64748B] whitespace-nowrap">
+                    <td className="px-4 py-3 font-mono-data text-xs text-[#95938A] whitespace-nowrap">
                       {r.Submission_Date ? String(r.Submission_Date).slice(0, 10) : "—"}
                     </td>
                     <td className="px-4 py-3 text-right">

@@ -1,88 +1,75 @@
 # UI DESIGN SYSTEM & ANTI-SLOP STANDARD
 **Project:** RNSIT Placement & Career Intelligence Platform  
-**Design Direction:** Hand-Crafted Institutional Web Application (Editorial / Technical Precision)  
-**Core Mandate:** Every screen must look like a real, thoughtfully engineered college placement portal—never a generic AI-generated template.
+**Design Direction:** Warm Editorial Dark (Calm Charcoal, Serif Display Headings, Hairline Precision)  
+**Status:** LOCKED — Single source of truth for all frontend surfaces, typography, badges, and charts.
 
 ---
 
 ## 1. Strict Anti-Slop Rules (Zero Tolerance)
-The frontend agent MUST NEVER use any of the following:
-1. **No AI-template gradients or glow effects:** No purple/indigo-to-cyan gradients, no neon drop shadows, no glassmorphism (`backdrop-blur` cards), no glowing borders, no decorative background blobs.
-2. **No generic default Tailwind SaaS styling:** Do not use `indigo-600` / `violet-600` as the primary brand color, do not use `rounded-2xl`/`rounded-3xl` bubble cards, and do not stack `shadow-lg` / `shadow-xl` on cards.
-3. **No rainbow KPI cards:** Never give each dashboard stat card a different pastel gradient background or giant colored icon circle.
-4. **No emojis or hype microcopy:** Zero emojis (`🚀`, `✨`, `🎉`, `🔥`) in buttons, headings, tabs, or empty states. Zero marketing fluff ("Supercharge your career!", "AI-Powered Insights!", "Oops! Nothing here yet!").
-5. **No fake data or placeholder lorem ipsum:** Every number, badge, and chart must bind directly to real API responses or show a clean empty state.
+1. **No AI-template gradients or glow effects:** Zero purple/cyan/indigo gradients, zero glassmorphism (`backdrop-blur`), zero neon drop shadows, zero glowing borders, zero decorative background blobs.
+2. **No cold pure black or blue-gray dark mode:** Never use `#000000`, `#09090B`, or `#0F172A` as primary app surfaces. Always use the warm charcoal scale below.
+3. **No rainbow KPI cards:** Keep every stat card on `#1F1F1D` with a `1px solid #2E2E2B` border; convey hierarchy via typography and restrained accent color.
+4. **No emojis or hype microcopy:** Zero emojis anywhere in buttons, headings, tabs, or empty states. Keep copy factual, concise, and institutional.
+5. **No fake data:** Every number, badge, and chart binds directly to real API responses or displays a clean empty state.
 
 ---
 
-## 2. Color System (Restrained Institutional Palette)
-Configure these exact CSS variables / Tailwind tokens in `frontend/src/index.css`:
+## 2. Color System (Warm Editorial Dark Palette)
+Configured in `frontend/src/index.css`:
 
-| Token | Hex | Usage |
+| Token | Hex / Value | Usage |
 | :--- | :--- | :--- |
-| `--bg-canvas` | `#F6F7F9` | Main page canvas (warm institutional off-white) |
-| `--bg-surface` | `#FFFFFF` | Cards, tables, drawers, modals, sidebar |
-| `--bg-subtle` | `#EEF2F6` | Table headers, hover rows, active sidebar item fill |
-| `--border-default` | `#DDE2E9` | 1px hairline borders on all cards, tables, and inputs |
-| `--border-strong` | `#C5CED8` | Focused inputs, button outlines |
-| `--text-primary` | `#111827` | Headings, primary table values |
-| `--text-secondary` | `#475569` | Body copy, descriptions, table subtitles |
-| `--text-muted` | `#64748B` | Captions, timestamps, column headers |
-| `--brand-primary` | `#1B365D` | RNSIT Institutional Navy (primary buttons, active indicators, key headers) |
-| `--brand-hover` | `#132744` | Primary button hover state |
-| `--brand-accent` | `#8C2D19` | Muted Terracotta / Academic Rust (used sparingly for secondary highlights or tier accents) |
+| `--bg-canvas` | `#141413` | Main app canvas |
+| `--bg-sidebar` | `#191918` | Left sidebar & top bar |
+| `--bg-surface` | `#1F1F1D` | Cards, tables, modals, drawers |
+| `--bg-elevated` | `#262624` | Table headers, hover rows, input backgrounds, secondary buttons |
+| `--border-default` | `#2E2E2B` | 1px hairline borders on cards, tables, dividers |
+| `--border-strong` | `#3F3F3B` | Focused inputs, active dividers, tooltips |
+| `--text-primary` | `#F5F4EF` | Warm parchment off-white (headings, primary values) |
+| `--text-secondary` | `#B4B2A8` | Body copy, descriptions, table subtitles |
+| `--text-muted` | `#95938A` | Column headers, captions, placeholders, timestamps (WCAG AA on all dark surfaces) |
+| `--brand-primary` | `#FAF9F5` (text `#141413`) | High-contrast warm-white primary CTA buttons |
+| `--brand-primary-hover` | `#EAE8E1` | Primary button hover state |
+| `--brand-terracotta` | `#D97757` (hover `#C66647`) | Active sidebar left bar (`3px`), focus rings, key chart/ring accents |
 
-### Semantic Status Badges (1px bordered, low-saturation)
-- **Verified / Eligible / Selected:** Text `#166534` | Fill `#F0FDF4` | Border `#BBF7D0`
-- **Pending / Outdated / Warning:** Text `#92400E` | Fill `#FFFBEB` | Border `#FDE68A`
-- **Rejected / Ineligible / Blocked:** Text `#991B1B` | Fill `#FEF2F2` | Border `#FECACA`
+### Dark-Adapted Semantic Status Badges (1px hairline border, translucent fill)
+- **Verified / Eligible / Selected:** Text `#86EFAC` | Fill `rgba(34, 197, 94, 0.12)` | Border `rgba(34, 197, 94, 0.28)`
+- **Pending / Outdated / Warning:** Text `#FCD34D` | Fill `rgba(245, 158, 11, 0.12)` | Border `rgba(245, 158, 11, 0.28)`
+- **Rejected / Ineligible / Blocked:** Text `#FCA5A5` | Fill `rgba(239, 68, 68, 0.12)` | Border `rgba(239, 68, 68, 0.28)`
 - **Placement Tiers:**
-  - `Super Dream`: Text `#1B365D` | Fill `#E8EEF5` | Border `#BFD0E4`
-  - `Dream`: Text `#0F5132` | Fill `#EDF7F1` | Border `#B7DFC7`
-  - `Standard`: Text `#334155` | Fill `#F1F5F9` | Border `#CBD5E1`
-  - `Internship`: Text `#7C2D12` | Fill `#FFF7ED` | Border `#FED7AA`
+  - `Super Dream`: Text `#E8B4A0` | Fill `rgba(217, 119, 87, 0.15)` | Border `rgba(217, 119, 87, 0.35)`
+  - `Dream`: Text `#93C5FD` | Fill `rgba(59, 130, 246, 0.13)` | Border `rgba(59, 130, 246, 0.30)`
+  - `Standard`: Text `#D4D3CC` | Fill `rgba(255, 255, 255, 0.06)` | Border `#3F3F3B`
+  - `Internship`: Text `#FDE68A` | Fill `rgba(234, 179, 8, 0.12)` | Border `rgba(234, 179, 8, 0.28)`
 
 ---
 
-## 3. Typography (Google Fonts in `index.html`)
-Load **`IBM Plex Sans`** (400, 500, 600, 700) and **`IBM Plex Mono`** (400, 500, 600).
-- **UI & Body Font:** `'IBM Plex Sans', system-ui, -apple-system, sans-serif`
-- **Monospace Font (Mandatory for Structured Data):** `'IBM Plex Mono', ui-monospace, monospace` with `font-variant-numeric: tabular-nums;`
-  - Always use monospace for: **USNs** (`1RN24CY034`), **CGPA** (`9.15`), **Backlogs**, **Packages/Stipends** (`₹12.50 LPA`), **Match Percentages** (`82%`), **Dates & Interview Slot Times** (`10:00 – 10:30`).
-- **Type Scale:**
-  - Page Title: `20px` (`text-xl`), `font-semibold`, tracking `-0.01em`
-  - Section Heading: `15px` (`text-[15px]`), `font-semibold`
-  - Table Header: `11px`, `uppercase`, `tracking-wider`, `font-semibold`, `#64748B`
-  - Body / Table Cell: `13.5px`–`14px`, `#111827`
+## 3. Typography (Google Fonts in `frontend/index.html`)
+- **Editorial Serif (Page Titles, Section Headings & Brand Wordmark):** `'Newsreader', Georgia, serif` (weights `400`, `500`, `600`; italic `400`/`500`)
+- **Functional UI Sans (Buttons, Labels, Navigation, Body):** `'Inter', system-ui, -apple-system, sans-serif` (weights `400`, `500`, `600`)
+- **Technical Data Monospace (`tabular-nums`):** `'JetBrains Mono', ui-monospace, monospace` (weights `400`, `500`, `600`)
+  - Mandatory for: USNs, CGPA, backlogs, packages/stipends, match %, dates, and interview slot times.
+
+### Strict Type Scale & `12px` Floor
+| Role | Family | Size | Weight | Line-Height / Tracking |
+| :--- | :--- | :--- | :--- | :--- |
+| **Page Title (`h1`)** | `Newsreader` | `28px–36px` (`1.75rem–2.25rem`) | `500` (never `700`) | `1.15` / `-0.015em` |
+| **Section Heading (`h2`, `h3`)** | `Newsreader` | `20px–24px` (`1.25rem–1.5rem`) | `500` (max `600`) | `1.25` |
+| **Base Body / Reading** | `Inter` | `16px` (`1rem`) | `400` | `1.55` |
+| **UI Controls & Table Rows** | `Inter` | `14px` (`0.875rem`) | `400`–`500` | `1.5` |
+| **Micro Labels, Headers, Badges** | `Inter` | `12px` (`0.75rem` **strict floor**) | `500` | `+0.03em` (`0.02em–0.05em`) |
+| **Structured Data** | `JetBrains Mono` | `12px–14px` | `400`–`600` | `tabular-nums` |
 
 ---
 
-## 4. Layout, Geometry & Component Patterns
-1. **Shell:**
-   - Fixed left sidebar (`232px` on desktop, slide-over drawer on mobile) on `#FFFFFF` with a 1px right border (`#DDE2E9`).
-   - Active nav item: `#EEF2F6` background, `#1B365D` text (`font-medium`), and a crisp `3px` solid `#1B365D` left accent bar.
-   - Top bar (`56px` height): `#FFFFFF` with 1px bottom border (`#DDE2E9`), breadcrumb/page title on the left, Notification Bell (with numeric count badge if unread > 0) and User Menu on the right.
-2. **Borders & Radius:**
-   - Cards / Panels: `border: 1px solid #DDE2E9`, `border-radius: 8px`, `box-shadow: none` (flat, crisp elevation).
-   - Buttons / Inputs / Badges: `border-radius: 6px`.
-3. **Tables & Lists (Prefer Structured Density):**
-   - Use clean horizontal-row tables with subtle row hover (`#F8FAFC`), left-aligned text, right-aligned numeric/monospace columns, and explicit action buttons (`Review`, `Approve`, `Download PDF`) rather than hidden 3-dot menus where space permits.
-4. **Icons (`lucide-react`):**
-   - Consistent `16px`–`18px` size, `strokeWidth={1.75}`, monochrome `#475569` (or `#1B365D` when active). Never place icons inside giant colored circles.
-5. **Charts (`recharts`):**
-   - Muted, cohesive chart palette: `#1B365D` (Primary Navy), `#4A6FA5` (Steel Blue), `#8C2D19` (Terracotta), `#2E7D5B` (Forest), `#94A3B8` (Slate).
-   - Clean horizontal dashed gridlines (`#E2E8F0`), no heavy borders, crisp white tooltip box with 1px `#DDE2E9` border.
-
----
-
-## 5. Copywriting & Wording Guidelines
-Write like a real university Training & Placement Office (TPO) portal—concise, factual, and direct:
-
-| Avoid (AI Slop) | Use Instead (Hand-Crafted Institutional) |
-| :--- | :--- |
-| "Welcome back, Prashant! Ready to ace your placements?" | "Placement Overview — Prashant Gourav (1RN24CY034)" |
-| "AI-Powered Skill Gap Analyzer ✨" | "Skill Match & Missing Requirements" |
-| "Oops! Looks like there are no opportunities yet 🚀" | "No active drives match your current filters." |
-| "Supercharge your profile!" | "Profile Readiness: 85% — Upload a verified resume to reach 100%." |
-| "Something went wrong! Please try again later." | "Application blocked: A verified resume is required before applying." |
-| "Awesome! Your request was submitted!" | "Academic verification request submitted for TPO review." |
+## 4. Shell, Geometry & Native Controls
+1. **Shell:** Fixed `232px` left sidebar (`#191918`, `1px solid #2E2E2B` right border; slide-over drawer on mobile) + `64px` sticky top bar (`#191918`, `1px solid #2E2E2B` bottom border).
+2. **Active Nav Item:** `#262624` fill, `#F5F4EF` text, `3px solid #D97757` left accent bar.
+3. **Native Controls:** Set `color-scheme: dark;` on `:root` so `<select>`, `<option>`, `<input type="date">`, `<input type="time">`, and scrollbars match the warm charcoal theme.
+4. **Borders & Radius:** Cards/panels `1px solid #2E2E2B`, `border-radius: 8px`, flat elevation. Inputs/buttons/badges `border-radius: 6px` (`10px` on Login floating card).
+5. **Recharts Dark Palette:**
+   - Series: `#D97757` (Warm Terracotta), `#7BA3C9` (Muted Steel Blue), `#73B391` (Muted Sage), `#D4A857` (Warm Ochre), `#9A9890` (Warm Slate).
+   - Gridlines: `stroke="#2A2A27"` (`strokeDasharray="3 3"`).
+   - Axis ticks: `fill="#95938A"`, `fontSize={12}`.
+   - Tooltip: `backgroundColor: "#1F1F1D"`, `border: "1px solid #3F3F3B"`, `borderRadius: "8px"`, `color: "#F5F4EF"`.
+   - Skill-Gap Radial Ring: track `#2E2E2B`, active arc `#D97757` (`#86EFAC` when ≥ 75%).

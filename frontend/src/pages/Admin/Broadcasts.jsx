@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Megaphone, Send } from "lucide-react";
 import Layout from "../../components/Layout";
 import api from "../../api";
+import { ALLOWED_BRANCHES } from "../../constants/branches";
 
 export default function Broadcasts() {
   const [title, setTitle] = useState("");
@@ -40,7 +41,7 @@ export default function Broadcasts() {
       setTargetBranch("ALL");
       setBanner({
         type: "success",
-        message: `Broadcast published (Notification #${(res.data && res.data.notification_id) || "—"}) and logged to audit stream.`,
+        message: "Broadcast published and logged to the audit stream.",
       });
       await loadRecent();
     } catch (err) {
@@ -58,10 +59,10 @@ export default function Broadcasts() {
     >
       {banner && (
         <div
-          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-center gap-2 ${
+          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-center gap-2 ${
             banner.type === "error"
-              ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-              : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
+              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
           }`}
         >
           {banner.type === "error" ? (
@@ -76,16 +77,16 @@ export default function Broadcasts() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <section className="lg:col-span-6 inst-card p-5 h-fit">
           <div className="flex items-center gap-2 mb-1">
-            <Megaphone className="w-4 h-4 text-[#1B365D]" strokeWidth={1.75} />
-            <h2 className="text-[15px] font-semibold text-[#111827]">Compose Announcement</h2>
+            <Megaphone className="w-4 h-4 text-[#D97757]" strokeWidth={1.75} />
+            <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">Compose Announcement</h2>
           </div>
-          <p className="text-[12.5px] text-[#64748B] mb-4">
+          <p className="text-xs text-[#95938A] mb-4">
             Published announcements appear immediately in targeted students&apos; notification bell and dashboard alerts.
           </p>
 
           <form onSubmit={handleSend} className="space-y-4">
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                 Target Branch
               </label>
               <select
@@ -94,17 +95,14 @@ export default function Broadcasts() {
                 className="inst-input"
               >
                 <option value="ALL">All Branches</option>
-                <option value="CSE">CSE</option>
-                <option value="ISE">ISE</option>
-                <option value="AIML">AIML</option>
-                <option value="DS">DS</option>
-                <option value="ECE">ECE</option>
-                <option value="CSE-CY">CSE-CY</option>
+                {ALLOWED_BRANCHES.map((b) => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
               </select>
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                 Title
               </label>
               <input
@@ -119,7 +117,7 @@ export default function Broadcasts() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                 Message
               </label>
               <textarea
@@ -140,14 +138,14 @@ export default function Broadcasts() {
         </section>
 
         <section className="lg:col-span-6 inst-card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#DDE2E9]">
-            <h2 className="text-[15px] font-semibold text-[#111827]">
+          <div className="px-5 py-3.5 border-b border-[#2E2E2B]">
+            <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
               Recent Broadcasts ({recent.length})
             </h2>
           </div>
-          <div className="divide-y divide-[#EEF2F6]">
+          <div className="divide-y divide-[#2E2E2B]">
             {recent.length === 0 ? (
-              <div className="p-8 text-center text-[13px] text-[#64748B]">
+              <div className="p-8 text-center text-[14px] text-[#95938A]">
                 No broadcast announcements published yet.
               </div>
             ) : (
@@ -157,12 +155,12 @@ export default function Broadcasts() {
                     <span className="badge-base tier-super-dream">
                       {b.Target_Branch || "ALL BRANCHES"}
                     </span>
-                    <span className="font-mono-data text-[11.5px] text-[#64748B]">
+                    <span className="font-mono-data text-xs text-[#95938A] tracking-[0.03em]">
                       {b.Created_At ? new Date(b.Created_At).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : ""}
                     </span>
                   </div>
-                  <div className="text-[13.5px] font-semibold text-[#111827]">{b.Title}</div>
-                  <p className="text-[12.5px] text-[#475569] mt-0.5 leading-snug">{b.Message}</p>
+                  <div className="text-[14px] font-semibold text-[#F5F4EF]">{b.Title}</div>
+                  <p className="text-xs text-[#B4B2A8] mt-0.5 leading-snug">{b.Message}</p>
                 </div>
               ))
             )}

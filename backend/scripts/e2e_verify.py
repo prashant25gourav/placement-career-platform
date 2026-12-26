@@ -133,7 +133,7 @@ def main():
 
     # Create a dedicated clean test student for destructive flows (Flows 2-5)
     test_email = f"e2e_{stamp}@rnsit.ac.in"
-    test_usn = f"1RN24E{stamp[-4:]}"
+    test_usn = f"1RN24CS{stamp[-3:]}"
     sr, reg_res, _ = req_json("POST", "/register-student", {
         "usn": test_usn, "name": f"E2E Student {stamp}", "dept": "CSE",
         "semester": 6, "batch_year": 2026, "email": test_email, "phone": "9000000001",
@@ -251,7 +251,7 @@ def main():
 
         _, d_drv, _ = req_json("POST", "/add-internship", {
             "company_id": 4, "role": f"E2E Dream {stamp}", "job_type": "Full-Time",
-            "package_lpa": 9.0, "min_cgpa": 7.0, "max_backlogs": 0, "allowed_branches": "CSE,ISE",
+            "package_lpa": 9.0, "min_cgpa": 7.0, "max_backlogs": 0, "allowed_branches": "CSE,CY",
             "required_skills": "Python, Flask, SQL, Docker", "status": "Open",
         }, token=adm_token)
         dream_drive_id = d_drv["data"]["internship_id"]
@@ -335,7 +335,7 @@ def main():
         alloc_students = []
         for idx, nm in enumerate(["A", "B", "C"], 1):
             em = f"e2e_al_{idx}_{stamp}@rnsit.ac.in"
-            usn = f"1RN24A{idx}{stamp[-3:]}"
+            usn = f"1RN24CY{idx}{stamp[-2:]}"
             _, rr, _ = req_json("POST", "/register-student", {
                 "usn": usn, "name": f"Alloc {nm} {stamp}", "dept": "CSE",
                 "semester": 6, "batch_year": 2026, "email": em, "cgpa": 8.0 + idx * 0.2,

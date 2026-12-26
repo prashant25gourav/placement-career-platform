@@ -20,7 +20,7 @@ VALUES
  'Backend-focused CS undergraduate building REST APIs with Flask and SQL.',
  'Python, React, Flask, SQL, Git', 8.50, 0, 'None',
  'pbkdf2:sha256:1000000$HEGEDxlbnT6dTwlS$d279e9f7b505404ee4127eb0ec22f37cfcd79c41036e6c9ec9e07322a72a16df'),
-('1RN22IS002', 'Ananya Singh', 'ISE', 7, 2026, 'ananya.singh@rnsit.ac.in', '9876543211',
+('1RN22CY002', 'Ananya Singh', 'CY', 7, 2026, 'ananya.singh@rnsit.ac.in', '9876543211',
  'https://github.com/ananya-singh-rnsit', 'https://linkedin.com/in/ananya-singh-rnsit',
  'Java & Spring Boot developer interested in distributed SaaS platforms.',
  'Java, SQL, Spring Boot, REST API', 8.90, 0, 'Standard',
@@ -50,7 +50,7 @@ VALUES
  'Data analytics undergraduate skilled in BI dashboards and SQL modeling.',
  'Power BI, SQL, Data Analytics, Python', 7.20, 0, 'None',
  'pbkdf2:sha256:1000000$HEGEDxlbnT6dTwlS$d279e9f7b505404ee4127eb0ec22f37cfcd79c41036e6c9ec9e07322a72a16df'),
-('1RN22IS008', 'Neha Kapoor', 'ISE', 7, 2026, 'neha.kapoor@rnsit.ac.in', '9876543217',
+('1RN22EE008', 'Neha Kapoor', 'EEE', 7, 2026, 'neha.kapoor@rnsit.ac.in', '9876543217',
  'https://github.com/neha-kapoor-rnsit', 'https://linkedin.com/in/neha-kapoor-rnsit',
  'Frontend engineer building accessible React and TypeScript applications.',
  'React, Node.js, MongoDB, JavaScript', 8.60, 0, 'None',
@@ -75,7 +75,7 @@ VALUES
  'Data science undergraduate working on forecasting and SQL analytics.',
  'Python, Pandas, SQL, Machine Learning', 8.50, 0, 'None',
  'pbkdf2:sha256:1000000$HEGEDxlbnT6dTwlS$d279e9f7b505404ee4127eb0ec22f37cfcd79c41036e6c9ec9e07322a72a16df'),
-('1RN22IS013', 'Manoj Kumar', 'ISE', 7, 2026, 'manoj.k@rnsit.ac.in', '9876543222',
+('1RN22ME013', 'Manoj Kumar', 'MECH', 7, 2026, 'manoj.k@rnsit.ac.in', '9876543222',
  NULL, NULL,
  'Backend Java student learning Kubernetes and cloud deployments.',
  'Java, Microservices, Spring Boot, Kubernetes', 6.40, 1, 'None',
@@ -89,6 +89,11 @@ VALUES
  'https://github.com/diya-patel-rnsit', 'https://linkedin.com/in/diya-patel-rnsit',
  'Computer vision student focused on edge model deployment.',
  'Computer Vision, TensorFlow, Python, OpenCV', 8.75, 0, 'None',
+ 'pbkdf2:sha256:1000000$HEGEDxlbnT6dTwlS$d279e9f7b505404ee4127eb0ec22f37cfcd79c41036e6c9ec9e07322a72a16df'),
+('1RN22CV016', 'Siddharth Gowda', 'CIVIL', 7, 2026, 'siddharth.g@rnsit.ac.in', '9876543225',
+ NULL, 'https://linkedin.com/in/siddharth-gowda-rnsit',
+ 'Civil engineering undergraduate applying Python and SQL to infrastructure analytics.',
+ 'Python, SQL, Data Analytics, Power BI', 7.80, 0, 'None',
  'pbkdf2:sha256:1000000$HEGEDxlbnT6dTwlS$d279e9f7b505404ee4127eb0ec22f37cfcd79c41036e6c9ec9e07322a72a16df');
 
 -- =========================================================
@@ -111,7 +116,7 @@ VALUES
 INSERT INTO FACULTY (Name, Dept, Email, Password)
 VALUES
 ('Dr. Ramesh Kumar', 'CSE', 'ramesh.kumar@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09'),
-('Dr. Kavitha Rao', 'ISE', 'kavitha.rao@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09'),
+('Dr. Kavitha Rao', 'CY', 'kavitha.rao@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09'),
 ('Dr. Srinivas Murthy', 'ECE', 'srinivas.murthy@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09'),
 ('Dr. Meena Iyer', 'AIML', 'meena.iyer@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09');
 
@@ -125,16 +130,16 @@ INSERT INTO INTERNSHIP (
     Drive_Date, Deadline, Status
 )
 VALUES
-(1, 'Software Engineer - New Grad', 'Full-Time', 'Build scalable APIs and backend services with Python, SQL, and cloud infrastructure.', 'Python, Flask, SQL, REST API, Docker, Kubernetes', NULL, NULL, 18.50, 'Super Dream', 8.00, 0, 'CSE,ISE,AIML', '2026-06-10', '2026-06-05', 'Open'),
-(1, 'Frontend Developer Intern', 'Internship', 'Develop accessible modern React user interfaces.', 'React, JavaScript, HTML, CSS, TypeScript', '3 Months', 30000, NULL, 'Internship', 7.50, 0, 'CSE,ISE', '2026-06-12', '2026-06-08', 'Open'),
-(2, 'Cloud Platform Engineer', 'Full-Time', 'Automate cloud infrastructure, container orchestration, and CI/CD pipelines.', 'Docker, Kubernetes, AWS, Azure, Linux, Python, CI/CD', NULL, NULL, 16.00, 'Super Dream', 8.00, 0, 'CSE,ISE,AIML,ECE', '2026-06-15', '2026-06-10', 'Open'),
-(2, 'Data Analyst Intern', 'Internship', 'Analyze product metrics and build executive dashboards.', 'SQL, Python, Pandas, Power BI', '4 Months', 35000, NULL, 'Internship', 7.00, 0, 'CSE,ISE,DS,AIML', '2026-06-18', '2026-06-14', 'Open'),
+(1, 'Software Engineer - New Grad', 'Full-Time', 'Build scalable APIs and backend services with Python, SQL, and cloud infrastructure.', 'Python, Flask, SQL, REST API, Docker, Kubernetes', NULL, NULL, 18.50, 'Super Dream', 8.00, 0, 'CSE,CY,AIML', '2026-06-10', '2026-06-05', 'Open'),
+(1, 'Frontend Developer Intern', 'Internship', 'Develop accessible modern React user interfaces.', 'React, JavaScript, HTML, CSS, TypeScript', '3 Months', 30000, NULL, 'Internship', 7.50, 0, 'CSE,CY', '2026-06-12', '2026-06-08', 'Open'),
+(2, 'Cloud Platform Engineer', 'Full-Time', 'Automate cloud infrastructure, container orchestration, and CI/CD pipelines.', 'Docker, Kubernetes, AWS, Azure, Linux, Python, CI/CD', NULL, NULL, 16.00, 'Super Dream', 8.00, 0, 'CSE,CY,AIML,ECE', '2026-06-15', '2026-06-10', 'Open'),
+(2, 'Data Analyst Intern', 'Internship', 'Analyze product metrics and build executive dashboards.', 'SQL, Python, Pandas, Power BI', '4 Months', 35000, NULL, 'Internship', 7.00, 0, 'CSE,CY,DS,AIML,CIVIL', '2026-06-18', '2026-06-14', 'Open'),
 (3, 'Software Development Engineer I', 'Full-Time', 'Design distributed microservices and core backend features.', 'Java, Python, SQL, Data Structures, Algorithms, Git, AWS', NULL, NULL, 15.00, 'Super Dream', 7.50, 0, 'ALL', '2026-06-20', '2026-06-16', 'Open'),
-(3, 'DevOps Intern', 'Internship', 'Maintain containerized services and deployment pipelines.', 'Docker, Kubernetes, AWS, Linux, CI/CD', '5 Months', 42000, NULL, 'Internship', 7.00, 1, 'CSE,ISE,ECE', '2026-06-22', '2026-06-18', 'Open'),
-(4, 'Full Stack Engineer', 'Full-Time', 'Ship end-to-end payment dashboard features in React, Python, and SQL.', 'React, Node.js, Python, SQL, MongoDB, REST API, Docker', NULL, NULL, 10.50, 'Dream', 7.50, 0, 'CSE,ISE,AIML,DS', '2026-06-25', '2026-06-20', 'Open'),
+(3, 'DevOps Intern', 'Internship', 'Maintain containerized services and deployment pipelines.', 'Docker, Kubernetes, AWS, Linux, CI/CD', '5 Months', 42000, NULL, 'Internship', 7.00, 1, 'CSE,CY,ECE,EEE,MECH', '2026-06-22', '2026-06-18', 'Open'),
+(4, 'Full Stack Engineer', 'Full-Time', 'Ship end-to-end payment dashboard features in React, Python, and SQL.', 'React, Node.js, Python, SQL, MongoDB, REST API, Docker', NULL, NULL, 10.50, 'Dream', 7.50, 0, 'CSE,CY,AIML,DS', '2026-06-25', '2026-06-20', 'Open'),
 (4, 'AI/ML Intern', 'Internship', 'Train and evaluate fraud detection and NLP models.', 'Python, Machine Learning, TensorFlow, PyTorch, Pandas, SQL', '4 Months', 45000, NULL, 'Internship', 8.00, 0, 'AIML,DS,CSE', '2026-06-28', '2026-06-24', 'Open'),
-(5, 'Frontend Engineer Intern', 'Internship', 'Optimize responsive web experiences for high traffic.', 'React, JavaScript, TypeScript, CSS', '3 Months', 28000, NULL, 'Internship', 7.00, 1, 'CSE,ISE,AIML,DS', '2026-07-02', '2026-06-27', 'Open'),
-(5, 'Backend Engineer', 'Full-Time', 'Build low-latency order routing and dispatch APIs.', 'Java, Spring Boot, SQL, Microservices, Docker, AWS', NULL, NULL, 9.50, 'Dream', 7.50, 0, 'CSE,ISE', '2026-07-05', '2026-06-30', 'Open'),
+(5, 'Frontend Engineer Intern', 'Internship', 'Optimize responsive web experiences for high traffic.', 'React, JavaScript, TypeScript, CSS', '3 Months', 28000, NULL, 'Internship', 7.00, 1, 'CSE,CY,AIML,DS', '2026-07-02', '2026-06-27', 'Open'),
+(5, 'Backend Engineer', 'Full-Time', 'Build low-latency order routing and dispatch APIs.', 'Java, Spring Boot, SQL, Microservices, Docker, AWS', NULL, NULL, 9.50, 'Dream', 7.50, 0, 'CSE,CY', '2026-07-05', '2026-06-30', 'Open'),
 (6, 'Member Technical Staff', 'Full-Time', 'Develop enterprise SaaS modules using Java and SQL.', 'Java, Spring Boot, SQL, REST API, Git', NULL, NULL, 7.20, 'Dream', 6.50, 1, 'ALL', '2026-07-08', '2026-07-04', 'Open'),
 (6, 'UI/UX Developer Intern', 'Internship', 'Translate product prototypes into clean frontend code.', 'HTML, CSS, JavaScript, React', '3 Months', 25000, NULL, 'Internship', 6.50, 1, 'ALL', '2026-07-10', '2026-07-06', 'Open'),
 (7, 'Systems Engineer', 'Full-Time', 'Build enterprise automation workflows, APIs, and analytics pipelines.', 'Python, SQL, REST API, Git, Docker', NULL, NULL, 4.50, 'Standard', 6.50, 1, 'ALL', '2026-07-12', '2026-07-08', 'Open'),
@@ -233,7 +238,7 @@ VALUES
 -- =========================================================
 INSERT INTO NOTIFICATION (Target_Student_ID, Target_Branch, Category, Title, Message, Is_Read)
 VALUES
-(NULL, NULL, 'Drive', 'Super Dream Drive Open: Google', 'Google Software Engineer (18.50 LPA) is open for CSE, ISE, and AIML. Ensure a verified resume is uploaded before applying.', FALSE),
+(NULL, NULL, 'Drive', 'Super Dream Drive Open: Google', 'Google Software Engineer (18.50 LPA) is open for CSE, CY, and AIML. Ensure a verified resume is uploaded before applying.', FALSE),
 (NULL, 'CSE', 'Broadcast', 'Pre-Placement Briefing — CSE Batch', 'Placement orientation for Batch 2026 CSE students will be held on Friday at 10:00 AM in the Auditorium.', FALSE),
 (1, NULL, 'Verification', 'Academic Request Submitted', 'Your proposed CGPA update (8.50 to 8.85) is queued for TPO review.', FALSE),
 (2, NULL, 'Offer', 'Offer Approved: Standard Tier', 'Your Standard tier offer from Infosys (4.50 LPA) is verified. You remain eligible for Dream and Super Dream drives.', TRUE),

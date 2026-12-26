@@ -64,7 +64,7 @@ export default function VerifyApplications() {
       await api.updateApplicationStatus({ app_id: appId, status: newStatus });
       setBanner({
         type: "success",
-        message: `Application #${appId} moved to '${newStatus === "Interview" ? "Shortlisted" : newStatus}'.`,
+        message: `Application status updated to '${newStatus === "Interview" ? "Shortlisted" : newStatus}'.`,
       });
       await loadAll();
     } catch (err) {
@@ -82,10 +82,10 @@ export default function VerifyApplications() {
     >
       {banner && (
         <div
-          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-center gap-2 ${
+          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-center gap-2 ${
             banner.type === "error"
-              ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-              : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
+              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
           }`}
         >
           {banner.type === "error" ? (
@@ -103,7 +103,7 @@ export default function VerifyApplications() {
           <select
             value={driveFilter}
             onChange={(e) => setDriveFilter(e.target.value)}
-            className="inst-input w-auto py-1.5 text-[13px]"
+            className="inst-input w-auto py-1.5 text-[14px]"
           >
             <option value="">All Drives</option>
             {drives.map((d) => (
@@ -116,7 +116,7 @@ export default function VerifyApplications() {
           <select
             value={stageFilter}
             onChange={(e) => setStageFilter(e.target.value)}
-            className="inst-input w-auto py-1.5 text-[13px]"
+            className="inst-input w-auto py-1.5 text-[14px]"
           >
             <option value="ALL">All Stages</option>
             <option value="Applied">Applied</option>
@@ -126,9 +126,9 @@ export default function VerifyApplications() {
           </select>
         </div>
 
-        <div className="text-[12.5px] text-[#64748B]">
+        <div className="text-xs text-[#95938A]">
           Sorted by Match % &amp; CGPA &middot;{" "}
-          <strong className="font-mono-data text-[#111827]">{filtered.length}</strong> record(s)
+          <strong className="font-mono-data text-[#F5F4EF]">{filtered.length}</strong> record(s)
         </div>
       </div>
 
@@ -136,40 +136,40 @@ export default function VerifyApplications() {
       <div className="inst-card overflow-hidden">
         <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-8 text-center text-[13px] text-[#64748B]">Loading applications...</div>
+            <div className="p-8 text-center text-[14px] text-[#95938A]">Loading applications...</div>
           ) : filtered.length === 0 ? (
-            <div className="p-8 text-center text-[13px] text-[#64748B]">No applications match your filters.</div>
+            <div className="p-8 text-center text-[14px] text-[#95938A]">No applications match your filters.</div>
           ) : (
-            <table className="w-full text-left border-collapse text-[13px]">
+            <table className="w-full text-left border-collapse text-[14px]">
               <thead>
-                <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
-                  <th className="px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Candidate</th>
-                  <th className="px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Company / Drive</th>
-                  <th className="px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Match %</th>
-                  <th className="px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Resume / Missing</th>
-                  <th className="px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Stage</th>
-                  <th className="px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Actions</th>
+                <tr className="bg-[#262624] border-b border-[#2E2E2B]">
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Candidate</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Company / Drive</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Match %</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Resume / Missing</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Stage</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF2F6]">
+              <tbody className="divide-y divide-[#2E2E2B]">
                 {filtered.map((app) => (
-                  <tr key={app.App_ID} className="hover:bg-[#F8FAFC]">
+                  <tr key={app.App_ID} className="hover:bg-[#262624]">
                     <td className="px-4 py-3">
-                      <div className="font-medium text-[#111827]">{app.Student_Name}</div>
-                      <div className="font-mono-data text-[11.5px] text-[#64748B]">
+                      <div className="font-medium text-[#F5F4EF]">{app.Student_Name}</div>
+                      <div className="font-mono-data text-xs text-[#95938A] tracking-[0.03em]">
                         {app.USN} &middot; {app.Branch} &middot; CGPA {app.CGPA != null ? Number(app.CGPA).toFixed(2) : "—"}
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-[#111827]">{app.Company_Name}</div>
+                      <div className="font-medium text-[#F5F4EF]">{app.Company_Name}</div>
                       <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-[12px] text-[#475569]">{app.Role}</span>
-                        <span className={`badge-base text-[10px] ${tierBadge(app.Placement_Tier)}`}>
+                        <span className="text-[12px] text-[#B4B2A8]">{app.Role}</span>
+                        <span className={`badge-base text-xs ${tierBadge(app.Placement_Tier)} tracking-[0.03em]`}>
                           {app.Placement_Tier}
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right font-mono-data font-semibold text-[#1B365D]">
+                    <td className="px-4 py-3 text-right font-mono-data font-semibold text-[#D97757]">
                       {app.Resume_Match_Score != null
                         ? `${Math.round(Number(app.Resume_Match_Score))}%`
                         : "—"}
@@ -187,16 +187,16 @@ export default function VerifyApplications() {
                               )
                               .catch((err) => setBanner({ type: "error", message: err.message }))
                           }
-                          className="inline-flex items-center gap-1 text-[12px] font-medium text-[#1B365D] hover:underline"
+                          className="inline-flex items-center gap-1 text-[12px] font-medium text-[#D97757] hover:underline"
                         >
                           <Download className="w-3 h-3" strokeWidth={1.75} />
-                          {app.Resume_Label || `Resume #${app.Resume_ID}`}
+                          {app.Resume_Label || "Uploaded Resume"}
                         </button>
                       ) : (
-                        <span className="text-[12px] text-[#64748B]">No vault PDF</span>
+                        <span className="text-[12px] text-[#95938A]">No vault PDF</span>
                       )}
                       {app.Missing_Skills && (
-                        <div className="text-[11px] text-[#92400E] mt-0.5 truncate" title={app.Missing_Skills}>
+                        <div className="text-xs text-[#FCD34D] mt-0.5 truncate tracking-[0.03em]" title={app.Missing_Skills}>
                           Missing: {app.Missing_Skills}
                         </div>
                       )}
@@ -212,7 +212,7 @@ export default function VerifyApplications() {
                           type="button"
                           disabled={updatingId === app.App_ID || app.Status === "Interview"}
                           onClick={() => handleStageChange(app.App_ID, "Interview")}
-                          className="inst-btn-secondary py-1 px-2 text-[11.5px] disabled:opacity-40"
+                          className="inst-btn-secondary py-1 px-2 text-xs disabled:opacity-40 tracking-[0.03em]"
                         >
                           Shortlist
                         </button>
@@ -220,7 +220,7 @@ export default function VerifyApplications() {
                           type="button"
                           disabled={updatingId === app.App_ID || app.Status === "Selected"}
                           onClick={() => handleStageChange(app.App_ID, "Selected")}
-                          className="inst-btn-primary py-1 px-2 text-[11.5px] disabled:opacity-40"
+                          className="inst-btn-primary py-1 px-2 text-xs disabled:opacity-40 tracking-[0.03em]"
                         >
                           Select
                         </button>
@@ -228,7 +228,7 @@ export default function VerifyApplications() {
                           type="button"
                           disabled={updatingId === app.App_ID || app.Status === "Rejected"}
                           onClick={() => handleStageChange(app.App_ID, "Rejected")}
-                          className="inst-btn-danger py-1 px-2 text-[11.5px] disabled:opacity-40"
+                          className="inst-btn-danger py-1 px-2 text-xs disabled:opacity-40 tracking-[0.03em]"
                         >
                           Reject
                         </button>

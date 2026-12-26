@@ -82,7 +82,7 @@ export default function InterviewAllocator() {
       const d = res.data || {};
       const overflow = d.unallocated_overflow || [];
       if (overflow.length > 0) {
-        const names = overflow.map((o) => o.usn || o.student_name || `App#${o.app_id}`).join(", ");
+        const names = overflow.map((o) => o.usn || o.student_name || "Unassigned candidate").join(", ");
         setBanner({
           type: "warning",
           message: `Allocated ${d.allocated_count || 0} slot(s). ${overflow.length} candidate(s) could not fit before ${form.end_time} (${names}). Extend end time, add panels, or shorten slot duration.`,
@@ -106,7 +106,7 @@ export default function InterviewAllocator() {
     setBanner(null);
     try {
       await api.deleteInterviewSlot(slotId);
-      setBanner({ type: "success", message: `Removed slot #${slotId}.` });
+      setBanner({ type: "success", message: "Interview slot removed from schedule." });
       await loadData();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
@@ -140,12 +140,12 @@ export default function InterviewAllocator() {
     >
       {banner && (
         <div
-          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-start gap-2 ${
+          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-start gap-2 ${
             banner.type === "error"
-              ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
               : banner.type === "warning"
-              ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
-              : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+              ? "border-[rgba(245,158,11,0.28)] bg-[rgba(245,158,11,0.12)] text-[#FCD34D]"
+              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
           }`}
         >
           {banner.type === "error" || banner.type === "warning" ? (
@@ -161,16 +161,16 @@ export default function InterviewAllocator() {
         {/* Allocator Form */}
         <section className="lg:col-span-4 inst-card p-5 h-fit">
           <div className="flex items-center gap-2 mb-1">
-            <CalendarClock className="w-4 h-4 text-[#1B365D]" strokeWidth={1.75} />
-            <h2 className="text-[15px] font-semibold text-[#111827]">Auto-Allocate Slots</h2>
+            <CalendarClock className="w-4 h-4 text-[#D97757]" strokeWidth={1.75} />
+            <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">Auto-Allocate Slots</h2>
           </div>
-          <p className="text-[12.5px] text-[#64748B] mb-4">
+          <p className="text-xs text-[#95938A] mb-4">
             Candidates are ordered by Match Score DESC, CGPA DESC, Student ID ASC and distributed round-robin across panels.
           </p>
 
           <form onSubmit={handleAllocate} className="space-y-3">
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Drive</label>
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Drive</label>
               <select
                 required
                 value={form.internship_id}
@@ -187,7 +187,7 @@ export default function InterviewAllocator() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Round</label>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Round</label>
                 <select
                   value={form.round_type}
                   onChange={(e) => setForm({ ...form, round_type: e.target.value })}
@@ -199,7 +199,7 @@ export default function InterviewAllocator() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Date</label>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Date</label>
                 <input
                   type="date"
                   required
@@ -212,7 +212,7 @@ export default function InterviewAllocator() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Start Time</label>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Start Time</label>
                 <input
                   type="time"
                   required
@@ -222,7 +222,7 @@ export default function InterviewAllocator() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">End Ref.</label>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">End Ref.</label>
                 <input
                   type="time"
                   value={form.end_time}
@@ -234,7 +234,7 @@ export default function InterviewAllocator() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Duration (mins)</label>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Duration (mins)</label>
                 <input
                   type="number"
                   min="10"
@@ -246,7 +246,7 @@ export default function InterviewAllocator() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Panels</label>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Panels</label>
                 <input
                   type="number"
                   min="1"
@@ -260,7 +260,7 @@ export default function InterviewAllocator() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Venue / Meet Link</label>
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Venue / Meet Link</label>
               <input
                 type="text"
                 value={form.location_or_link}
@@ -269,12 +269,12 @@ export default function InterviewAllocator() {
               />
             </div>
 
-            <label className="flex items-center gap-2 text-[12.5px] text-[#475569]">
+            <label className="flex items-center gap-2 text-xs text-[#B4B2A8]">
               <input
                 type="checkbox"
                 checked={form.include_applied}
                 onChange={(e) => setForm({ ...form, include_applied: e.target.checked })}
-                className="w-4 h-4 accent-[#1B365D]"
+                className="w-4 h-4 accent-[#D97757]"
               />
               Also include un-shortlisted &quot;Applied&quot; candidates
             </label>
@@ -287,16 +287,16 @@ export default function InterviewAllocator() {
 
         {/* Panel Timeline Viewer */}
         <section className="lg:col-span-8 inst-card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#DDE2E9] flex flex-wrap items-center justify-between gap-3">
+          <div className="px-5 py-3.5 border-b border-[#2E2E2B] flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-[15px] font-semibold text-[#111827]">
+              <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
                 Scheduled Panel Timeline ({filteredSlots.length})
               </h2>
             </div>
             <select
               value={filterDriveId}
               onChange={(e) => setFilterDriveId(e.target.value)}
-              className="inst-input w-auto py-1.5 text-[12.5px]"
+              className="inst-input w-full sm:w-auto max-w-full py-1.5 text-xs"
             >
               <option value="">All Drives</option>
               {drives.map((d) => (
@@ -309,52 +309,52 @@ export default function InterviewAllocator() {
 
           <div className="p-5 space-y-5">
             {loading ? (
-              <div className="py-8 text-center text-[13px] text-[#64748B]">Loading interview schedule...</div>
+              <div className="py-8 text-center text-[14px] text-[#95938A]">Loading interview schedule...</div>
             ) : groupedByPanel.length === 0 ? (
-              <div className="py-10 text-center text-[13px] text-[#64748B]">
+              <div className="py-10 text-center text-[14px] text-[#95938A]">
                 No interview slots scheduled yet. Select a drive and run the allocator.
               </div>
             ) : (
               groupedByPanel.map(([panelName, panelSlots]) => (
-                <div key={panelName} className="border border-[#DDE2E9] rounded-[6px] overflow-hidden">
-                  <div className="px-4 py-2 bg-[#EEF2F6] border-b border-[#DDE2E9] flex items-center justify-between">
-                    <span className="font-mono-data text-[12.5px] font-semibold text-[#1B365D]">
+                <div key={panelName} className="border border-[#2E2E2B] rounded-[6px] overflow-hidden">
+                  <div className="px-4 py-2 bg-[#262624] border-b border-[#2E2E2B] flex items-center justify-between">
+                    <span className="font-mono-data text-xs font-semibold text-[#D97757]">
                       {panelName}
                     </span>
-                    <span className="font-mono-data text-[11.5px] text-[#64748B]">
+                    <span className="font-mono-data text-xs text-[#95938A] tracking-[0.03em]">
                       {panelSlots.length} slot(s)
                     </span>
                   </div>
-                  <div className="divide-y divide-[#EEF2F6]">
+                  <div className="divide-y divide-[#2E2E2B]">
                     {panelSlots.map((sl) => (
-                      <div key={sl.Slot_ID} className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+                      <div key={sl.Slot_ID} className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[14px]">
                         <div className="flex flex-wrap items-center gap-4 min-w-0">
-                          <div className="w-[130px] shrink-0">
-                            <div className="font-mono-data text-[12.5px] font-semibold text-[#111827]">
+                          <div className="sm:w-[130px] shrink-0">
+                            <div className="font-mono-data text-xs font-semibold text-[#F5F4EF]">
                               {formatTimeRange(sl.Start_Time, sl.End_Time)}
                             </div>
-                            <div className="font-mono-data text-[11px] text-[#64748B]">
+                            <div className="font-mono-data text-xs text-[#95938A] tracking-[0.03em]">
                               {String(sl.Start_Time).slice(0, 10)}
                             </div>
                           </div>
                           <div className="min-w-0">
-                            <div className="font-medium text-[#111827]">
+                            <div className="font-medium text-[#F5F4EF]">
                               {sl.Student_Name}{" "}
-                              <span className="font-mono-data text-[12px] text-[#64748B]">({sl.USN})</span>
+                              <span className="font-mono-data text-[12px] text-[#95938A]">({sl.USN})</span>
                             </div>
-                            <div className="text-[12px] text-[#475569]">
+                            <div className="text-[12px] text-[#B4B2A8]">
                               {sl.Company_Name} — {sl.Role} &middot; {sl.Round_Type}
                             </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[11.5px] text-[#64748B] hidden sm:inline">
+                          <span className="text-xs text-[#95938A] hidden sm:inline tracking-[0.03em]">
                             {sl.Location_Or_Link}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleDeleteSlot(sl.Slot_ID)}
-                            className="inst-btn-danger py-1 px-2 text-[11.5px]"
+                            className="inst-btn-danger py-1 px-2 text-xs tracking-[0.03em]"
                             title="Delete slot"
                           >
                             <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />

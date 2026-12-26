@@ -139,23 +139,23 @@ export default function ResumeVault() {
     >
       {/* Action Header */}
       <div className="inst-card p-4 mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[14px]">
           <div>
-            <span className="text-[#64748B] mr-1.5">Total Versions</span>
-            <span className="font-mono-data font-semibold text-[#111827]">{resumes.length}</span>
+            <span className="text-[#95938A] mr-1.5">Total Versions</span>
+            <span className="font-mono-data font-semibold text-[#F5F4EF]">{resumes.length}</span>
           </div>
           <div>
-            <span className="text-[#64748B] mr-1.5">Verified</span>
-            <span className="font-mono-data font-semibold text-[#166534]">{verifiedCount}</span>
+            <span className="text-[#95938A] mr-1.5">Verified</span>
+            <span className="font-mono-data font-semibold text-[#86EFAC]">{verifiedCount}</span>
           </div>
           <div>
-            <span className="text-[#64748B] mr-1.5">Outdated Snapshots</span>
-            <span className="font-mono-data font-semibold text-[#92400E]">{outdatedCount}</span>
+            <span className="text-[#95938A] mr-1.5">Outdated Snapshots</span>
+            <span className="font-mono-data font-semibold text-[#FCD34D]">{outdatedCount}</span>
           </div>
           {student && (
             <div>
-              <span className="text-[#64748B] mr-1.5">Current Verified Record</span>
-              <span className="font-mono-data font-medium text-[#111827]">
+              <span className="text-[#95938A] mr-1.5">Current Verified Record</span>
+              <span className="font-mono-data font-medium text-[#F5F4EF]">
                 {student.CGPA != null ? Number(student.CGPA).toFixed(2) : "—"} CGPA /{" "}
                 {student.Active_Backlogs ?? 0} backlogs
               </span>
@@ -186,10 +186,10 @@ export default function ResumeVault() {
 
       {banner && (
         <div
-          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-start justify-between gap-3 ${
+          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-start justify-between gap-3 ${
             banner.type === "error"
-              ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-              : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
+              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
           }`}
         >
           <div className="flex items-start gap-2">
@@ -208,16 +208,16 @@ export default function ResumeVault() {
 
       {/* Resume List */}
       {loading ? (
-        <div className="inst-card p-8 text-center text-[13.5px] text-[#64748B]">
+        <div className="inst-card p-8 text-center text-[14px] text-[#95938A]">
           Loading resume versions...
         </div>
       ) : resumes.length === 0 ? (
         <div className="inst-card p-10 text-center">
-          <FileText className="w-6 h-6 text-[#64748B] mx-auto mb-2" strokeWidth={1.5} />
-          <div className="text-[14px] font-medium text-[#111827]">
+          <FileText className="w-6 h-6 text-[#95938A] mx-auto mb-2" strokeWidth={1.5} />
+          <div className="text-[14px] font-medium text-[#F5F4EF]">
             No resumes stored in vault.
           </div>
-          <p className="text-[13px] text-[#64748B] mt-1">
+          <p className="text-[14px] text-[#95938A] mt-1">
             Upload a labeled PDF for TPO verification or generate a standardized RNSIT PDF resume from your verified profile.
           </p>
         </div>
@@ -229,7 +229,7 @@ export default function ResumeVault() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-[15px] font-semibold text-[#111827] truncate">
+                      <h3 title={r.Label} className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF] truncate">
                         {r.Label}
                       </h3>
                       <span className={`badge-base ${statusBadge(r.Verification_Status)}`}>
@@ -242,7 +242,7 @@ export default function ResumeVault() {
                         <span className="badge-base badge-warning">Outdated Academics</span>
                       )}
                     </div>
-                    <div className="font-mono-data text-[11.5px] text-[#64748B] mt-1">
+                    <div className="font-mono-data text-xs text-[#95938A] mt-1 tracking-[0.03em]">
                       Uploaded:{" "}
                       {r.Uploaded_At
                         ? new Date(r.Uploaded_At).toLocaleDateString("en-IN", {
@@ -258,21 +258,21 @@ export default function ResumeVault() {
                 </div>
 
                 {r.is_outdated && (
-                  <div className="mt-2.5 px-2.5 py-2 rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] text-[12px]">
+                  <div className="mt-2.5 px-2.5 py-2 rounded-[6px] border border-[rgba(245,158,11,0.28)] bg-[rgba(245,158,11,0.12)] text-[#FCD34D] text-[12px]">
                     Your verified academic record has changed since this resume was uploaded. Upload or generate an updated version.
                   </div>
                 )}
 
                 {r.Admin_Remarks && (
-                  <div className="mt-2 text-[12.5px] text-[#475569]">
-                    <span className="font-medium text-[#111827]">TPO Remarks:</span>{" "}
+                  <div className="mt-2 text-xs text-[#B4B2A8]">
+                    <span className="font-medium text-[#F5F4EF]">TPO Remarks:</span>{" "}
                     {r.Admin_Remarks}
                   </div>
                 )}
 
                 {/* Parsed skills */}
                 <div className="mt-3">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                  <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] mb-1.5">
                     Extracted Skills ({(r.Parsed_Skills || []).length})
                   </div>
                   {r.Parsed_Skills && r.Parsed_Skills.length > 0 ? (
@@ -284,7 +284,7 @@ export default function ResumeVault() {
                       ))}
                     </div>
                   ) : (
-                    <span className="text-[12.5px] text-[#64748B]">
+                    <span className="text-xs text-[#95938A]">
                       No structured skills detected in PDF text.
                     </span>
                   )}
@@ -292,25 +292,25 @@ export default function ResumeVault() {
 
                 {/* Used in drives */}
                 <div className="mt-3">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] mb-1">
+                  <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] mb-1">
                     Attached to Drives
                   </div>
                   {r.used_in_drives && r.used_in_drives.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {r.used_in_drives.map((d) => (
-                        <span key={`${d.internship_id}-${d.role}`} className="text-[12px] text-[#475569] bg-[#F6F7F9] border border-[#DDE2E9] rounded-[4px] px-2 py-0.5">
+                        <span key={`${d.internship_id}-${d.role}`} className="text-[12px] text-[#B4B2A8] bg-[#141413] border border-[#2E2E2B] rounded-[4px] px-2 py-0.5">
                           {d.company_name} — {d.role}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <span className="text-[12.5px] text-[#64748B]">Not used in any application yet.</span>
+                    <span className="text-xs text-[#95938A]">Not used in any application yet.</span>
                   )}
                 </div>
               </div>
 
               {/* Actions */}
-              <div className="pt-3 border-t border-[#EEF2F6] flex flex-wrap items-center justify-between gap-2">
+              <div className="pt-3 border-t border-[#2E2E2B] flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -358,21 +358,21 @@ export default function ResumeVault() {
 
       {/* Upload Modal */}
       {uploadOpen && (
-        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
-          <div className="inst-card w-full max-w-[460px] p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#DDE2E9] mb-4">
-              <h3 className="text-[16px] font-semibold text-[#111827]">Upload Resume PDF</h3>
+        <div className="fixed inset-0 z-50 bg-black/65 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+          <div className="inst-card w-full max-w-[460px] max-h-[calc(100vh-2rem)] overflow-y-auto p-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#2E2E2B] mb-4">
+              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">Upload Resume PDF</h3>
               <button
                 type="button"
                 onClick={() => setUploadOpen(false)}
-                className="p-1 text-[#64748B] hover:text-[#111827]"
+                className="p-1 text-[#95938A] hover:text-[#F5F4EF]"
               >
                 <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
             <form onSubmit={handleUpload} className="space-y-4">
               <div>
-                <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Version Label
                 </label>
                 <input
@@ -386,7 +386,7 @@ export default function ResumeVault() {
               </div>
 
               <div>
-                <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Resume File (PDF only)
                 </label>
                 <input
@@ -396,19 +396,19 @@ export default function ResumeVault() {
                   onChange={(e) =>
                     setUploadForm({ ...uploadForm, resume_pdf: e.target.files[0] || null })
                   }
-                  className="inst-input text-[12.5px]"
+                  className="inst-input text-xs"
                 />
-                <p className="text-[11.5px] text-[#64748B] mt-1">
+                <p className="text-xs text-[#95938A] mt-1 tracking-[0.03em]">
                   Skills will be extracted automatically. Status starts as Pending until TPO verification.
                 </p>
               </div>
 
-              <label className="flex items-center gap-2 text-[13px] text-[#111827]">
+              <label className="flex items-center gap-2 text-[14px] text-[#F5F4EF]">
                 <input
                   type="checkbox"
                   checked={uploadForm.set_default}
                   onChange={(e) => setUploadForm({ ...uploadForm, set_default: e.target.checked })}
-                  className="w-4 h-4 accent-[#1B365D]"
+                  className="w-4 h-4 accent-[#D97757]"
                 />
                 Set as default resume version
               </label>

@@ -30,9 +30,9 @@ def create_token(role: str, user_id=None, email: str = None, usn: str = None, ex
     if user_id is not None:
         payload['user_id'] = user_id
     if email:
-        payload['email'] = email
+        payload['email'] = str(email).strip().lower()
     if usn:
-        payload['usn'] = usn
+        payload['usn'] = str(usn).strip().upper()
 
     token = jwt.encode(payload, AUTH_SECRET, algorithm='HS256')
     if isinstance(token, bytes):

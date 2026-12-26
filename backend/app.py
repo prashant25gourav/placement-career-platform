@@ -17,6 +17,7 @@ import csv
 import io
 import json
 import os
+import re
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
@@ -39,11 +40,13 @@ from mongo_config import (
 )
 from services.duplicate_check import check_duplicate_application
 from services.eligibility import (
+    ALLOWED_BRANCHES,
     TIER_RANK,
     check_student_drive_eligibility,
     classify_placement_tier,
     recompute_drive_eligibility,
     sync_student_eligibility_all_drives,
+    validate_allowed_branches,
 )
 from services.notifications import create_notification
 from services.resume_generator import generate_standardized_resume_pdf
@@ -75,6 +78,8 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
 VALID_APP_STATUSES = ("Applied", "Interview", "Selected", "Rejected")
+USN_REGEX = re.compile(r"^1RN\d{2}[A-Z]{2}\d{3}$")
+RNSIT_EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9._%+-]+@rnsit\.ac\.in$", re.IGNORECASE)
 
 db = db_config.db
 cursor = db_config.cursor
@@ -248,20 +253,52 @@ def health():
 def register_student():
     try:
         data = request.get_json() or {}
-        usn = (data.get("usn") or "").strip().upper() or None
+        usn = (data.get("usn") or "").strip().upper()
         name = (data.get("name") or "").strip()
-        dept = (data.get("dept") or "").strip().upper()
+        dept = (data.get("branch") or data.get("dept") or "").strip().upper()
         semester = data.get("semester")
         batch_year = data.get("batch_year") or 2028
         email = (data.get("email") or "").strip().lower()
-        phone = data.get("phone")
-        skills = data.get("skills")
+        phone = (data.get("phone") or "").strip() or None
         cgpa = data.get("cgpa")
         active_backlogs = data.get("active_backlogs", 0)
-        password = data.get("password")
+        password = data.get("password") or ""
 
-        if not name or not dept or not email or not password:
-            return api_response(success=False, error={"message": "Missing required fields (name, dept, email, password)"}, status=400)
+        # Strictly mandatory fields: USN, Name, Email, Branch, Password
+        if not usn or not name or not email or not dept or not password:
+            return api_response(
+                success=False,
+                error={"message": "Missing required fields: usn, name, email, branch, and password are required"},
+                status=400,
+            )
+
+        if not USN_REGEX.match(usn):
+            return api_response(
+                success=False,
+                error={"message": "Invalid USN format. Expected RNSIT VTU format like 1RN24CY034 (^1RN\\d{2}[A-Z]{2}\\d{3}$)"},
+                status=400,
+            )
+
+        if not RNSIT_EMAIL_REGEX.match(email):
+            return api_response(
+                success=False,
+                error={"message": "Only official @rnsit.ac.in email addresses are allowed"},
+                status=400,
+            )
+
+        if dept not in ALLOWED_BRANCHES:
+            return api_response(
+                success=False,
+                error={"message": f"Invalid branch '{dept}'. Allowed branches: {', '.join(ALLOWED_BRANCHES)}"},
+                status=400,
+            )
+
+        if len(str(password)) < 6:
+            return api_response(
+                success=False,
+                error={"message": "Password must be at least 6 characters"},
+                status=400,
+            )
 
         cgpa_val = None
         if cgpa is not None and cgpa != "":
@@ -275,21 +312,22 @@ def register_student():
 
         sem_val = int(semester) if semester not in (None, "") else None
 
-        if usn:
-            cursor.execute("SELECT Student_ID FROM STUDENT WHERE LOWER(Email) = %s OR UPPER(USN) = %s", (email, usn))
-        else:
-            cursor.execute("SELECT Student_ID FROM STUDENT WHERE LOWER(Email) = %s", (email,))
+        cursor.execute(
+            "SELECT Student_ID FROM STUDENT WHERE LOWER(Email) = %s OR UPPER(USN) = %s",
+            (email, usn),
+        )
         if cursor.fetchone():
             return api_response(success=False, error={"message": "Student with this email or USN already exists"}, status=400)
 
+        # Skills are intentionally omitted at registration and populated via PDF resume parsing
         hashed_password = generate_password_hash(password, method="pbkdf2:sha256")
         cursor.execute(
             """
             INSERT INTO STUDENT
             (USN, Name, Dept, Semester, Batch_Year, Email, Phone, Skills, CGPA, Active_Backlogs, Highest_Offer_Tier, Password)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'None', %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, NULL, %s, %s, 'None', %s)
             """,
-            (usn, name, dept, sem_val, int(batch_year), email, phone, skills, cgpa_val, backlogs_val, hashed_password),
+            (usn, name, dept, sem_val, int(batch_year), email, phone, cgpa_val, backlogs_val, hashed_password),
         )
         db.commit()
         new_student_id = cursor.lastrowid
@@ -305,21 +343,36 @@ def register_student():
 def login_student():
     try:
         data = request.get_json() or {}
-        email = (data.get("email") or "").strip().lower()
+        raw_identifier = (data.get("identifier") or data.get("email") or data.get("usn") or "").strip()
         password = data.get("password")
-        if not email or not password:
-            return api_response(success=False, error={"message": "Email and password are required"}, status=400)
+        if not raw_identifier or not password:
+            return api_response(success=False, error={"message": "USN or email and password are required"}, status=400)
 
-        cursor.execute(
-            """
-            SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
-                   GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
-                   CGPA, Active_Backlogs, Highest_Offer_Tier, Password
-            FROM STUDENT
-            WHERE LOWER(Email) = %s
-            """,
-            (email,),
-        )
+        if "@" in raw_identifier:
+            email_val = raw_identifier.lower()
+            cursor.execute(
+                """
+                SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
+                       GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
+                       CGPA, Active_Backlogs, Highest_Offer_Tier, Password
+                FROM STUDENT
+                WHERE LOWER(Email) = %s
+                """,
+                (email_val,),
+            )
+        else:
+            usn_val = raw_identifier.upper()
+            cursor.execute(
+                """
+                SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
+                       GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
+                       CGPA, Active_Backlogs, Highest_Offer_Tier, Password
+                FROM STUDENT
+                WHERE UPPER(USN) = %s
+                """,
+                (usn_val,),
+            )
+
         student = cursor.fetchone()
         if not student:
             return api_response(success=False, error={"message": "Student not found"}, status=404)
@@ -337,29 +390,11 @@ def login_student():
 
 @app.route("/register-faculty", methods=["POST"])
 def register_faculty():
-    try:
-        data = request.get_json() or {}
-        name = (data.get("name") or "").strip()
-        email = (data.get("email") or "").strip().lower()
-        dept = (data.get("dept") or "").strip()
-        password = data.get("password")
-        if not name or not email or not password:
-            return api_response(success=False, error={"message": "Missing required fields"}, status=400)
-
-        cursor.execute("SELECT Faculty_ID FROM FACULTY WHERE LOWER(Email) = %s", (email,))
-        if cursor.fetchone():
-            return api_response(success=False, error={"message": "Faculty already registered"}, status=400)
-
-        hashed_password = generate_password_hash(password, method="pbkdf2:sha256")
-        cursor.execute(
-            "INSERT INTO FACULTY (Name, Dept, Email, Password) VALUES (%s, %s, %s, %s)",
-            (name, dept, email, hashed_password),
-        )
-        db.commit()
-        return api_response(success=True, message="Faculty registered successfully", status=201)
-    except Exception as e:
-        db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+    return api_response(
+        success=False,
+        error={"message": "Admin accounts are provisioned internally. Use POST /admin/admins with an Admin token."},
+        status=403,
+    )
 
 
 @app.route("/login-faculty", methods=["POST"])
@@ -371,19 +406,17 @@ def login_faculty():
         if not email or not password:
             return api_response(success=False, error={"message": "Email and password are required"}, status=400)
 
+        if not RNSIT_EMAIL_REGEX.match(email):
+            return api_response(
+                success=False,
+                error={"message": "Admin login requires an official @rnsit.ac.in email address"},
+                status=400,
+            )
+
         cursor.execute("SELECT * FROM FACULTY WHERE LOWER(Email) = %s", (email,))
         faculty = cursor.fetchone()
-
         if not faculty:
-            admin_password = os.getenv("ADMIN_PASSWORD")
-            if email == "admin" and admin_password and password == admin_password:
-                token = create_token(role="admin", user_id=0, email="admin")
-                return api_response(
-                    success=True,
-                    data={"token": token, "faculty": {"Name": "Placement Admin", "Email": "admin"}},
-                    message="Login successful",
-                )
-            return api_response(success=False, error={"message": "Faculty not found"}, status=404)
+            return api_response(success=False, error={"message": "Admin account not found"}, status=404)
 
         stored_password = faculty.get("Password")
         if not stored_password or not check_password_hash(stored_password, password):
@@ -393,6 +426,96 @@ def login_faculty():
         token = create_token(role="admin", user_id=faculty.get("Faculty_ID"), email=faculty.get("Email"))
         return api_response(success=True, data={"token": token, "faculty": faculty}, message="Login successful")
     except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/admin/admins", methods=["GET"])
+@admin_required
+def list_admins():
+    """List all provisioned Admin accounts (excludes password hashes)."""
+    try:
+        cursor.execute(
+            "SELECT Faculty_ID, Name, Dept, Email FROM FACULTY ORDER BY Faculty_ID ASC"
+        )
+        return api_response(success=True, data=cursor.fetchall())
+    except Exception as e:
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/admin/admins", methods=["POST"])
+@admin_required
+def create_admin():
+    """Provision a new Admin account internally (Admin-only, no public signup)."""
+    try:
+        data = request.get_json() or {}
+        name = (data.get("name") or "").strip()
+        email = (data.get("email") or "").strip().lower()
+        department = (data.get("department") or data.get("dept") or "").strip().upper() or "CSE"
+        password = data.get("password") or ""
+
+        if not name or not email or not password:
+            return api_response(
+                success=False,
+                error={"message": "name, email, and password are required"},
+                status=400,
+            )
+
+        if not RNSIT_EMAIL_REGEX.match(email):
+            return api_response(
+                success=False,
+                error={"message": "Admin email must be an official @rnsit.ac.in address"},
+                status=400,
+            )
+
+        if department not in ALLOWED_BRANCHES and department != "TPO":
+            return api_response(
+                success=False,
+                error={"message": f"Invalid department '{department}'. Allowed: {', '.join(ALLOWED_BRANCHES)}, TPO"},
+                status=400,
+            )
+
+        if len(str(password)) < 6:
+            return api_response(
+                success=False,
+                error={"message": "Password must be at least 6 characters"},
+                status=400,
+            )
+
+        cursor.execute("SELECT Faculty_ID FROM FACULTY WHERE LOWER(Email) = %s", (email,))
+        if cursor.fetchone():
+            return api_response(
+                success=False,
+                error={"message": "An admin with this email already exists"},
+                status=409,
+            )
+
+        hashed_password = generate_password_hash(password, method="pbkdf2:sha256")
+        cursor.execute(
+            "INSERT INTO FACULTY (Name, Dept, Email, Password) VALUES (%s, %s, %s, %s)",
+            (name, department, email, hashed_password),
+        )
+        db.commit()
+        new_id = cursor.lastrowid
+
+        actor_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id") or 0
+        log_automation_event(
+            activity_type="ADMIN_PROVISIONED",
+            actor_role="admin",
+            actor_id=actor_id,
+            entity_type="admin",
+            entity_id=new_id,
+            summary=f"Provisioned new Admin account: {name} ({email}, {department})",
+            metadata={"faculty_id": new_id, "email": email, "department": department},
+        )
+
+        return api_response(
+            success=True,
+            message="Admin account provisioned successfully",
+            data={"Faculty_ID": new_id, "Name": name, "Email": email, "Dept": department},
+            status=201,
+        )
+    except Exception as e:
+        db.rollback()
         return api_response(success=False, error={"message": str(e)}, status=500)
 
 
@@ -1462,7 +1585,13 @@ def add_internship():
 
         min_cgpa = float(data.get("min_cgpa") or 0.0)
         max_backlogs = int(data.get("max_backlogs") if data.get("max_backlogs") not in (None, "") else 0)
-        allowed_branches = (data.get("allowed_branches") or "ALL").strip().upper()
+        allowed_branches, invalid_branches = validate_allowed_branches(data.get("allowed_branches") or "ALL")
+        if invalid_branches:
+            return api_response(
+                success=False,
+                error={"message": f"Invalid branch(es): {', '.join(invalid_branches)}. Allowed: {', '.join(ALLOWED_BRANCHES)}, ALL"},
+                status=400,
+            )
         status_val = data.get("status") if data.get("status") in ("Open", "Closed") else "Open"
 
         cursor.execute(
@@ -1530,8 +1659,15 @@ def update_internship(internship_id):
         for key, col in field_map.items():
             if key in data:
                 val = data[key]
-                if key == "allowed_branches" and val:
-                    val = str(val).strip().upper()
+                if key == "allowed_branches":
+                    norm_br, invalid_br = validate_allowed_branches(val)
+                    if invalid_br:
+                        return api_response(
+                            success=False,
+                            error={"message": f"Invalid branch(es): {', '.join(invalid_br)}. Allowed: {', '.join(ALLOWED_BRANCHES)}, ALL"},
+                            status=400,
+                        )
+                    val = norm_br
                 elif key == "min_cgpa":
                     val = float(val or 0.0)
                 elif key == "max_backlogs":
@@ -2511,6 +2647,12 @@ def send_broadcast_notification():
         target_branch = (data.get("target_branch") or "").strip().upper() or None
         if target_branch == "ALL":
             target_branch = None
+        elif target_branch and target_branch not in ALLOWED_BRANCHES:
+            return api_response(
+                success=False,
+                error={"message": f"Invalid target_branch '{target_branch}'. Allowed: {', '.join(ALLOWED_BRANCHES)}, ALL"},
+                status=400,
+            )
 
         if not title or not message:
             return api_response(success=False, error={"message": "title and message are required"}, status=400)

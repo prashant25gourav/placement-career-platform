@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Edit3, Plus, RefreshCw, Trash2, Users, X } from "lucide-react";
 import Layout from "../../components/Layout";
 import api from "../../api";
+import { ALLOWED_BRANCHES } from "../../constants/branches";
 
 function tierBadge(tier) {
   if (tier === "Super Dream") return "tier-super-dream";
@@ -176,8 +177,8 @@ export default function ManageDrives() {
       requiredRole="admin"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="text-[13px] text-[#475569]">
-          Showing <strong className="font-mono-data text-[#111827]">{drives.length}</strong> drive(s)
+        <div className="text-[14px] text-[#B4B2A8]">
+          Showing <strong className="font-mono-data text-[#F5F4EF]">{drives.length}</strong> drive(s)
         </div>
         <button type="button" onClick={openCreate} className="inst-btn-primary">
           <Plus className="w-4 h-4" strokeWidth={1.75} />
@@ -187,10 +188,10 @@ export default function ManageDrives() {
 
       {banner && (
         <div
-          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-start justify-between gap-3 ${
+          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-start justify-between gap-3 ${
             banner.type === "error"
-              ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-              : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
+              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
           }`}
         >
           <div className="flex items-start gap-2">
@@ -210,40 +211,40 @@ export default function ManageDrives() {
       <div className="inst-card overflow-hidden">
         <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-8 text-center text-[13px] text-[#64748B]">Loading recruitment drives...</div>
+            <div className="p-8 text-center text-[14px] text-[#95938A]">Loading recruitment drives...</div>
           ) : drives.length === 0 ? (
-            <div className="p-8 text-center text-[13px] text-[#64748B]">No drives posted yet.</div>
+            <div className="p-8 text-center text-[14px] text-[#95938A]">No drives posted yet.</div>
           ) : (
-            <table className="w-full text-left border-collapse text-[13.5px]">
+            <table className="w-full text-left border-collapse text-[14px]">
               <thead>
-                <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Company &amp; Role</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Tier / Comp</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Criteria</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Status</th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Actions</th>
+                <tr className="bg-[#262624] border-b border-[#2E2E2B]">
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Company &amp; Role</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Tier / Comp</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Criteria</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Status</th>
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF2F6]">
+              <tbody className="divide-y divide-[#2E2E2B]">
                 {drives.map((d) => (
-                  <tr key={d.Internship_ID} className="hover:bg-[#F8FAFC]">
+                  <tr key={d.Internship_ID} className="hover:bg-[#262624]">
                     <td className="px-4 py-3">
-                      <div className="font-medium text-[#111827]">{d.Company_Name}</div>
-                      <div className="text-[12.5px] text-[#475569]">{d.Role}</div>
+                      <div className="font-medium text-[#F5F4EF]">{d.Company_Name}</div>
+                      <div className="text-xs text-[#B4B2A8]">{d.Role}</div>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span className={`badge-base ${tierBadge(d.Placement_Tier)} mr-2`}>
                         {d.Placement_Tier}
                       </span>
-                      <span className="font-mono-data text-[12.5px] text-[#111827]">
+                      <span className="font-mono-data text-xs text-[#F5F4EF]">
                         {d.Package_LPA != null
                           ? `${Number(d.Package_LPA).toFixed(2)} LPA`
                           : d.Stipend != null
-                          ? `INR ${Number(d.Stipend).toLocaleString("en-IN")}/mo`
+                          ? `₹${Number(d.Stipend).toLocaleString("en-IN")}/mo`
                           : "—"}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-mono-data text-[12px] text-[#475569]">
+                    <td className="px-4 py-3 font-mono-data text-[12px] text-[#B4B2A8]">
                       CGPA &gt;= {Number(d.Min_CGPA || 0).toFixed(2)} &middot; BL &lt;= {d.Max_Backlogs ?? 0} &middot; {d.Allowed_Branches || "ALL"}
                     </td>
                     <td className="px-4 py-3">
@@ -288,20 +289,20 @@ export default function ManageDrives() {
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="inst-card w-full max-w-[620px] p-5 my-8">
-            <div className="flex items-center justify-between pb-3 border-b border-[#DDE2E9] mb-4">
-              <h3 className="text-[16px] font-semibold text-[#111827]">
+        <div className="fixed inset-0 z-50 bg-black/65 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+          <div className="inst-card w-full max-w-[620px] max-h-[calc(100vh-2rem)] overflow-y-auto p-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#2E2E2B] mb-4">
+              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
                 {editingId ? "Edit Recruitment Drive" : "Create Recruitment Drive"}
               </h3>
               <button type="button" onClick={() => setModalOpen(false)}>
-                <X className="w-4 h-4 text-[#64748B]" strokeWidth={1.75} />
+                <X className="w-4 h-4 text-[#95938A]" strokeWidth={1.75} />
               </button>
             </div>
             <form onSubmit={handleSave} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Company</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Company</label>
                   <select
                     required
                     disabled={Boolean(editingId)}
@@ -316,7 +317,7 @@ export default function ManageDrives() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Role Title</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Role Title</label>
                   <input
                     type="text"
                     required
@@ -327,9 +328,9 @@ export default function ManageDrives() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Job Type</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Job Type</label>
                   <select
                     value={form.job_type}
                     onChange={(e) => setForm({ ...form, job_type: e.target.value })}
@@ -341,7 +342,7 @@ export default function ManageDrives() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Package (LPA)</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Package (LPA)</label>
                   <input
                     type="number"
                     step="0.1"
@@ -353,7 +354,7 @@ export default function ManageDrives() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Stipend / Mo</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Stipend / Mo</label>
                   <input
                     type="number"
                     min="0"
@@ -365,14 +366,14 @@ export default function ManageDrives() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between px-3 py-2 bg-[#F6F7F9] border border-[#DDE2E9] rounded-[6px] text-[12.5px]">
-                <span className="text-[#475569]">Auto-Classified Placement Tier</span>
+              <div className="flex items-center justify-between px-3 py-2 bg-[#141413] border border-[#2E2E2B] rounded-[6px] text-xs">
+                <span className="text-[#B4B2A8]">Auto-Classified Placement Tier</span>
                 <span className={`badge-base ${tierBadge(computedTier)}`}>{computedTier}</span>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Min CGPA</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Min CGPA</label>
                   <input
                     type="number"
                     step="0.1"
@@ -384,7 +385,7 @@ export default function ManageDrives() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Max Backlogs</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Max Backlogs</label>
                   <input
                     type="number"
                     min="0"
@@ -394,7 +395,7 @@ export default function ManageDrives() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Status</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Status</label>
                   <select
                     value={form.status}
                     onChange={(e) => setForm({ ...form, status: e.target.value })}
@@ -406,21 +407,65 @@ export default function ManageDrives() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
-                    Allowed Branches (comma-sep or ALL)
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1.5">
+                    Allowed Branches
                   </label>
-                  <input
-                    type="text"
-                    value={form.allowed_branches}
-                    onChange={(e) => setForm({ ...form, allowed_branches: e.target.value.toUpperCase() })}
-                    placeholder="CSE,ISE,AIML"
-                    className="inst-input font-mono-data"
-                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {(() => {
+                      const curRaw = (form.allowed_branches || "ALL").toUpperCase();
+                      const isAll = !curRaw || curRaw === "ALL";
+                      const selectedSet = new Set(
+                        isAll ? [] : curRaw.split(",").map((x) => x.trim()).filter(Boolean)
+                      );
+                      const toggleBranch = (branch) => {
+                        const next = new Set(selectedSet);
+                        if (next.has(branch)) next.delete(branch);
+                        else next.add(branch);
+                        const ordered = ALLOWED_BRANCHES.filter((b) => next.has(b));
+                        setForm({
+                          ...form,
+                          allowed_branches: ordered.length === 0 ? "ALL" : ordered.join(","),
+                        });
+                      };
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setForm({ ...form, allowed_branches: "ALL" })}
+                            className={`px-2.5 py-1 text-xs font-medium rounded-[6px] border ${
+                              isAll
+                                ? "bg-[#FAF9F5] text-[#141413] border-[#FAF9F5]"
+                                : "bg-[#262624] text-[#B4B2A8] border-[#2E2E2B] hover:border-[#3F3F3B] hover:text-[#F5F4EF]"
+                            }`}
+                          >
+                            ALL
+                          </button>
+                          {ALLOWED_BRANCHES.map((b) => {
+                            const active = selectedSet.has(b);
+                            return (
+                              <button
+                                key={b}
+                                type="button"
+                                onClick={() => toggleBranch(b)}
+                                className={`px-2.5 py-1 text-xs font-medium rounded-[6px] border ${
+                                  active
+                                    ? "bg-[#FAF9F5] text-[#141413] border-[#FAF9F5]"
+                                    : "bg-[#262624] text-[#B4B2A8] border-[#2E2E2B] hover:border-[#3F3F3B] hover:text-[#F5F4EF]"
+                                }`}
+                              >
+                                {b}
+                              </button>
+                            );
+                          })}
+                        </>
+                      );
+                    })()}
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                     Duration (optional)
                   </label>
                   <input
@@ -434,7 +479,7 @@ export default function ManageDrives() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Required Skills (comma-separated)
                 </label>
                 <input
@@ -448,7 +493,7 @@ export default function ManageDrives() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Drive Date</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Drive Date</label>
                   <input
                     type="date"
                     value={form.drive_date}
@@ -457,7 +502,7 @@ export default function ManageDrives() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Deadline</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Deadline</label>
                   <input
                     type="date"
                     value={form.deadline}
@@ -468,7 +513,7 @@ export default function ManageDrives() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">Description</label>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Description</label>
                 <textarea
                   rows={2}
                   value={form.description}
@@ -490,14 +535,14 @@ export default function ManageDrives() {
 
       {/* Eligibility Inspector Modal */}
       {inspectorDrive && (
-        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
           <div className="inst-card w-full max-w-[900px] max-h-[85vh] flex flex-col">
-            <div className="px-5 py-4 border-b border-[#DDE2E9] flex items-center justify-between gap-3">
+            <div className="px-5 py-4 border-b border-[#2E2E2B] flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="text-[16px] font-semibold text-[#111827] truncate">
+                <h3 title={`Eligibility Inspector — ${inspectorDrive.Company_Name} / ${inspectorDrive.Role}`} className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF] truncate">
                   Eligibility Inspector — {inspectorDrive.Company_Name} / {inspectorDrive.Role}
                 </h3>
-                <p className="font-mono-data text-[12px] text-[#64748B] mt-0.5">
+                <p className="font-mono-data text-[12px] text-[#95938A] mt-0.5">
                   Tier: {inspectorDrive.Placement_Tier} &middot; Min CGPA: {Number(inspectorDrive.Min_CGPA || 0).toFixed(2)} &middot; Max BL: {inspectorDrive.Max_Backlogs ?? 0} &middot; Branches: {inspectorDrive.Allowed_Branches || "ALL"}
                 </p>
               </div>
@@ -510,13 +555,13 @@ export default function ManageDrives() {
                   <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Recompute
                 </button>
                 <button type="button" onClick={() => setInspectorDrive(null)}>
-                  <X className="w-4 h-4 text-[#64748B]" strokeWidth={1.75} />
+                  <X className="w-4 h-4 text-[#95938A]" strokeWidth={1.75} />
                 </button>
               </div>
             </div>
 
-            <div className="px-5 py-3 bg-[#F6F7F9] border-b border-[#DDE2E9] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 text-[12.5px]">
+            <div className="px-5 py-3 bg-[#141413] border-b border-[#2E2E2B] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 text-xs">
                 <span className="badge-base badge-verified font-mono-data">
                   {inspectorData ? inspectorData.eligible_count : 0} Eligible
                 </span>
@@ -524,14 +569,14 @@ export default function ManageDrives() {
                   {inspectorData ? inspectorData.ineligible_count : 0} Ineligible
                 </span>
               </div>
-              <div className="inline-flex p-0.5 bg-[#EEF2F6] border border-[#DDE2E9] rounded-[6px]">
+              <div className="inline-flex p-0.5 bg-[#262624] border border-[#2E2E2B] rounded-[6px]">
                 {["all", "eligible", "ineligible"].map((f) => (
                   <button
                     key={f}
                     type="button"
                     onClick={() => setInspectorFilter(f)}
                     className={`px-2.5 py-1 text-[12px] font-medium rounded-[4px] capitalize ${
-                      inspectorFilter === f ? "bg-white text-[#1B365D] border border-[#DDE2E9]" : "text-[#475569]"
+                      inspectorFilter === f ? "bg-[#1F1F1D] text-[#D97757] border border-[#2E2E2B]" : "text-[#B4B2A8]"
                     }`}
                   >
                     {f}
@@ -540,27 +585,27 @@ export default function ManageDrives() {
               </div>
             </div>
 
-            <div className="overflow-y-auto flex-1">
+            <div className="overflow-auto flex-1">
               {inspectorLoading ? (
-                <div className="p-8 text-center text-[13px] text-[#64748B]">Loading eligibility evaluation...</div>
+                <div className="p-8 text-center text-[14px] text-[#95938A]">Loading eligibility evaluation...</div>
               ) : (
-                <table className="w-full text-left border-collapse text-[13px]">
-                  <thead className="sticky top-0 bg-[#EEF2F6] border-b border-[#DDE2E9]">
+                <table className="w-full text-left border-collapse text-[14px]">
+                  <thead className="sticky top-0 bg-[#262624] border-b border-[#2E2E2B]">
                     <tr>
-                      <th className="px-4 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Student</th>
-                      <th className="px-4 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">CGPA / BL</th>
-                      <th className="px-4 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Offer Tier</th>
-                      <th className="px-4 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">Status &amp; Reasons</th>
+                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Student</th>
+                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">CGPA / BL</th>
+                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Offer Tier</th>
+                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Status &amp; Reasons</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EEF2F6]">
+                  <tbody className="divide-y divide-[#2E2E2B]">
                     {inspectorStudents.map((s) => (
                       <tr key={s.Student_ID}>
                         <td className="px-4 py-2.5">
-                          <div className="font-medium text-[#111827]">{s.Name}</div>
-                          <div className="font-mono-data text-[11.5px] text-[#64748B]">{s.USN} &middot; {s.Dept}</div>
+                          <div className="font-medium text-[#F5F4EF]">{s.Name}</div>
+                          <div className="font-mono-data text-xs text-[#95938A] tracking-[0.03em]">{s.USN} &middot; {s.Dept}</div>
                         </td>
-                        <td className="px-4 py-2.5 font-mono-data text-[12.5px] whitespace-nowrap">
+                        <td className="px-4 py-2.5 font-mono-data text-xs whitespace-nowrap">
                           {s.CGPA != null ? Number(s.CGPA).toFixed(2) : "—"} / {s.Active_Backlogs ?? 0}
                         </td>
                         <td className="px-4 py-2.5">
@@ -573,7 +618,7 @@ export default function ManageDrives() {
                             {s.Is_Eligible ? "Eligible" : "Ineligible"}
                           </span>
                           {!s.Is_Eligible && s.Reasons && s.Reasons.length > 0 && (
-                            <ul className="mt-1 text-[11.5px] text-[#991B1B] list-disc list-inside space-y-0.5">
+                            <ul className="mt-1 text-xs text-[#FCA5A5] list-disc list-inside space-y-0.5 tracking-[0.03em]">
                               {s.Reasons.map((r, i) => <li key={i}>{r}</li>)}
                             </ul>
                           )}

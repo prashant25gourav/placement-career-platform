@@ -12,6 +12,11 @@ from mongo_config import log_automation_event
 
 def check_duplicate_application(cursor, student_id, internship_id, email=None, usn=None):
     """Check whether this student (by ID, email, or USN) already applied to `internship_id`."""
+    if email:
+        email = str(email).strip().lower()
+    if usn:
+        usn = str(usn).strip().upper()
+
     if email is None or usn is None:
         cursor.execute(
             "SELECT Student_ID, Email, USN FROM STUDENT WHERE Student_ID = %s",
@@ -19,8 +24,8 @@ def check_duplicate_application(cursor, student_id, internship_id, email=None, u
         )
         student_row = cursor.fetchone()
         if student_row:
-            email = email or student_row.get("Email")
-            usn = usn or student_row.get("USN")
+            email = email or (student_row.get("Email") or "").strip().lower() or None
+            usn = usn or (student_row.get("USN") or "").strip().upper() or None
 
     cursor.execute(
         "SELECT Company_ID, Role FROM INTERNSHIP WHERE Internship_ID = %s",

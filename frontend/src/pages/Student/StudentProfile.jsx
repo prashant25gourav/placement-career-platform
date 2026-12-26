@@ -176,10 +176,10 @@ export default function StudentProfile() {
     >
       {banner && (
         <div
-          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-start gap-2 ${
+          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-start gap-2 ${
             banner.type === "error"
-              ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-              : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
+              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
           }`}
         >
           {banner.type === "error" ? (
@@ -195,17 +195,17 @@ export default function StudentProfile() {
       {student && (
         <div className="inst-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
-            <div className="w-12 h-12 rounded-[6px] bg-[#1B365D] text-white font-semibold text-[16px] flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-[6px] bg-[#262624] border border-[#3F3F3B] text-[#F5F4EF] font-semibold text-[16px] flex items-center justify-center shrink-0">
               {getInitials(student.Name)}
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-[17px] font-semibold text-[#111827]">{student.Name}</h2>
+                <h2 className="font-serif-display text-[22px] font-medium leading-[1.25] text-[#F5F4EF]">{student.Name}</h2>
                 <span className="font-mono-data badge-base badge-neutral">
                   {student.USN || "USN Pending"}
                 </span>
               </div>
-              <div className="text-[13px] text-[#475569] mt-0.5">
+              <div className="text-[14px] text-[#B4B2A8] mt-0.5">
                 {student.Dept} &middot; {student.Email}
               </div>
             </div>
@@ -213,10 +213,10 @@ export default function StudentProfile() {
 
           <div className="flex items-center gap-5">
             <div className="text-right">
-              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                 Readiness Score
               </div>
-              <div className="font-mono-data text-[20px] font-semibold text-[#1B365D]">
+              <div className="font-mono-data text-[20px] font-semibold text-[#D97757]">
                 {readiness ? `${readiness.score}%` : "—"}
               </div>
             </div>
@@ -227,16 +227,16 @@ export default function StudentProfile() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Editable Profile Form */}
         <section className="lg:col-span-7 inst-card p-5">
-          <h3 className="text-[15px] font-semibold text-[#111827] mb-1">
+          <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF] mb-1">
             Editable Profile Details
           </h3>
-          <p className="text-[12.5px] text-[#64748B] mb-4">
+          <p className="text-xs text-[#95938A] mb-4">
             Verified academic fields (CGPA and Active Backlogs) are locked and updated exclusively via TPO verification.
           </p>
 
           <form onSubmit={handleSaveProfile} className="space-y-3.5">
             <div>
-              <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                 Short Bio
               </label>
               <textarea
@@ -250,7 +250,7 @@ export default function StudentProfile() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   GitHub URL
                 </label>
                 <input
@@ -262,7 +262,7 @@ export default function StudentProfile() {
                 />
               </div>
               <div>
-                <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   LinkedIn URL
                 </label>
                 <input
@@ -275,9 +275,9 @@ export default function StudentProfile() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Batch Year
                 </label>
                 <input
@@ -290,7 +290,7 @@ export default function StudentProfile() {
                 />
               </div>
               <div>
-                <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Semester
                 </label>
                 <input
@@ -303,7 +303,7 @@ export default function StudentProfile() {
                 />
               </div>
               <div>
-                <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Phone
                 </label>
                 <input
@@ -316,7 +316,7 @@ export default function StudentProfile() {
             </div>
 
             <div>
-              <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                 Technical Skills (comma-separated)
               </label>
               <input
@@ -342,30 +342,30 @@ export default function StudentProfile() {
           {/* Anti-Fraud Academic Verification Gate */}
           <section className="inst-card p-5">
             <div className="flex items-center gap-2 mb-1">
-              <Lock className="w-4 h-4 text-[#1B365D]" strokeWidth={1.75} />
-              <h3 className="text-[15px] font-semibold text-[#111827]">
+              <Lock className="w-4 h-4 text-[#D97757]" strokeWidth={1.75} />
+              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
                 Academic Verification Gate
               </h3>
             </div>
-            <p className="text-[12.5px] text-[#64748B] mb-3.5">
+            <p className="text-xs text-[#95938A] mb-3.5">
               Changes to verified academics require TPO approval with an official marksheet PDF.
             </p>
 
             {/* Read-only verified values */}
-            <div className="grid grid-cols-2 gap-3 mb-4 p-3 rounded-[6px] bg-[#EEF2F6] border border-[#DDE2E9]">
+            <div className="grid grid-cols-2 gap-3 mb-4 p-3 rounded-[6px] bg-[#262624] border border-[#2E2E2B]">
               <div>
-                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">
+                <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                   Verified CGPA
                 </div>
-                <div className="font-mono-data text-[20px] font-semibold text-[#111827]">
+                <div className="font-mono-data text-[20px] font-semibold text-[#F5F4EF]">
                   {student && student.CGPA != null ? Number(student.CGPA).toFixed(2) : "—"}
                 </div>
               </div>
               <div>
-                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">
+                <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                   Active Backlogs
                 </div>
-                <div className="font-mono-data text-[20px] font-semibold text-[#111827]">
+                <div className="font-mono-data text-[20px] font-semibold text-[#F5F4EF]">
                   {student ? student.Active_Backlogs ?? 0 : "—"}
                 </div>
               </div>
@@ -374,7 +374,7 @@ export default function StudentProfile() {
             <form onSubmit={handleSubmitAcademicRequest} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                     Proposed CGPA
                   </label>
                   <input
@@ -389,7 +389,7 @@ export default function StudentProfile() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                     Proposed Backlogs
                   </label>
                   <input
@@ -404,7 +404,7 @@ export default function StudentProfile() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Marksheet / Result Proof (PDF)
                 </label>
                 <input
@@ -412,7 +412,7 @@ export default function StudentProfile() {
                   accept=".pdf"
                   required
                   onChange={(e) => setAcadForm({ ...acadForm, proof_pdf: e.target.files[0] || null })}
-                  className="inst-input text-[12.5px]"
+                  className="inst-input text-xs"
                 />
               </div>
 
@@ -425,10 +425,10 @@ export default function StudentProfile() {
 
           {/* Change Password */}
           <section className="inst-card p-5">
-            <h3 className="text-[15px] font-semibold text-[#111827] mb-3">Change Password</h3>
+            <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF] mb-3">Change Password</h3>
             <form onSubmit={handleChangePassword} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Current Password
                 </label>
                 <input
@@ -440,7 +440,7 @@ export default function StudentProfile() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   New Password
                 </label>
                 <input
@@ -453,7 +453,7 @@ export default function StudentProfile() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Confirm New Password
                 </label>
                 <input
@@ -475,54 +475,54 @@ export default function StudentProfile() {
 
       {/* Academic Verification History */}
       <section className="inst-card mt-5 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#DDE2E9]">
-          <h3 className="text-[15px] font-semibold text-[#111827]">
+        <div className="px-5 py-3.5 border-b border-[#2E2E2B]">
+          <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
             Academic Verification Request History
           </h3>
         </div>
         <div className="overflow-x-auto">
           {requests.length === 0 ? (
-            <div className="p-6 text-center text-[13px] text-[#64748B]">
+            <div className="p-6 text-center text-[14px] text-[#95938A]">
               No academic verification requests submitted yet.
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                <tr className="bg-[#262624] border-b border-[#2E2E2B]">
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                     Submitted
                   </th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                     CGPA Change
                   </th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                     Backlogs Change
                   </th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                     Status &amp; Remarks
                   </th>
-                  <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">
+                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">
                     Proof
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF2F6] text-[13.5px]">
+              <tbody className="divide-y divide-[#2E2E2B] text-[14px]">
                 {requests.map((req) => (
                   <tr key={req.Request_ID}>
-                    <td className="px-4 py-3 font-mono-data text-[12.5px] text-[#64748B] whitespace-nowrap">
+                    <td className="px-4 py-3 font-mono-data text-xs text-[#95938A] whitespace-nowrap">
                       {req.Created_At ? new Date(req.Created_At).toLocaleDateString("en-IN") : "—"}
                     </td>
-                    <td className="px-4 py-3 font-mono-data text-[13px] text-[#111827] whitespace-nowrap">
-                      {Number(req.Current_CGPA).toFixed(2)} -&gt;{" "}
+                    <td className="px-4 py-3 font-mono-data text-[14px] text-[#F5F4EF] whitespace-nowrap">
+                      {Number(req.Current_CGPA).toFixed(2)} →{" "}
                       <strong>{Number(req.Proposed_CGPA).toFixed(2)}</strong>
                     </td>
-                    <td className="px-4 py-3 font-mono-data text-[13px] text-[#111827] whitespace-nowrap">
-                      {req.Current_Backlogs} -&gt; <strong>{req.Proposed_Backlogs}</strong>
+                    <td className="px-4 py-3 font-mono-data text-[14px] text-[#F5F4EF] whitespace-nowrap">
+                      {req.Current_Backlogs} → <strong>{req.Proposed_Backlogs}</strong>
                     </td>
                     <td className="px-4 py-3">
                       <span className={`badge-base ${statusBadge(req.Status)}`}>{req.Status}</span>
                       {req.Admin_Remarks && (
-                        <div className="text-[12px] text-[#475569] mt-0.5">
+                        <div className="text-[12px] text-[#B4B2A8] mt-0.5">
                           {req.Admin_Remarks}
                         </div>
                       )}

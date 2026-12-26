@@ -50,20 +50,20 @@ function MatchRing({ score }) {
   return (
     <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
       <svg width="64" height="64" viewBox="0 0 64 64" className="-rotate-90">
-        <circle cx="32" cy="32" r={r} fill="none" stroke="#EEF2F6" strokeWidth="6" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="#2E2E2B" strokeWidth="6" />
         <circle
           cx="32"
           cy="32"
           r={r}
           fill="none"
-          stroke={pct >= 70 ? "#166534" : pct >= 40 ? "#1B365D" : "#8C2D19"}
+          stroke={pct >= 75 ? "#86EFAC" : "#D97757"}
           strokeWidth="6"
           strokeDasharray={c}
           strokeDashoffset={offset}
           strokeLinecap="butt"
         />
       </svg>
-      <span className="font-mono-data absolute text-[12px] font-semibold text-[#111827]">
+      <span className="font-mono-data absolute text-[12px] font-semibold text-[#F5F4EF]">
         {Math.round(pct)}%
       </span>
     </div>
@@ -281,7 +281,7 @@ export default function JobsHub() {
       requiredRole="student"
     >
       {/* Tabs */}
-      <div className="border-b border-[#DDE2E9] mb-5 flex items-center gap-6 overflow-x-auto">
+      <div className="border-b border-[#2E2E2B] mb-5 flex items-center gap-6 overflow-x-auto">
         {[
           { id: "opportunities", label: `Opportunities (${activeDrives.length})` },
           { id: "applications", label: `Applications (${applications.length})` },
@@ -294,10 +294,10 @@ export default function JobsHub() {
               setActiveTab(tab.id);
               setBanner(null);
             }}
-            className={`pb-3 text-[13.5px] font-medium whitespace-nowrap border-b-2 transition-colors ${
+            className={`pb-3 text-[14px] font-medium whitespace-nowrap border-b-2 transition-colors ${
               activeTab === tab.id
-                ? "border-[#1B365D] text-[#1B365D]"
-                : "border-transparent text-[#64748B] hover:text-[#111827]"
+                ? "border-[#D97757] text-[#D97757]"
+                : "border-transparent text-[#95938A] hover:text-[#F5F4EF]"
             }`}
           >
             {tab.label}
@@ -308,10 +308,10 @@ export default function JobsHub() {
       {/* Feedback Banner */}
       {banner && (
         <div
-          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-start justify-between gap-3 ${
+          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-start justify-between gap-3 ${
             banner.type === "error"
-              ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-              : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
+              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
           }`}
         >
           <div className="flex items-start gap-2">
@@ -334,14 +334,14 @@ export default function JobsHub() {
           {/* Overall Summary KPI Panel */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-4">
             {[
-              { label: "Total Active", value: activeDrives.length, cls: "text-[#111827]" },
-              { label: "Eligible", value: eligibleCount, cls: "text-[#166534]" },
-              { label: "Non-Eligible", value: nonEligibleCount, cls: "text-[#991B1B]" },
-              { label: "Applications", value: applications.length, cls: "text-[#1B365D]" },
-              { label: "Approved Offers", value: totalApprovedOffers, cls: "text-[#111827]" },
+              { label: "Total Active", value: activeDrives.length, cls: "text-[#F5F4EF]" },
+              { label: "Eligible", value: eligibleCount, cls: "text-[#86EFAC]" },
+              { label: "Non-Eligible", value: nonEligibleCount, cls: "text-[#FCA5A5]" },
+              { label: "Applications", value: applications.length, cls: "text-[#D97757]" },
+              { label: "Approved Offers", value: totalApprovedOffers, cls: "text-[#F5F4EF]" },
             ].map((k) => (
               <div key={k.label} className="inst-card px-3.5 py-3">
-                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">
+                <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                   {k.label}
                 </div>
                 <div className={`font-mono-data text-[20px] font-semibold mt-0.5 ${k.cls}`}>
@@ -352,7 +352,7 @@ export default function JobsHub() {
           </div>
 
           {verifiedResumes.length === 0 && (
-            <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] text-[13px] flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[rgba(245,158,11,0.28)] bg-[rgba(245,158,11,0.12)] text-[#FCD34D] text-[14px] flex flex-wrap items-center justify-between gap-2">
               <span>
                 No verified resume found in your vault. A verified resume is required before submitting applications.
               </span>
@@ -364,7 +364,7 @@ export default function JobsHub() {
 
           {/* Filters */}
           <div className="inst-card p-3 mb-4 flex flex-wrap items-center gap-3">
-            <div className="inline-flex p-0.5 bg-[#EEF2F6] border border-[#DDE2E9] rounded-[6px]">
+            <div className="inline-flex p-0.5 bg-[#262624] border border-[#2E2E2B] rounded-[6px]">
               {[
                 { id: "all", label: "All" },
                 { id: "eligible", label: "Eligible" },
@@ -374,10 +374,10 @@ export default function JobsHub() {
                   key={opt.id}
                   type="button"
                   onClick={() => setEligFilter(opt.id)}
-                  className={`px-3 py-1 text-[12.5px] font-medium rounded-[4px] ${
+                  className={`px-3 py-1 text-xs font-medium rounded-[4px] ${
                     eligFilter === opt.id
-                      ? "bg-white text-[#1B365D] border border-[#DDE2E9]"
-                      : "text-[#475569]"
+                      ? "bg-[#1F1F1D] text-[#D97757] border border-[#2E2E2B]"
+                      : "text-[#B4B2A8]"
                   }`}
                 >
                   {opt.label}
@@ -388,7 +388,7 @@ export default function JobsHub() {
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="inst-input w-auto py-1.5 text-[13px]"
+              className="inst-input w-auto py-1.5 text-[14px]"
             >
               <option value="all">All Types</option>
               <option value="Full-Time">Full-Time</option>
@@ -397,24 +397,24 @@ export default function JobsHub() {
             </select>
 
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
+              <Search className="w-4 h-4 text-[#95938A] absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search company, role, skill, or tier..."
-                className="inst-input pl-9 py-1.5 text-[13px]"
+                className="inst-input pl-9 py-1.5 text-[14px]"
               />
             </div>
           </div>
 
           {/* Drive List */}
           {loading ? (
-            <div className="inst-card p-8 text-center text-[13.5px] text-[#64748B]">
+            <div className="inst-card p-8 text-center text-[14px] text-[#95938A]">
               Loading recruitment drives...
             </div>
           ) : filteredDrives.length === 0 ? (
-            <div className="inst-card p-8 text-center text-[13.5px] text-[#64748B]">
+            <div className="inst-card p-8 text-center text-[14px] text-[#95938A]">
               No active drives match your current filters.
             </div>
           ) : (
@@ -427,7 +427,7 @@ export default function JobsHub() {
                   drive.Package_LPA != null
                     ? `${Number(drive.Package_LPA).toFixed(2)} LPA`
                     : drive.Stipend != null
-                    ? `INR ${Number(drive.Stipend).toLocaleString("en-IN")}/mo`
+                    ? `₹${Number(drive.Stipend).toLocaleString("en-IN")}/mo`
                     : "Not Disclosed";
 
                 return (
@@ -435,11 +435,11 @@ export default function JobsHub() {
                     <div className="p-4 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2 mb-1">
-                          <span className="text-[15px] font-semibold text-[#111827]">
+                          <span className="text-[15px] font-semibold text-[#F5F4EF]">
                             {drive.Company_Name}
                           </span>
-                          <span className="text-[#94A3B8]">/</span>
-                          <span className="text-[14.5px] font-medium text-[#1B365D]">
+                          <span className="text-[#95938A]">/</span>
+                          <span className="text-[14px] font-medium text-[#D97757]">
                             {drive.Role}
                           </span>
                           <span className={`badge-base ${tierBadgeClass(drive.Placement_Tier)}`}>
@@ -457,33 +457,33 @@ export default function JobsHub() {
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12.5px] text-[#475569] mt-2">
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#B4B2A8] mt-2">
                           <span>
                             Compensation:{" "}
-                            <strong className="font-mono-data text-[#111827]">{compText}</strong>
+                            <strong className="font-mono-data text-[#F5F4EF]">{compText}</strong>
                           </span>
                           <span>
                             Min CGPA:{" "}
-                            <strong className="font-mono-data text-[#111827]">
+                            <strong className="font-mono-data text-[#F5F4EF]">
                               {Number(drive.Min_CGPA || 0).toFixed(2)}
                             </strong>
                           </span>
                           <span>
                             Max Backlogs:{" "}
-                            <strong className="font-mono-data text-[#111827]">
+                            <strong className="font-mono-data text-[#F5F4EF]">
                               {drive.Max_Backlogs ?? 0}
                             </strong>
                           </span>
                           <span>
                             Branches:{" "}
-                            <strong className="font-mono-data text-[#111827]">
+                            <strong className="font-mono-data text-[#F5F4EF]">
                               {drive.Allowed_Branches || "ALL"}
                             </strong>
                           </span>
                           {drive.Deadline && (
                             <span>
                               Deadline:{" "}
-                              <strong className="font-mono-data text-[#111827]">
+                              <strong className="font-mono-data text-[#F5F4EF]">
                                 {String(drive.Deadline).slice(0, 10)}
                               </strong>
                             </span>
@@ -491,7 +491,7 @@ export default function JobsHub() {
                         </div>
 
                         {!drive.Is_Eligible && Array.isArray(drive.Reasons) && drive.Reasons.length > 0 && (
-                          <div className="mt-2.5 px-3 py-2 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] text-[12.5px]">
+                          <div className="mt-2.5 px-3 py-2 rounded-[6px] border border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5] text-xs">
                             <div className="font-semibold mb-0.5">Eligibility Block Reasons:</div>
                             <ul className="list-disc list-inside space-y-0.5">
                               {drive.Reasons.map((reason, idx) => (
@@ -516,7 +516,7 @@ export default function JobsHub() {
                                 [drive.Internship_ID]: e.target.value,
                               }))
                             }
-                            className="inst-input py-1.5 text-[12.5px]"
+                            className="inst-input py-1.5 text-xs"
                           >
                             {verifiedResumes.map((r) => (
                               <option key={r.Resume_ID} value={r.Resume_ID}>
@@ -530,7 +530,7 @@ export default function JobsHub() {
                           <button
                             type="button"
                             onClick={() => toggleSkillGap(drive.Internship_ID)}
-                            className="inst-btn-secondary py-1.5 px-3 text-[12.5px]"
+                            className="inst-btn-secondary py-1.5 px-3 text-xs"
                           >
                             Skill Match
                             {isExpanded ? (
@@ -544,7 +544,7 @@ export default function JobsHub() {
                             type="button"
                             onClick={() => handleApply(drive)}
                             disabled={applyingId === drive.Internship_ID}
-                            className={`py-1.5 px-3.5 text-[12.5px] ${
+                            className={`py-1.5 px-3.5 text-xs ${
                               alreadyApplied ? "inst-btn-secondary" : "inst-btn-primary"
                             }`}
                           >
@@ -560,20 +560,20 @@ export default function JobsHub() {
 
                     {/* Inline Skill Match & Missing Requirements */}
                     {isExpanded && (
-                      <div className="border-t border-[#DDE2E9] bg-[#F6F7F9] px-4 py-3.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mb-2.5">
+                      <div className="border-t border-[#2E2E2B] bg-[#141413] px-4 py-3.5">
+                        <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] mb-2.5">
                           Skill Match &amp; Missing Requirements
                         </div>
                         {!gap ? (
-                          <div className="text-[13px] text-[#64748B]">Calculating skill match...</div>
+                          <div className="text-[14px] text-[#95938A]">Calculating skill match...</div>
                         ) : gap.error ? (
-                          <div className="text-[13px] text-[#991B1B]">{gap.error}</div>
+                          <div className="text-[14px] text-[#FCA5A5]">{gap.error}</div>
                         ) : (
                           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                             <MatchRing score={gap.match_score} />
                             <div className="flex-1 space-y-2">
                               <div>
-                                <span className="text-[11.5px] font-medium text-[#475569] mr-2">
+                                <span className="text-xs font-medium text-[#B4B2A8] mr-2 tracking-[0.03em]">
                                   Matched Skills:
                                 </span>
                                 {gap.matched_skills && gap.matched_skills.length > 0 ? (
@@ -585,11 +585,11 @@ export default function JobsHub() {
                                     ))}
                                   </span>
                                 ) : (
-                                  <span className="text-[12.5px] text-[#64748B]">None matched yet</span>
+                                  <span className="text-xs text-[#95938A]">None matched yet</span>
                                 )}
                               </div>
                               <div>
-                                <span className="text-[11.5px] font-medium text-[#475569] mr-2">
+                                <span className="text-xs font-medium text-[#B4B2A8] mr-2 tracking-[0.03em]">
                                   Missing Requirements:
                                 </span>
                                 {gap.missing_skills && gap.missing_skills.length > 0 ? (
@@ -601,7 +601,7 @@ export default function JobsHub() {
                                     ))}
                                   </span>
                                 ) : (
-                                  <span className="text-[12.5px] text-[#166534]">
+                                  <span className="text-xs text-[#86EFAC]">
                                     All listed requirements covered
                                   </span>
                                 )}
@@ -624,52 +624,52 @@ export default function JobsHub() {
         <div className="inst-card overflow-hidden">
           <div className="overflow-x-auto">
             {applications.length === 0 ? (
-              <div className="p-8 text-center text-[13.5px] text-[#64748B]">
+              <div className="p-8 text-center text-[14px] text-[#95938A]">
                 No applications submitted yet. Browse the Opportunities tab to apply.
               </div>
             ) : (
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
-                    <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  <tr className="bg-[#262624] border-b border-[#2E2E2B]">
+                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                       Company &amp; Role
                     </th>
-                    <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                       Tier
                     </th>
-                    <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                       Resume Used
                     </th>
-                    <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">
+                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">
                       Match
                     </th>
-                    <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">
                       Stage Progress
                     </th>
-                    <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">
+                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">
                       Applied On
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEF2F6] text-[13.5px]">
+                <tbody className="divide-y divide-[#2E2E2B] text-[14px]">
                   {applications.map((app) => {
                     const isRejected = app.Status === "Rejected";
                     const curIdx = PIPELINE_STAGES.indexOf(app.Status);
                     return (
-                      <tr key={app.App_ID} className="hover:bg-[#F8FAFC]">
+                      <tr key={app.App_ID} className="hover:bg-[#262624]">
                         <td className="px-4 py-3">
-                          <div className="font-medium text-[#111827]">{app.Company_Name}</div>
-                          <div className="text-[12px] text-[#475569]">{app.Role}</div>
+                          <div className="font-medium text-[#F5F4EF]">{app.Company_Name}</div>
+                          <div className="text-[12px] text-[#B4B2A8]">{app.Role}</div>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className={`badge-base ${tierBadgeClass(app.Placement_Tier)}`}>
                             {app.Placement_Tier || app.Job_Type}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-[12.5px] text-[#475569]">
+                        <td className="px-4 py-3 text-xs text-[#B4B2A8]">
                           {app.Resume_Label || "—"}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono-data text-[13px] font-medium text-[#111827]">
+                        <td className="px-4 py-3 text-right font-mono-data text-[14px] font-medium text-[#F5F4EF]">
                           {app.Resume_Match_Score != null
                             ? `${Math.round(Number(app.Resume_Match_Score))}%`
                             : "—"}
@@ -695,7 +695,7 @@ export default function JobsHub() {
                                       {st === "Interview" ? "Shortlisted" : st}
                                     </span>
                                     {idx < PIPELINE_STAGES.length - 1 && (
-                                      <span className="text-[#CBD5E1] text-[11px]">-</span>
+                                      <span className="text-[#95938A] text-xs tracking-[0.03em]">→</span>
                                     )}
                                   </React.Fragment>
                                 );
@@ -703,7 +703,7 @@ export default function JobsHub() {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono-data text-[12.5px] text-[#64748B] whitespace-nowrap">
+                        <td className="px-4 py-3 text-right font-mono-data text-xs text-[#95938A] whitespace-nowrap">
                           {app.Apply_Date ? String(app.Apply_Date).slice(0, 10) : "—"}
                         </td>
                       </tr>
@@ -719,12 +719,12 @@ export default function JobsHub() {
       {/* TAB 3: OFFERS */}
       {activeTab === "offers" && (
         <div className="space-y-5">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-[15px] font-semibold text-[#111827]">
+              <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
                 On-Campus &amp; Direct Offers
               </h2>
-              <p className="text-[12.5px] text-[#64748B]">
+              <p className="text-xs text-[#95938A]">
                 Report external/off-campus offers with PDF proof for TPO verification and tier tracking.
               </p>
             </div>
@@ -740,86 +740,88 @@ export default function JobsHub() {
 
           {/* On-Campus Selected Offers */}
           <div className="inst-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#DDE2E9] bg-[#F8FAFC]">
-              <h3 className="text-[13px] font-semibold text-[#111827]">
+            <div className="px-4 py-3 border-b border-[#2E2E2B] bg-[#262624]">
+              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
                 On-Campus Selected Offers ({onCampusOffers.length})
               </h3>
             </div>
             {onCampusOffers.length === 0 ? (
-              <div className="p-6 text-[13px] text-[#64748B] text-center">
+              <div className="p-6 text-[14px] text-[#95938A] text-center">
                 No on-campus selected offers recorded yet.
               </div>
             ) : (
+              <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
-                    <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Company</th>
-                    <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Role</th>
-                    <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Tier</th>
-                    <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Package</th>
+                  <tr className="bg-[#262624] border-b border-[#2E2E2B]">
+                    <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Company</th>
+                    <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Role</th>
+                    <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Tier</th>
+                    <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Package</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEF2F6] text-[13.5px]">
+                <tbody className="divide-y divide-[#2E2E2B] text-[14px]">
                   {onCampusOffers.map((o) => (
                     <tr key={o.App_ID}>
-                      <td className="px-4 py-3 font-medium text-[#111827]">{o.Company_Name}</td>
-                      <td className="px-4 py-3 text-[#475569]">{o.Role}</td>
+                      <td className="px-4 py-3 font-medium text-[#F5F4EF]">{o.Company_Name}</td>
+                      <td className="px-4 py-3 text-[#B4B2A8]">{o.Role}</td>
                       <td className="px-4 py-3">
                         <span className={`badge-base ${tierBadgeClass(o.Placement_Tier)}`}>
                           {o.Placement_Tier}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono-data text-[#111827]">
+                      <td className="px-4 py-3 text-right font-mono-data text-[#F5F4EF]">
                         {o.Package_LPA != null ? `${Number(o.Package_LPA).toFixed(2)} LPA` : "—"}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
 
           {/* Direct / Off-Campus Offers */}
           <div className="inst-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#DDE2E9] bg-[#F8FAFC]">
-              <h3 className="text-[13px] font-semibold text-[#111827]">
+            <div className="px-4 py-3 border-b border-[#2E2E2B] bg-[#262624]">
+              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
                 Reported Direct / Off-Campus Offers ({offers.length})
               </h3>
             </div>
             {offers.length === 0 ? (
-              <div className="p-6 text-[13px] text-[#64748B] text-center">
+              <div className="p-6 text-[14px] text-[#95938A] text-center">
                 No direct or off-campus offers reported.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#EEF2F6] border-b border-[#DDE2E9]">
-                      <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Company &amp; Role</th>
-                      <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Type / Tier</th>
-                      <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Compensation</th>
-                      <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">TPO Status</th>
-                      <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] text-right">Letter</th>
+                    <tr className="bg-[#262624] border-b border-[#2E2E2B]">
+                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Company &amp; Role</th>
+                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Type / Tier</th>
+                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Compensation</th>
+                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">TPO Status</th>
+                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Letter</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EEF2F6] text-[13.5px]">
+                  <tbody className="divide-y divide-[#2E2E2B] text-[14px]">
                     {offers.map((off) => (
                       <tr key={off.Offer_ID}>
                         <td className="px-4 py-3">
-                          <div className="font-medium text-[#111827]">{off.Company_Name}</div>
-                          <div className="text-[12px] text-[#475569]">{off.Role}</div>
+                          <div className="font-medium text-[#F5F4EF]">{off.Company_Name}</div>
+                          <div className="text-[12px] text-[#B4B2A8]">{off.Role}</div>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <span className="text-[12.5px] text-[#475569] mr-2">{off.Offer_Type}</span>
+                          <span className="text-xs text-[#B4B2A8] mr-2">{off.Offer_Type}</span>
                           <span className={`badge-base ${tierBadgeClass(off.Placement_Tier)}`}>
                             {off.Placement_Tier}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono-data text-[#111827]">
+                        <td className="px-4 py-3 text-right font-mono-data text-[#F5F4EF]">
                           {off.Package_LPA != null
                             ? `${Number(off.Package_LPA).toFixed(2)} LPA`
                             : off.Stipend_Monthly != null
-                            ? `INR ${Number(off.Stipend_Monthly).toLocaleString("en-IN")}/mo`
+                            ? `₹${Number(off.Stipend_Monthly).toLocaleString("en-IN")}/mo`
                             : "—"}
                         </td>
                         <td className="px-4 py-3">
@@ -827,7 +829,7 @@ export default function JobsHub() {
                             {off.Status}
                           </span>
                           {off.Admin_Remarks && (
-                            <div className="text-[11.5px] text-[#64748B] mt-0.5">
+                            <div className="text-xs text-[#95938A] mt-0.5 tracking-[0.03em]">
                               {off.Admin_Remarks}
                             </div>
                           )}
@@ -858,21 +860,21 @@ export default function JobsHub() {
 
       {/* Report Direct Offer Modal */}
       {offerModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
-          <div className="inst-card w-full max-w-[480px] p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#DDE2E9] mb-4">
-              <h3 className="text-[16px] font-semibold text-[#111827]">Report Direct Offer</h3>
+        <div className="fixed inset-0 z-50 bg-black/65 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+          <div className="inst-card w-full max-w-[480px] max-h-[calc(100vh-2rem)] overflow-y-auto p-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#2E2E2B] mb-4">
+              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">Report Direct Offer</h3>
               <button
                 type="button"
                 onClick={() => setOfferModalOpen(false)}
-                className="p-1 text-[#64748B] hover:text-[#111827]"
+                className="p-1 text-[#95938A] hover:text-[#F5F4EF]"
               >
                 <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
             <form onSubmit={handleOfferSubmit} className="space-y-3.5">
               <div>
-                <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Company Name
                 </label>
                 <input
@@ -884,7 +886,7 @@ export default function JobsHub() {
                 />
               </div>
               <div>
-                <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Role Title
                 </label>
                 <input
@@ -897,7 +899,7 @@ export default function JobsHub() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                     Offer Type
                   </label>
                   <select
@@ -911,7 +913,7 @@ export default function JobsHub() {
                 </div>
                 {offerForm.offer_type === "Full-Time" ? (
                   <div>
-                    <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                    <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                       Package (LPA)
                     </label>
                     <input
@@ -926,7 +928,7 @@ export default function JobsHub() {
                   </div>
                 ) : (
                   <div>
-                    <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                    <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                       Stipend / Month (INR)
                     </label>
                     <input
@@ -941,13 +943,13 @@ export default function JobsHub() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between text-[12.5px] px-3 py-2 bg-[#F6F7F9] border border-[#DDE2E9] rounded-[6px]">
-                <span className="text-[#475569]">Classified Placement Tier</span>
+              <div className="flex items-center justify-between text-xs px-3 py-2 bg-[#141413] border border-[#2E2E2B] rounded-[6px]">
+                <span className="text-[#B4B2A8]">Classified Placement Tier</span>
                 <span className={`badge-base ${tierBadgeClass(previewTier)}`}>{previewTier}</span>
               </div>
 
               <div>
-                <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#475569] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
                   Offer Letter PDF
                 </label>
                 <input
@@ -957,7 +959,7 @@ export default function JobsHub() {
                   onChange={(e) =>
                     setOfferForm({ ...offerForm, offer_letter_pdf: e.target.files[0] || null })
                   }
-                  className="inst-input text-[12.5px]"
+                  className="inst-input text-xs"
                 />
               </div>
 

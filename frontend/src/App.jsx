@@ -15,6 +15,7 @@ import StudentDirectory from "./pages/Admin/StudentDirectory";
 import CompanyDirectory from "./pages/Admin/CompanyDirectory";
 import ReviewReports from "./pages/Admin/ReviewReports";
 import Broadcasts from "./pages/Admin/Broadcasts";
+import ManageAdmins from "./pages/Admin/ManageAdmins";
 
 function App() {
   return (
@@ -44,6 +45,7 @@ function App() {
         <Route path="/admin/companies" element={<CompanyDirectory />} />
         <Route path="/admin/reports" element={<ReviewReports />} />
         <Route path="/admin/broadcasts" element={<Broadcasts />} />
+        <Route path="/admin/admins" element={<ManageAdmins />} />
 
         {/* Legacy admin redirects */}
         <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />

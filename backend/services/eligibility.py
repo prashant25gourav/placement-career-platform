@@ -16,6 +16,8 @@ import json
 import db_config
 from mongo_config import log_automation_event
 
+ALLOWED_BRANCHES = ("CSE", "CY", "AIML", "DS", "ECE", "EEE", "MECH", "CIVIL")
+
 TIER_RANK = {
     "None": 0,
     "Internship": 0,
@@ -23,6 +25,23 @@ TIER_RANK = {
     "Dream": 2,
     "Super Dream": 3,
 }
+
+
+def validate_allowed_branches(allowed_branches_str):
+    """Validate and normalize a comma-separated branch string or 'ALL'.
+
+    Returns:
+        tuple[str, list[str]]: (normalized_csv, invalid_tokens)
+    """
+    if not allowed_branches_str or not str(allowed_branches_str).strip():
+        return ("ALL", [])
+    tokens = [b.strip().upper() for b in str(allowed_branches_str).split(",") if b.strip()]
+    if not tokens or "ALL" in tokens:
+        return ("ALL", [])
+    # Deduplicate preserving order
+    unique_tokens = list(dict.fromkeys(tokens))
+    invalid = [t for t in unique_tokens if t not in ALLOWED_BRANCHES]
+    return (",".join(unique_tokens), invalid)
 
 
 def classify_placement_tier(job_type, package_lpa=None):

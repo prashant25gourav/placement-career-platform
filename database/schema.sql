@@ -69,7 +69,7 @@ CREATE TABLE INTERNSHIP (
     Placement_Tier ENUM('Internship', 'Standard', 'Dream', 'Super Dream') DEFAULT 'Internship',
     Min_CGPA DECIMAL(3,2) NOT NULL DEFAULT 0.00,
     Max_Backlogs INT NOT NULL DEFAULT 0,
-    Allowed_Branches VARCHAR(255) NULL COMMENT 'Comma-separated e.g. CSE,ISE,AIML (NULL or ALL = all branches)',
+    Allowed_Branches VARCHAR(255) NULL COMMENT 'Comma-separated e.g. CSE,CY,AIML (NULL or ALL = all branches)',
     Drive_Date DATE NULL,
     Deadline DATE NULL,
     Status ENUM('Open', 'Closed') NOT NULL DEFAULT 'Open',
