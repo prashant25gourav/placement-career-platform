@@ -1,48 +1,98 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, CalendarClock, CheckCircle2, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  Briefcase,
+  CalendarCheck,
+  CalendarPlus,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  Play,
+  Search,
+  Trash2,
+  UserCheck,
+  Users,
+  Video,
+  X,
+} from "lucide-react";
 import Layout from "../../components/Layout";
 import ConfirmModal from "../../components/ConfirmModal";
 import { CardSkeleton } from "../../components/TableSkeleton";
 import api from "../../api";
 
-function buildPanelNames(count) {
-  const n = Math.max(1, Math.min(10, Number(count) || 1));
-  return Array.from({ length: n }, (_, i) => `Panel ${String.fromCharCode(65 + i)}`);
+function parsePanelMembers(rawInput, companyName) {
+  const seen = new Set();
+  const unique = [];
+  for (const raw of String(rawInput || "").split(",")) {
+    const trimmed = raw.trim().slice(0, 50);
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(trimmed);
+    }
+  }
+  if (unique.length > 0) return unique.slice(0, 10);
+  const fallback = companyName ? `${companyName} HR`.slice(0, 50) : "Interviewer 1";
+  return [fallback];
+}
+
+function formatPanelLabel(rawPanelName, companyName) {
+  const panel = String(rawPanelName || "").trim();
+  const genericMatch = /^panel\s+([a-z])$/i.exec(panel);
+  if (genericMatch) {
+    const idx = genericMatch[1].toUpperCase().charCodeAt(0) - 64;
+    return companyName ? `${companyName} · Interviewer ${idx}` : `Interviewer ${idx}`;
+  }
+  if (!panel) {
+    return companyName ? `${companyName} · Interviewer 1` : "Interviewer 1";
+  }
+  return panel;
 }
 
 function formatTimeRange(startIso, endIso) {
   const s = new Date(startIso);
   const e = new Date(endIso);
-  if (Number.isNaN(s.getTime())) return `${startIso} - ${endIso}`;
+  if (Number.isNaN(s.getTime())) return `${startIso} – ${endIso}`;
   const t1 = s.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
   const t2 = Number.isNaN(e.getTime())
     ? ""
     : e.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
-  return `${t1} - ${t2}`;
+  return t2 ? `${t1} – ${t2}` : t1;
 }
+
+function formatDisplayDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+const LABEL_CLS =
+  "block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
 
 export default function InterviewAllocator() {
   const [drives, setDrives] = useState([]);
   const [slots, setSlots] = useState([]);
   const [filterDriveId, setFilterDriveId] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [allocating, setAllocating] = useState(false);
   const [banner, setBanner] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     internship_id: "",
     round_type: "Technical",
-    date: tomorrow,
+    date: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
     start_time: "09:30",
     end_time: "17:00",
     slot_duration_minutes: "30",
-    panel_count: "2",
+    panel_members: "",
     location_or_link: "RNSIT Placement Cell",
     include_applied: false,
-  });
+  }));
 
   const loadData = async () => {
     setLoading(true);
@@ -71,6 +121,16 @@ export default function InterviewAllocator() {
     if (!form.internship_id) return;
     setAllocating(true);
     setBanner(null);
+
+    const selectedDrive = drives.find(
+      (d) => String(d.Internship_ID) === String(form.internship_id)
+    );
+    const companyName = selectedDrive ? selectedDrive.Company_Name : "";
+    const driveLabel = selectedDrive
+      ? `${selectedDrive.Company_Name} — ${selectedDrive.Role}`
+      : "selected drive";
+    const panelList = parsePanelMembers(form.panel_members, companyName);
+
     try {
       const payload = {
         internship_id: Number(form.internship_id),
@@ -78,23 +138,45 @@ export default function InterviewAllocator() {
         start_time: `${form.date}T${form.start_time}`,
         end_time: form.end_time || null,
         slot_duration_minutes: Number(form.slot_duration_minutes),
-        panels: buildPanelNames(form.panel_count),
+        panels: panelList,
         location_or_link: form.location_or_link,
         include_statuses: form.include_applied ? ["Interview", "Applied"] : ["Interview"],
       };
       const res = await api.allocateInterviews(payload);
       const d = res.data || {};
+      const allocatedCount = Number(d.allocated_count || 0);
+      const skippedCount = Number(d.skipped_already_scheduled || 0);
       const overflow = d.unallocated_overflow || [];
+      const roundName = d.round_type || form.round_type;
+      const slotWord = allocatedCount === 1 ? "slot" : "slots";
+      const usedPanels = Array.from(
+        new Set(
+          (d.slots || [])
+            .map((s) => formatPanelLabel(s.panel_name, companyName))
+            .filter(Boolean)
+        )
+      );
+
       if (overflow.length > 0) {
-        const names = overflow.map((o) => o.usn || o.student_name || "Unassigned candidate").join(", ");
+        const names = overflow
+          .map((o) => o.usn || o.student_name || "Unassigned candidate")
+          .join(", ");
         setBanner({
           type: "warning",
-          message: `Allocated ${d.allocated_count || 0} slot(s). ${overflow.length} candidate(s) could not fit before ${form.end_time} (${names}). Extend end time, add panels, or shorten slot duration.`,
+          message: `Scheduled ${allocatedCount} ${roundName} ${slotWord} for ${driveLabel}. ${overflow.length} candidate${overflow.length === 1 ? "" : "s"} could not fit before ${form.end_time} (${names}).`,
+        });
+      } else if (allocatedCount === 0) {
+        const skippedPart = skippedCount > 0 ? ` · ${skippedCount} already scheduled` : "";
+        setBanner({
+          type: "warning",
+          message: `No eligible unscheduled candidates available for ${driveLabel}${skippedPart}`,
         });
       } else {
+        const panelPart = usedPanels.length > 0 ? ` · ${usedPanels.join(", ")}` : "";
+        const skippedPart = skippedCount > 0 ? ` · ${skippedCount} already scheduled` : "";
         setBanner({
           type: "success",
-          message: `Allocated ${d.allocated_count || 0} ${d.round_type} slot(s) across ${(d.panels || []).join(", ")}. Skipped already scheduled: ${d.skipped_already_scheduled || 0}.`,
+          message: `Scheduled ${allocatedCount} ${roundName} ${slotWord} for ${driveLabel}${panelPart}${skippedPart}`,
         });
       }
       await loadData();
@@ -122,69 +204,163 @@ export default function InterviewAllocator() {
     }
   };
 
-  const filteredSlots = useMemo(
+  const interviewersCount = useMemo(
     () =>
-      filterDriveId
-        ? slots.filter((s) => String(s.Internship_ID) === String(filterDriveId))
-        : slots,
-    [slots, filterDriveId]
+      new Set(slots.map((s) => `${s.Internship_ID || "0"}::${s.Panel_Name || "Panel A"}`)).size,
+    [slots]
   );
 
-  // Group by Panel Name for timeline clarity
-  const groupedByPanel = useMemo(() => {
-    const map = {};
+  const drivesCoveredCount = useMemo(
+    () => new Set(slots.map((s) => s.Internship_ID).filter(Boolean)).size,
+    [slots]
+  );
+
+  const candidatesScheduledCount = useMemo(
+    () => new Set(slots.map((s) => s.Student_ID || s.USN).filter(Boolean)).size,
+    [slots]
+  );
+
+  const filteredSlots = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return slots.filter((s) => {
+      if (filterDriveId && String(s.Internship_ID) !== String(filterDriveId)) return false;
+      if (q) {
+        const displayPanel = formatPanelLabel(s.Panel_Name, s.Company_Name);
+        const hay = `${s.Student_Name || ""} ${s.USN || ""} ${s.Panel_Name || ""} ${displayPanel} ${s.Company_Name || ""} ${s.Role || ""} ${s.Round_Type || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [slots, filterDriveId, searchQuery]);
+
+  // Group strictly by Drive + Interviewer so companies never collide under one panel
+  const groupedSchedule = useMemo(() => {
+    const map = new Map();
     for (const sl of filteredSlots) {
-      const key = sl.Panel_Name || "Panel A";
-      if (!map[key]) map[key] = [];
-      map[key].push(sl);
+      const rawPanel = sl.Panel_Name || "Panel A";
+      const key = `${sl.Internship_ID || "0"}::${rawPanel}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          panelLabel: formatPanelLabel(rawPanel, sl.Company_Name),
+          driveLabel: `${sl.Company_Name || "Drive"} — ${sl.Role || ""}`.replace(/ — $/, ""),
+          companyName: sl.Company_Name || "",
+          slots: [],
+        });
+      }
+      map.get(key).slots.push(sl);
     }
-    return Object.entries(map).sort(([a], [b]) => a.localeCompare(b));
+    return Array.from(map.values()).sort((a, b) => {
+      const c = a.companyName.localeCompare(b.companyName);
+      if (c !== 0) return c;
+      return a.panelLabel.localeCompare(b.panelLabel);
+    });
   }, [filteredSlots]);
 
+  const bannerAccent =
+    banner?.type === "error"
+      ? "var(--dot-rose)"
+      : banner?.type === "warning"
+        ? "var(--dot-ochre)"
+        : "var(--dot-sage)";
+
   return (
-    <Layout
-      title="Interview Slot Allocator"
-      subtitle="Deterministic round-robin scheduler preventing panel and student time overlaps"
-      requiredRole="admin"
-    >
+    <Layout title="Interview Slots" requiredRole="admin">
+      {/* Uniform 4-Column Monochrome KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-5 flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[14.5px] font-medium text-[var(--text-secondary)]">
+            <CalendarCheck className="w-[15px] h-[15px] text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+            <span>Scheduled Slots</span>
+          </div>
+          <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
+            {loading ? "—" : slots.length}
+          </div>
+        </div>
+
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-5 flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[14.5px] font-medium text-[var(--text-secondary)]">
+            <Users className="w-[15px] h-[15px] text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+            <span>Interviewers</span>
+          </div>
+          <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
+            {loading ? "—" : interviewersCount}
+          </div>
+        </div>
+
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-5 flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[14.5px] font-medium text-[var(--text-secondary)]">
+            <Briefcase className="w-[15px] h-[15px] text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+            <span>Drives Covered</span>
+          </div>
+          <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
+            {loading ? "—" : drivesCoveredCount}
+          </div>
+        </div>
+
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-5 flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[14.5px] font-medium text-[var(--text-secondary)]">
+            <UserCheck className="w-[15px] h-[15px] text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+            <span>Candidates Scheduled</span>
+          </div>
+          <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
+            {loading ? "—" : candidatesScheduledCount}
+          </div>
+        </div>
+      </div>
+
+      {/* Calm Feedback Banner */}
       {banner && (
         <div
-          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-start gap-2 ${
-            banner.type === "error"
-              ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]"
-              : banner.type === "warning"
-              ? "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]"
-              : "border-[var(--verified-border)] bg-[var(--verified-bg)] text-[var(--verified-text)]"
-          }`}
+          className="px-4 py-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] border-l-2 text-[14.5px] text-[var(--text-primary)] flex items-center justify-between gap-3"
+          style={{ borderLeftColor: bannerAccent }}
         >
-          {banner.type === "error" || banner.type === "warning" ? (
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
-          ) : (
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
-          )}
-          <span>{banner.message}</span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            {banner.type === "error" || banner.type === "warning" ? (
+              <AlertCircle
+                className="w-4 h-4 shrink-0"
+                style={{ color: bannerAccent }}
+                strokeWidth={1.75}
+              />
+            ) : (
+              <CheckCircle2
+                className="w-4 h-4 shrink-0"
+                style={{ color: bannerAccent }}
+                strokeWidth={1.75}
+              />
+            )}
+            <span>{banner.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Dismiss"
+            className="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1 shrink-0"
+          >
+            <X className="w-4 h-4" strokeWidth={1.75} />
+          </button>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Allocator Form */}
-        <section className="lg:col-span-4 inst-card p-5 h-fit">
-          <div className="flex items-center gap-2 mb-1">
-            <CalendarClock className="w-4 h-4 text-[var(--brand-terracotta)]" strokeWidth={1.75} />
-            <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)]">Auto-Allocate Slots</h2>
+      {/* Balanced 2-Column Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left 5 Columns: Allocate Slots Form */}
+        <section className="lg:col-span-5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-6">
+          <div className="flex items-center gap-2 mb-5">
+            <CalendarPlus className="w-5 h-5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+            <h2 className="font-serif-display text-[22px] font-medium leading-[1.25] text-[var(--text-primary)]">
+              Allocate Slots
+            </h2>
           </div>
-          <p className="text-[13px] text-[var(--text-muted)] mb-4">
-            Candidates are ordered by Match Score DESC, CGPA DESC, Student ID ASC and distributed round-robin across panels.
-          </p>
 
-          <form onSubmit={handleAllocate} className="space-y-3">
+          <form onSubmit={handleAllocate} className="space-y-4">
             <div>
-              <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Drive</label>
+              <label className={LABEL_CLS}>Drive</label>
               <select
                 required
                 value={form.internship_id}
                 onChange={(e) => setForm({ ...form, internship_id: e.target.value })}
-                className="inst-input"
+                className="inst-input bg-[var(--bg-elevated)]"
               >
                 {drives.map((d) => (
                   <option key={d.Internship_ID} value={d.Internship_ID}>
@@ -194,13 +370,13 @@ export default function InterviewAllocator() {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Round</label>
+                <label className={LABEL_CLS}>Round</label>
                 <select
                   value={form.round_type}
                   onChange={(e) => setForm({ ...form, round_type: e.target.value })}
-                  className="inst-input"
+                  className="inst-input bg-[var(--bg-elevated)]"
                 >
                   <option value="Assessment">Assessment</option>
                   <option value="Technical">Technical</option>
@@ -208,42 +384,53 @@ export default function InterviewAllocator() {
                 </select>
               </div>
               <div>
-                <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Date</label>
+                <label className={LABEL_CLS}>Date</label>
                 <input
                   type="date"
                   required
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  className="inst-input font-mono-data"
+                  className="inst-input font-mono-data bg-[var(--bg-elevated)]"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Start Time</label>
+                <label className={LABEL_CLS}>Start Time</label>
                 <input
                   type="time"
                   required
                   value={form.start_time}
                   onChange={(e) => setForm({ ...form, start_time: e.target.value })}
-                  className="inst-input font-mono-data"
+                  className="inst-input font-mono-data bg-[var(--bg-elevated)]"
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">End Ref.</label>
+                <label className={LABEL_CLS}>End Time</label>
                 <input
                   type="time"
                   value={form.end_time}
                   onChange={(e) => setForm({ ...form, end_time: e.target.value })}
-                  className="inst-input font-mono-data"
+                  className="inst-input font-mono-data bg-[var(--bg-elevated)]"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={LABEL_CLS}>Panel Members / Interviewers</label>
+              <input
+                type="text"
+                value={form.panel_members}
+                onChange={(e) => setForm({ ...form, panel_members: e.target.value })}
+                placeholder="e.g., Ananya Rao (HR), Vikram Nair (Tech)"
+                className="inst-input bg-[var(--bg-elevated)]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Duration (mins)</label>
+                <label className={LABEL_CLS}>Duration (mins)</label>
                 <input
                   type="number"
                   min="10"
@@ -251,126 +438,198 @@ export default function InterviewAllocator() {
                   required
                   value={form.slot_duration_minutes}
                   onChange={(e) => setForm({ ...form, slot_duration_minutes: e.target.value })}
-                  className="inst-input font-mono-data"
+                  className="inst-input font-mono-data bg-[var(--bg-elevated)]"
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Panels</label>
+                <label className={LABEL_CLS}>Venue / Meet Link</label>
                 <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  required
-                  value={form.panel_count}
-                  onChange={(e) => setForm({ ...form, panel_count: e.target.value })}
-                  className="inst-input font-mono-data"
+                  type="text"
+                  value={form.location_or_link}
+                  onChange={(e) => setForm({ ...form, location_or_link: e.target.value })}
+                  className="inst-input bg-[var(--bg-elevated)]"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Venue / Meet Link</label>
-              <input
-                type="text"
-                value={form.location_or_link}
-                onChange={(e) => setForm({ ...form, location_or_link: e.target.value })}
-                className="inst-input"
-              />
-            </div>
-
-            <label className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+            <label className="flex items-center gap-2.5 text-[13.5px] text-[var(--text-secondary)] cursor-pointer normal-case tracking-normal pt-1">
               <input
                 type="checkbox"
                 checked={form.include_applied}
                 onChange={(e) => setForm({ ...form, include_applied: e.target.checked })}
-                className="w-4 h-4 accent-[var(--brand-terracotta)]"
+                className="w-4 h-4 rounded accent-[var(--brand-terracotta)]"
               />
-              Also include un-shortlisted &quot;Applied&quot; candidates
+              <span>Include un-shortlisted Applied candidates</span>
             </label>
 
-            <button type="submit" disabled={allocating} className="inst-btn-primary w-full py-2.5">
-              {allocating ? "Allocating..." : "Run Slot Allocator"}
-            </button>
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={allocating}
+                className="inst-btn-primary w-full py-2.5 text-[14.5px]"
+              >
+                <Play className="w-4 h-4" strokeWidth={1.75} />
+                {allocating ? "Allocating..." : "Run Slot Allocator"}
+              </button>
+            </div>
           </form>
         </section>
 
-        {/* Panel Timeline Viewer */}
-        <section className="lg:col-span-8 inst-card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)]">
-                Scheduled Panel Timeline ({filteredSlots.length})
+        {/* Right 7 Columns: Interview Schedule */}
+        <section className="lg:col-span-7 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div className="flex items-center gap-2.5">
+              <h2 className="font-serif-display text-[22px] font-medium leading-[1.25] text-[var(--text-primary)]">
+                Interview Schedule
               </h2>
+              <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13px] text-[var(--text-secondary)]">
+                {filteredSlots.length}
+              </span>
             </div>
-            <select
-              value={filterDriveId}
-              onChange={(e) => setFilterDriveId(e.target.value)}
-              className="inst-input w-full sm:w-auto max-w-full py-1.5 text-[13px]"
-            >
-              <option value="">All Drives</option>
-              {drives.map((d) => (
-                <option key={d.Internship_ID} value={d.Internship_ID}>
-                  {d.Company_Name} — {d.Role}
-                </option>
-              ))}
-            </select>
+
+            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+              <select
+                aria-label="Filter schedule by drive"
+                value={filterDriveId}
+                onChange={(e) => setFilterDriveId(e.target.value)}
+                className="inst-input w-full sm:w-auto max-w-[210px] py-1.5 pl-3.5 pr-8 text-[13.5px] rounded-xl"
+              >
+                <option value="">All Drives</option>
+                {drives.map((d) => (
+                  <option key={d.Internship_ID} value={d.Internship_ID}>
+                    {d.Company_Name} — {d.Role}
+                  </option>
+                ))}
+              </select>
+
+              <div className="relative flex-1 sm:w-[200px]">
+                <Search
+                  className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  strokeWidth={1.75}
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search student, interviewer..."
+                  className="inst-input py-1.5 pl-9 pr-3 text-[13.5px] rounded-xl"
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="p-5 space-y-5">
+          <div className="lg:max-h-[60vh] lg:overflow-y-auto overscroll-y-contain pr-1.5 space-y-4">
             {loading ? (
               <CardSkeleton count={3} />
-            ) : groupedByPanel.length === 0 ? (
-              <div className="py-10 text-center text-[14px] text-[var(--text-muted)]">
-                No interview slots scheduled yet. Select a drive and run the allocator.
+            ) : groupedSchedule.length === 0 ? (
+              <div className="py-12 px-6 text-center text-[14.5px] text-[var(--text-muted)] bg-[var(--bg-elevated)]/40 border border-[var(--border-default)] rounded-2xl">
+                No interview slots scheduled yet
               </div>
             ) : (
-              groupedByPanel.map(([panelName, panelSlots]) => (
-                <div key={panelName} className="border border-[var(--border-default)] rounded-[6px] overflow-hidden">
-                  <div className="px-4 py-2 bg-[var(--bg-elevated)] border-b border-[var(--border-default)] flex items-center justify-between">
-                    <span className="font-mono-data text-[13px] font-semibold text-[var(--brand-terracotta)]">
-                      {panelName}
-                    </span>
-                    <span className="font-mono-data text-[13px] text-[var(--text-muted)] tracking-[0.03em]">
-                      {panelSlots.length} slot(s)
+              groupedSchedule.map((group) => (
+                <div
+                  key={group.key}
+                  className="bg-[var(--bg-elevated)]/50 border border-[var(--border-default)] rounded-2xl overflow-hidden"
+                >
+                  <div className="px-4 py-3 border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                      <span className="inline-flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-3 py-0.5 text-[13px] font-medium text-[var(--text-primary)] whitespace-nowrap">
+                        <span
+                          aria-hidden="true"
+                          className="w-1.5 h-1.5 rounded-full shrink-0 bg-[var(--brand-terracotta)]"
+                        />
+                        <span>{group.panelLabel}</span>
+                      </span>
+                      <span className="text-[13px] text-[var(--text-muted)] truncate">
+                        {group.driveLabel}
+                      </span>
+                    </div>
+                    <span className="font-mono-data text-[13px] text-[var(--text-muted)] whitespace-nowrap">
+                      {group.slots.length} {group.slots.length === 1 ? "slot" : "slots"}
                     </span>
                   </div>
+
                   <div className="divide-y divide-[var(--border-default)]">
-                    {panelSlots.map((sl) => (
-                      <div key={sl.Slot_ID} className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[14px]">
-                        <div className="flex flex-wrap items-center gap-4 min-w-0">
-                          <div className="sm:w-[130px] shrink-0">
-                            <div className="font-mono-data text-[13px] font-semibold text-[var(--text-primary)]">
-                              {formatTimeRange(sl.Start_Time, sl.End_Time)}
+                    {group.slots.map((sl) => {
+                      const venue = sl.Location_Or_Link || "";
+                      const isUrl = /^https?:\/\//i.test(venue.trim());
+                      return (
+                        <div
+                          key={sl.Slot_ID}
+                          className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 min-w-0 flex-1">
+                            {/* Time & Date */}
+                            <div className="shrink-0 min-w-[132px]">
+                              <div className="inline-flex items-center gap-1.5 font-mono-data text-[13.5px] font-medium text-[var(--text-primary)] whitespace-nowrap">
+                                <Clock className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                                <span>{formatTimeRange(sl.Start_Time, sl.End_Time)}</span>
+                              </div>
+                              <div className="font-mono-data text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                                {formatDisplayDate(sl.Start_Time)}
+                              </div>
                             </div>
-                            <div className="font-mono-data text-[13px] text-[var(--text-muted)] tracking-[0.03em]">
-                              {String(sl.Start_Time).slice(0, 10)}
+
+                            {/* Candidate & Drive */}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[15px] font-medium text-[var(--text-primary)]">
+                                  {sl.Student_Name}
+                                </span>
+                                {sl.USN && (
+                                  <span className="font-mono-data text-[12px] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)]">
+                                    {sl.USN}
+                                  </span>
+                                )}
+                                {sl.Round_Type && (
+                                  <span className="text-[12px] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)]">
+                                    {sl.Round_Type}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[13.5px] text-[var(--text-secondary)] mt-0.5 truncate">
+                                {sl.Company_Name} · {sl.Role}
+                              </div>
                             </div>
                           </div>
-                          <div className="min-w-0">
-                            <div className="font-medium text-[var(--text-primary)]">
-                              {sl.Student_Name}{" "}
-                              <span className="font-mono-data text-[13px] text-[var(--text-muted)]">({sl.USN})</span>
-                            </div>
-                            <div className="text-[13px] text-[var(--text-secondary)]">
-                              {sl.Company_Name} — {sl.Role} &middot; {sl.Round_Type}
-                            </div>
+
+                          {/* Venue & Delete */}
+                          <div className="flex items-center gap-3 shrink-0">
+                            {venue &&
+                              (isUrl ? (
+                                <a
+                                  href={venue.trim()}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] max-w-[160px] truncate"
+                                  title={venue}
+                                >
+                                  <Video className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                                  <span className="truncate">Meet Link</span>
+                                </a>
+                              ) : (
+                                <span
+                                  className="inline-flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)] max-w-[170px] truncate"
+                                  title={venue}
+                                >
+                                  <MapPin className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                                  <span className="truncate">{venue}</span>
+                                </span>
+                              ))}
+
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(sl)}
+                              title="Remove slot"
+                              aria-label="Remove slot"
+                              className="w-8 h-8 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-[var(--dot-rose)]/50 text-[var(--text-muted)] hover:text-[var(--dot-rose)] flex items-center justify-center transition-colors shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[13px] text-[var(--text-muted)] hidden sm:inline tracking-[0.03em]">
-                            {sl.Location_Or_Link}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(sl)}
-                            className="inst-btn-danger py-1 px-2 text-[13px] tracking-[0.03em]"
-                            title="Delete slot"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               ))
@@ -378,6 +637,7 @@ export default function InterviewAllocator() {
           </div>
         </section>
       </div>
+
       <ConfirmModal
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
@@ -385,7 +645,7 @@ export default function InterviewAllocator() {
         title="Remove Interview Slot"
         message={
           deleteTarget
-            ? `Remove the scheduled ${deleteTarget.Round_Type} slot for ${deleteTarget.Student_Name} (${deleteTarget.USN}) on ${deleteTarget.Panel_Name}?`
+            ? `Remove the scheduled ${deleteTarget.Round_Type} slot for ${deleteTarget.Student_Name} (${deleteTarget.USN}) with ${formatPanelLabel(deleteTarget.Panel_Name, deleteTarget.Company_Name)}?`
             : ""
         }
         confirmLabel="Remove Slot"
