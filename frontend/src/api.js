@@ -1,6 +1,31 @@
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 
+const DEFAULT_GET_CACHE_TTL_MS = 30_000;
+const _getCache = new Map(); // cacheKey -> { data, expiresAt }
+const _inFlightGets = new Map(); // cacheKey -> Promise
+let _cacheGeneration = 0;
+
+export function clearApiCache() {
+  _cacheGeneration += 1;
+  _getCache.clear();
+  _inFlightGets.clear();
+}
+
+function invalidateCachePath(targetPath) {
+  _cacheGeneration += 1;
+  for (const key of Array.from(_getCache.keys())) {
+    if (key.endsWith(`::${targetPath}`)) {
+      _getCache.delete(key);
+    }
+  }
+  for (const key of Array.from(_inFlightGets.keys())) {
+    if (key.endsWith(`::${targetPath}`)) {
+      _inFlightGets.delete(key);
+    }
+  }
+}
+
 export function getStoredToken() {
   return (
     localStorage.getItem("token") ||
@@ -42,6 +67,7 @@ export function getStoredUser() {
 }
 
 export function clearSession() {
+  clearApiCache();
   localStorage.removeItem("token");
   localStorage.removeItem("role");
   localStorage.removeItem("student");
@@ -67,8 +93,37 @@ function buildError(res, json) {
   return error;
 }
 
-async function apiFetch(path, options = {}, { skipAuthRedirect = false, overrideToken = null } = {}) {
+async function apiFetch(
+  path,
+  options = {},
+  {
+    skipAuthRedirect = false,
+    overrideToken = null,
+    force = false,
+    cacheTtlMs = DEFAULT_GET_CACHE_TTL_MS,
+    responseType = "json",
+  } = {}
+) {
+  const method = String(options.method || "GET").toUpperCase();
   const token = overrideToken !== null ? overrideToken : getStoredToken();
+  const isCacheableGet =
+    method === "GET" &&
+    responseType !== "blob" &&
+    cacheTtlMs > 0;
+  const cacheKey = isCacheableGet ? `${token || "anon"}::${path}` : null;
+
+  if (isCacheableGet && !force) {
+    const cached = _getCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+    const existing = _inFlightGets.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+  }
+
+  const startGeneration = _cacheGeneration;
   const headers = { ...(options.headers || {}) };
   if (token && !headers.Authorization) {
     headers.Authorization = `Bearer ${token}`;
@@ -77,29 +132,78 @@ async function apiFetch(path, options = {}, { skipAuthRedirect = false, override
     headers["Content-Type"] = "application/json";
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  let exec;
+  exec = (async () => {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      method,
+      headers,
+    });
 
-  let json = null;
-  try {
-    json = await res.json();
-  } catch {
-    json = null;
-  }
+    if (responseType === "blob") {
+      if (!res.ok) {
+        let json;
+        try {
+          json = await res.json();
+        } catch {
+          json = null;
+        }
+        throw buildError(res, json);
+      }
+      return res.blob();
+    }
 
-  if (res.status === 401 && !skipAuthRedirect) {
-    clearSession();
-    if (window.location.pathname !== "/") {
-      window.location.href = "/";
+    let json;
+    try {
+      json = await res.json();
+    } catch {
+      json = null;
+    }
+
+    if (res.status === 401 && !skipAuthRedirect) {
+      clearSession();
+      if (window.location.pathname !== "/") {
+        window.location.href = "/";
+      }
+    }
+
+    if (!res.ok) {
+      // On 409 conflict during a mutation, server state changed externally — invalidate GET cache
+      if (method !== "GET" && res.status === 409) {
+        clearApiCache();
+      }
+      throw buildError(res, json);
+    }
+
+    // Any successful mutation invalidates cached GET data immediately
+    if (method !== "GET") {
+      clearApiCache();
+    } else if (
+      isCacheableGet &&
+      startGeneration === _cacheGeneration &&
+      _inFlightGets.get(cacheKey) === exec
+    ) {
+      _getCache.set(cacheKey, {
+        data: json,
+        expiresAt: Date.now() + cacheTtlMs,
+      });
+    }
+
+    return json;
+  })();
+
+  if (isCacheableGet) {
+    _inFlightGets.set(cacheKey, exec);
+    try {
+      return await exec;
+    } finally {
+      if (_inFlightGets.get(cacheKey) === exec) {
+        _inFlightGets.delete(cacheKey);
+      }
     }
   }
 
-  if (!res.ok) {
-    throw buildError(res, json);
-  }
-  return json;
+  return exec;
 }
 
 export async function downloadAuthenticatedFile(path, fallbackFilename = "document.pdf") {
@@ -196,8 +300,8 @@ export const downloadVaultResume = (studentId, resumeId, filename = "resume.pdf"
   downloadAuthenticatedFile(`/students/${studentId}/resumes/${resumeId}/download`, filename);
 
 // --- Drives, Skill-Gap, Applications & Interviews ---
-export const getInternships = () =>
-  apiFetch("/internships");
+export const getInternships = (opts = {}) =>
+  apiFetch("/internships", {}, opts);
 
 export const getDriveSkillGap = (internshipId, studentId) =>
   apiFetch(`/drives/${internshipId}/skill-gap/${studentId}`);
@@ -250,25 +354,25 @@ export const getApplications = () => apiFetch("/applications");
 export const updateApplicationStatus = (payload, token = null) =>
   apiFetch("/update-status", { method: "PUT", body: JSON.stringify(payload) }, { overrideToken: token });
 
-export const analyticsSummary = (token = null) =>
-  apiFetch("/analytics/summary", {}, { overrideToken: token });
-export const analyticsRecentActivities = (token = null) =>
-  apiFetch("/analytics/recent-activities", {}, { overrideToken: token });
-export const analyticsAppStatus = (token = null) =>
-  apiFetch("/analytics/applications/status-breakdown", {}, { overrideToken: token });
-export const analyticsBranchBreakdown = () =>
-  apiFetch("/analytics/branch-breakdown");
-export const analyticsCompanyBreakdown = () =>
-  apiFetch("/analytics/company-breakdown");
-export const analyticsSkillRadar = (limit = 12) =>
-  apiFetch(`/analytics/skill-radar?limit=${limit}`);
-export const analyticsDriveFunnel = (driveId) =>
-  apiFetch(`/analytics/funnel/${driveId}`);
-export const getAuditFeed = (params = {}) => {
+export const analyticsSummary = (token = null, opts = {}) =>
+  apiFetch("/analytics/summary", {}, { overrideToken: token, ...opts });
+export const analyticsRecentActivities = (token = null, opts = {}) =>
+  apiFetch("/analytics/recent-activities", {}, { overrideToken: token, ...opts });
+export const analyticsAppStatus = (token = null, opts = {}) =>
+  apiFetch("/analytics/applications/status-breakdown", {}, { overrideToken: token, ...opts });
+export const analyticsBranchBreakdown = (opts = {}) =>
+  apiFetch("/analytics/branch-breakdown", {}, opts);
+export const analyticsCompanyBreakdown = (opts = {}) =>
+  apiFetch("/analytics/company-breakdown", {}, opts);
+export const analyticsSkillRadar = (limit = 12, opts = {}) =>
+  apiFetch(`/analytics/skill-radar?limit=${limit}`, {}, opts);
+export const analyticsDriveFunnel = (driveId, opts = {}) =>
+  apiFetch(`/analytics/funnel/${driveId}`, {}, opts);
+export const getAuditFeed = (params = {}, opts = {}) => {
   const qs = new URLSearchParams(
     Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""))
   ).toString();
-  return apiFetch(`/admin/audit-feed${qs ? `?${qs}` : ""}`);
+  return apiFetch(`/admin/audit-feed${qs ? `?${qs}` : ""}`, {}, opts);
 };
 export const exportAnalyticsReport = (format, type) =>
   downloadAuthenticatedFile(
@@ -312,8 +416,15 @@ export const updateInternship = (id, payload) =>
   apiFetch(`/internships/${id}`, { method: "PUT", body: JSON.stringify(payload) });
 export const deleteInternship = (id, token = null) =>
   apiFetch(`/delete-internship/${id}`, { method: "DELETE" }, { overrideToken: token });
-export const getDriveEligibility = (driveId, recompute = false) =>
-  apiFetch(`/drives/${driveId}/eligibility${recompute ? "?recompute=true" : ""}`);
+export const getDriveEligibility = async (driveId, recompute = false, opts = {}) => {
+  const basePath = `/drives/${driveId}/eligibility`;
+  if (recompute) {
+    const res = await apiFetch(`${basePath}?recompute=true`, {}, { ...opts, force: true });
+    invalidateCachePath(basePath);
+    return res;
+  }
+  return apiFetch(basePath, {}, opts);
+};
 
 // Interview Allocator
 export const allocateInterviews = (payload) =>
@@ -338,6 +449,7 @@ export const downloadReportFile = (reportId, filename = `report_${reportId}.pdf`
 
 export default {
   API_BASE_URL,
+  clearApiCache,
   getStoredToken,
   getStoredUser,
   clearSession,

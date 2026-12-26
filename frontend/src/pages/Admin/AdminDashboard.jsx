@@ -115,6 +115,7 @@ export default function AdminDashboard() {
   const [exportType, setExportType] = useState("applications");
   const [exporting, setExporting] = useState("");
   const [loading, setLoading] = useState(true);
+  const [auditLoading, setAuditLoading] = useState(true);
   const [error, setError] = useState("");
 
   const palette = {
@@ -124,17 +125,37 @@ export default function AdminDashboard() {
     shortlisted: "#D4A359",
   };
 
-  const loadDashboard = async () => {
+  const loadAuditFeed = async (typeVal = auditType, force = false) => {
+    setAuditLoading(true);
+    try {
+      const auRes = await api.getAuditFeed(
+        { limit: 30, activity_type: typeVal },
+        force ? { force: true } : {}
+      );
+      setAuditEvents((auRes.data && auRes.data.events) || []);
+      setMongoConnected(Boolean(auRes.data && auRes.data.mongo_connected));
+    } catch {
+      setMongoConnected(false);
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  const loadDashboard = async (force = false) => {
+    const opts = force ? { force: true } : {};
     setLoading(true);
     setError("");
+
+    // Fetch MongoDB audit feed independently so MySQL KPIs & charts render immediately
+    loadAuditFeed(auditType, force);
+
     try {
-      const [sumRes, brRes, coRes, srRes, drRes, auRes] = await Promise.all([
-        api.analyticsSummary(),
-        api.analyticsBranchBreakdown(),
-        api.analyticsCompanyBreakdown(),
-        api.analyticsSkillRadar(12),
-        api.getInternships(),
-        api.getAuditFeed({ limit: 30, activity_type: auditType }),
+      const [sumRes, brRes, coRes, srRes, drRes] = await Promise.all([
+        api.analyticsSummary(null, opts),
+        api.analyticsBranchBreakdown(opts),
+        api.analyticsCompanyBreakdown(opts),
+        api.analyticsSkillRadar(12, opts),
+        api.getInternships(opts),
       ]);
       setSummary(sumRes.data || null);
       setBranches((brRes.data && brRes.data.breakdown) || []);
@@ -145,8 +166,6 @@ export default function AdminDashboard() {
       if (!selectedDriveId && driveList.length > 0) {
         setSelectedDriveId(String(driveList[0].Internship_ID));
       }
-      setAuditEvents((auRes.data && auRes.data.events) || []);
-      setMongoConnected(Boolean(auRes.data && auRes.data.mongo_connected));
     } catch (err) {
       setError(err.message || "Failed to load placement analytics.");
     } finally {
@@ -155,7 +174,7 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    loadDashboard();
+    loadDashboard(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -169,13 +188,7 @@ export default function AdminDashboard() {
 
   const refreshAudit = async (typeVal) => {
     setAuditType(typeVal);
-    try {
-      const res = await api.getAuditFeed({ limit: 30, activity_type: typeVal });
-      setAuditEvents((res.data && res.data.events) || []);
-      setMongoConnected(Boolean(res.data && res.data.mongo_connected));
-    } catch (err) {
-      setError(err.message);
-    }
+    await loadAuditFeed(typeVal, true);
   };
 
   const handleExport = async (format) => {
@@ -279,7 +292,7 @@ export default function AdminDashboard() {
           </button>
           <button
             type="button"
-            onClick={loadDashboard}
+            onClick={() => loadDashboard(true)}
             aria-label="Refresh metrics"
             title="Refresh metrics"
             className="w-10 h-10 rounded-full bg-[var(--bg-surface)] border border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors shrink-0"
@@ -299,7 +312,7 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={loadDashboard}
+              onClick={() => loadDashboard(true)}
               className="px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
             >
               Retry
@@ -642,7 +655,7 @@ export default function AdminDashboard() {
         </div>
 
         <div className="max-h-[360px] overflow-y-auto overscroll-y-contain pr-1">
-          {loading ? (
+          {auditLoading ? (
             <TableSkeleton rows={5} cols={4} />
           ) : auditEvents.length === 0 ? (
             <div className="px-6 py-10 text-center text-[14.5px] text-[var(--text-muted)]">
