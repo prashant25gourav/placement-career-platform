@@ -89,7 +89,7 @@ export default function VerificationQueue() {
       requiredRole="admin"
     >
       {/* Tabs + Status Filter */}
-      <div className="border-b border-[#2E2E2B] mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="border-b border-[var(--border-default)] mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-6 overflow-x-auto">
           {[
             { id: "academics", label: `Academics (${academics.length})` },
@@ -102,8 +102,8 @@ export default function VerificationQueue() {
               onClick={() => setTab(t.id)}
               className={`pb-3 text-[14px] font-medium whitespace-nowrap border-b-2 transition-colors ${
                 tab === t.id
-                  ? "border-[#D97757] text-[#D97757]"
-                  : "border-transparent text-[#95938A] hover:text-[#F5F4EF]"
+                  ? "border-[var(--brand-terracotta)] text-[var(--brand-terracotta)]"
+                  : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
               {t.label}
@@ -111,16 +111,16 @@ export default function VerificationQueue() {
           ))}
         </div>
 
-        <div className="pb-2 inline-flex p-0.5 bg-[#262624] border border-[#2E2E2B] rounded-[6px]">
+        <div className="pb-2 inline-flex p-0.5 bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-[6px]">
           {["Pending", "Approved", "Rejected", "All"].map((st) => (
             <button
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`px-2.5 py-1 text-[12px] font-medium rounded-[4px] ${
+              className={`px-2.5 py-1 text-[13px] font-medium rounded-[4px] ${
                 statusFilter === st
-                  ? "bg-[#1F1F1D] text-[#D97757] border border-[#2E2E2B]"
-                  : "text-[#B4B2A8]"
+                  ? "bg-[var(--bg-surface)] text-[var(--brand-terracotta)] border border-[var(--border-default)]"
+                  : "text-[var(--text-secondary)]"
               }`}
             >
               {st === "Approved" && tab === "resumes" ? "Verified" : st}
@@ -133,8 +133,8 @@ export default function VerificationQueue() {
         <div
           className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-start justify-between gap-3 ${
             banner.type === "error"
-              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
-              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
+              ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]"
+              : "border-[var(--verified-border)] bg-[var(--verified-bg)] text-[var(--verified-text)]"
           }`}
         >
           <div className="flex items-start gap-2">
@@ -158,41 +158,41 @@ export default function VerificationQueue() {
             {loading ? (
               <TableSkeleton rows={4} cols={5} />
             ) : academics.length === 0 ? (
-              <div className="p-8 text-center text-[14px] text-[#95938A]">No academic verification requests for this filter.</div>
+              <div className="p-8 text-center text-[14px] text-[var(--text-muted)]">No academic verification requests for this filter.</div>
             ) : (
               <table className="w-full text-left border-collapse text-[14px]">
                 <thead>
-                  <tr className="bg-[#262624] border-b border-[#2E2E2B]">
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Student</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">CGPA (Current → Proposed)</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Backlogs</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Status</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Actions</th>
+                  <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-default)]">
+                    <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Student</th>
+                    <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">CGPA (Current → Proposed)</th>
+                    <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Backlogs</th>
+                    <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Status</th>
+                    <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#2E2E2B]">
+                <tbody className="divide-y divide-[var(--border-default)]">
                   {academics.map((r) => (
-                    <tr key={r.Request_ID} className="hover:bg-[#262624]">
+                    <tr key={r.Request_ID} className="hover:bg-[var(--bg-elevated)]">
                       <td className="px-4 py-3">
-                        <div className="font-medium text-[#F5F4EF]">{r.Student_Name}</div>
-                        <div className="font-mono-data text-[12px] text-[#95938A]">
+                        <div className="font-medium text-[var(--text-primary)]">{r.Student_Name}</div>
+                        <div className="font-mono-data text-[13px] text-[var(--text-muted)]">
                           {r.USN} &middot; {r.Branch}
                         </div>
                       </td>
                       <td className="px-4 py-3 font-mono-data">
-                        <span className="text-[#95938A]">{Number(r.Current_CGPA).toFixed(2)}</span>
-                        <span className="mx-1.5 text-[#95938A]">→</span>
-                        <strong className="text-[#D97757]">{Number(r.Proposed_CGPA).toFixed(2)}</strong>
+                        <span className="text-[var(--text-muted)]">{Number(r.Current_CGPA).toFixed(2)}</span>
+                        <span className="mx-1.5 text-[var(--text-muted)]">→</span>
+                        <strong className="text-[var(--brand-terracotta)]">{Number(r.Proposed_CGPA).toFixed(2)}</strong>
                       </td>
                       <td className="px-4 py-3 font-mono-data">
-                        <span className="text-[#95938A]">{r.Current_Backlogs}</span>
-                        <span className="mx-1.5 text-[#95938A]">→</span>
-                        <strong className="text-[#F5F4EF]">{r.Proposed_Backlogs}</strong>
+                        <span className="text-[var(--text-muted)]">{r.Current_Backlogs}</span>
+                        <span className="mx-1.5 text-[var(--text-muted)]">→</span>
+                        <strong className="text-[var(--text-primary)]">{r.Proposed_Backlogs}</strong>
                       </td>
                       <td className="px-4 py-3">
                         <span className={`badge-base ${statusBadge(r.Status)}`}>{r.Status}</span>
                         {r.Admin_Remarks && (
-                          <div className="text-xs text-[#95938A] mt-0.5 tracking-[0.03em]">{r.Admin_Remarks}</div>
+                          <div className="text-[13px] text-[var(--text-muted)] mt-0.5 tracking-[0.03em]">{r.Admin_Remarks}</div>
                         )}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -204,7 +204,7 @@ export default function VerificationQueue() {
                                 .downloadAcademicProof(r.Request_ID, `proof_${r.Request_ID}.pdf`)
                                 .catch((err) => setBanner({ type: "error", message: err.message }))
                             }
-                            className="inst-btn-secondary py-1 px-2.5 text-[12px]"
+                            className="inst-btn-secondary py-1.5 px-3 text-[14px]"
                           >
                             <Download className="w-3.5 h-3.5" strokeWidth={1.75} /> Proof
                           </button>
@@ -214,7 +214,7 @@ export default function VerificationQueue() {
                                 type="button"
                                 disabled={processing}
                                 onClick={() => handleDecision("academics", r.Request_ID, "Approved", "Verified against marksheet PDF.")}
-                                className="inst-btn-primary py-1 px-2.5 text-[12px]"
+                                className="inst-btn-primary py-1.5 px-3 text-[14px]"
                               >
                                 <Check className="w-3.5 h-3.5" strokeWidth={1.75} /> Approve
                               </button>
@@ -222,7 +222,7 @@ export default function VerificationQueue() {
                                 type="button"
                                 disabled={processing}
                                 onClick={() => setRejectModal({ type: "academics", id: r.Request_ID, label: `${r.Student_Name} (${r.USN})` })}
-                                className="inst-btn-danger py-1 px-2.5 text-[12px]"
+                                className="inst-btn-danger py-1.5 px-3 text-[14px]"
                               >
                                 Reject
                               </button>
@@ -246,23 +246,23 @@ export default function VerificationQueue() {
             {loading ? (
               <TableSkeleton rows={4} cols={4} />
             ) : resumes.length === 0 ? (
-              <div className="p-8 text-center text-[14px] text-[#95938A]">No resumes for this filter.</div>
+              <div className="p-8 text-center text-[14px] text-[var(--text-muted)]">No resumes for this filter.</div>
             ) : (
               <table className="w-full text-left border-collapse text-[14px]">
                 <thead>
-                  <tr className="bg-[#262624] border-b border-[#2E2E2B]">
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Student &amp; Label</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Extracted Skills</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Status</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Actions</th>
+                  <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-default)]">
+                    <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Student &amp; Label</th>
+                    <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Extracted Skills</th>
+                    <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Status</th>
+                    <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#2E2E2B]">
+                <tbody className="divide-y divide-[var(--border-default)]">
                   {resumes.map((r) => (
-                    <tr key={r.Resume_ID} className="hover:bg-[#262624]">
+                    <tr key={r.Resume_ID} className="hover:bg-[var(--bg-elevated)]">
                       <td className="px-4 py-3">
-                        <div className="font-medium text-[#F5F4EF]">{r.Label}</div>
-                        <div className="font-mono-data text-[12px] text-[#95938A]">
+                        <div className="font-medium text-[var(--text-primary)]">{r.Label}</div>
+                        <div className="font-mono-data text-[13px] text-[var(--text-muted)]">
                           {r.Student_Name} &middot; {r.USN} &middot; {r.Branch}
                         </div>
                         {r.is_outdated && (
@@ -272,10 +272,10 @@ export default function VerificationQueue() {
                       <td className="px-4 py-3 max-w-[320px]">
                         <div className="flex flex-wrap gap-1">
                           {(r.Parsed_Skills || []).slice(0, 8).map((s) => (
-                            <span key={s} className="badge-base badge-neutral text-xs tracking-[0.03em]">{s}</span>
+                            <span key={s} className="badge-base badge-neutral text-[13px] tracking-[0.03em]">{s}</span>
                           ))}
                           {(!r.Parsed_Skills || r.Parsed_Skills.length === 0) && (
-                            <span className="text-[12px] text-[#95938A]">None extracted</span>
+                            <span className="text-[13px] text-[var(--text-muted)]">None extracted</span>
                           )}
                         </div>
                       </td>
@@ -284,7 +284,7 @@ export default function VerificationQueue() {
                           {r.Verification_Status}
                         </span>
                         {r.Admin_Remarks && (
-                          <div className="text-xs text-[#95938A] mt-0.5 tracking-[0.03em]">{r.Admin_Remarks}</div>
+                          <div className="text-[13px] text-[var(--text-muted)] mt-0.5 tracking-[0.03em]">{r.Admin_Remarks}</div>
                         )}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -296,7 +296,7 @@ export default function VerificationQueue() {
                                 .downloadVaultResume(r.Student_ID, r.Resume_ID, `${r.Label}.pdf`)
                                 .catch((err) => setBanner({ type: "error", message: err.message }))
                             }
-                            className="inst-btn-secondary py-1 px-2.5 text-[12px]"
+                            className="inst-btn-secondary py-1.5 px-3 text-[14px]"
                           >
                             <Download className="w-3.5 h-3.5" strokeWidth={1.75} /> PDF
                           </button>
@@ -306,7 +306,7 @@ export default function VerificationQueue() {
                                 type="button"
                                 disabled={processing}
                                 onClick={() => handleDecision("resumes", r.Resume_ID, "Verified", "Verified by TPO.")}
-                                className="inst-btn-primary py-1 px-2.5 text-[12px]"
+                                className="inst-btn-primary py-1.5 px-3 text-[14px]"
                               >
                                 <Check className="w-3.5 h-3.5" strokeWidth={1.75} /> Verify
                               </button>
@@ -314,7 +314,7 @@ export default function VerificationQueue() {
                                 type="button"
                                 disabled={processing}
                                 onClick={() => setRejectModal({ type: "resumes", id: r.Resume_ID, label: `${r.Label} (${r.USN})` })}
-                                className="inst-btn-danger py-1 px-2.5 text-[12px]"
+                                className="inst-btn-danger py-1.5 px-3 text-[14px]"
                               >
                                 Reject
                               </button>
@@ -338,34 +338,34 @@ export default function VerificationQueue() {
             {loading ? (
               <TableSkeleton rows={4} cols={5} />
             ) : offers.length === 0 ? (
-              <div className="p-8 text-center text-[14px] text-[#95938A]">No direct offers for this filter.</div>
+              <div className="p-8 text-center text-[14px] text-[var(--text-muted)]">No direct offers for this filter.</div>
             ) : (
               <table className="w-full text-left border-collapse text-[14px]">
                 <thead>
-                  <tr className="bg-[#262624] border-b border-[#2E2E2B]">
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Student</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Company &amp; Role</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Tier / Package</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Status</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Actions</th>
+                  <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-default)]">
+                    <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">Student</th>
+                    <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">Company &amp; Role</th>
+                    <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">Tier / Package</th>
+                    <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">Status</th>
+                    <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#2E2E2B]">
+                <tbody className="divide-y divide-[var(--border-default)]">
                   {offers.map((o) => (
-                    <tr key={o.Offer_ID} className="hover:bg-[#262624]">
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-[#F5F4EF]">{o.Student_Name}</div>
-                        <div className="font-mono-data text-[12px] text-[#95938A]">{o.USN} &middot; {o.Branch}</div>
+                    <tr key={o.Offer_ID} className="hover:bg-[var(--bg-elevated)]">
+                      <td className="px-3 lg:px-4 py-3">
+                        <div className="font-medium text-[var(--text-primary)]">{o.Student_Name}</div>
+                        <div className="font-mono-data text-[13px] text-[var(--text-muted)]">{o.USN} &middot; {o.Branch}</div>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-[#F5F4EF]">{o.Company_Name}</div>
-                        <div className="text-[12px] text-[#B4B2A8]">{o.Role} ({o.Offer_Type})</div>
+                      <td className="px-3 lg:px-4 py-3">
+                        <div className="font-medium text-[var(--text-primary)]">{o.Company_Name}</div>
+                        <div className="text-[13px] text-[var(--text-secondary)]">{o.Role} ({o.Offer_Type})</div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
                         <span className={`badge-base ${tierBadge(o.Placement_Tier)} mr-2`}>
                           {o.Placement_Tier}
                         </span>
-                        <span className="font-mono-data text-xs text-[#F5F4EF]">
+                        <span className="font-mono-data text-[13px] text-[var(--text-primary)]">
                           {o.Package_LPA != null
                             ? `${Number(o.Package_LPA).toFixed(2)} LPA`
                             : o.Stipend_Monthly != null
@@ -373,13 +373,13 @@ export default function VerificationQueue() {
                             : "—"}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 lg:px-4 py-3">
                         <span className={`badge-base ${statusBadge(o.Status)}`}>{o.Status}</span>
                         {o.Admin_Remarks && (
-                          <div className="text-xs text-[#95938A] mt-0.5 tracking-[0.03em]">{o.Admin_Remarks}</div>
+                          <div className="text-[13px] text-[var(--text-muted)] mt-0.5 tracking-[0.03em]">{o.Admin_Remarks}</div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <td className="px-3 lg:px-4 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
@@ -388,7 +388,7 @@ export default function VerificationQueue() {
                                 .downloadOfferLetter(o.Offer_ID, `offer_${o.Offer_ID}.pdf`)
                                 .catch((err) => setBanner({ type: "error", message: err.message }))
                             }
-                            className="inst-btn-secondary py-1 px-2.5 text-[12px]"
+                            className="inst-btn-secondary py-1.5 px-3 text-[14px]"
                           >
                             <Download className="w-3.5 h-3.5" strokeWidth={1.75} /> Letter
                           </button>
@@ -398,7 +398,7 @@ export default function VerificationQueue() {
                                 type="button"
                                 disabled={processing}
                                 onClick={() => handleDecision("offers", o.Offer_ID, "Approved", "Verified against offer letter PDF.")}
-                                className="inst-btn-primary py-1 px-2.5 text-[12px]"
+                                className="inst-btn-primary py-1.5 px-3 text-[14px]"
                               >
                                 <Check className="w-3.5 h-3.5" strokeWidth={1.75} /> Approve
                               </button>
@@ -406,7 +406,7 @@ export default function VerificationQueue() {
                                 type="button"
                                 disabled={processing}
                                 onClick={() => setRejectModal({ type: "offers", id: o.Offer_ID, label: `${o.Company_Name} (${o.USN})` })}
-                                className="inst-btn-danger py-1 px-2.5 text-[12px]"
+                                className="inst-btn-danger py-1.5 px-3 text-[14px]"
                               >
                                 Reject
                               </button>
@@ -440,7 +440,7 @@ export default function VerificationQueue() {
           className="space-y-3"
         >
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               Rejection Reason (Required)
             </label>
             <textarea

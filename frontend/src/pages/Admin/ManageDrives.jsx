@@ -187,8 +187,8 @@ export default function ManageDrives() {
       requiredRole="admin"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="text-[14px] text-[#B4B2A8]">
-          Showing <strong className="font-mono-data text-[#F5F4EF]">{drives.length}</strong> drive(s)
+        <div className="text-[14px] text-[var(--text-secondary)]">
+          Showing <strong className="font-mono-data text-[var(--text-primary)]">{drives.length}</strong> drive(s)
         </div>
         <button type="button" onClick={openCreate} className="inst-btn-primary">
           <Plus className="w-4 h-4" strokeWidth={1.75} />
@@ -200,8 +200,8 @@ export default function ManageDrives() {
         <div
           className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-start justify-between gap-3 ${
             banner.type === "error"
-              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
-              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
+              ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]"
+              : "border-[var(--verified-border)] bg-[var(--verified-bg)] text-[var(--verified-text)]"
           }`}
         >
           <div className="flex items-start gap-2">
@@ -223,30 +223,30 @@ export default function ManageDrives() {
           {loading ? (
             <TableSkeleton rows={6} cols={5} />
           ) : drives.length === 0 ? (
-            <div className="p-8 text-center text-[14px] text-[#95938A]">No drives posted yet.</div>
+            <div className="p-8 text-center text-[14px] text-[var(--text-muted)]">No drives posted yet.</div>
           ) : (
             <table className="w-full text-left border-collapse text-[14px]">
               <thead>
-                <tr className="bg-[#262624] border-b border-[#2E2E2B]">
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Company &amp; Role</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Tier / Comp</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Criteria</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Status</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Actions</th>
+                <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-default)]">
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">Company &amp; Role</th>
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">Tier / Comp</th>
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">Criteria</th>
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">Status</th>
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#2E2E2B]">
+              <tbody className="divide-y divide-[var(--border-default)]">
                 {drives.map((d) => (
-                  <tr key={d.Internship_ID} className="hover:bg-[#262624]">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-[#F5F4EF]">{d.Company_Name}</div>
-                      <div className="text-xs text-[#B4B2A8]">{d.Role}</div>
+                  <tr key={d.Internship_ID} className="hover:bg-[var(--bg-elevated)]">
+                    <td className="px-3 lg:px-4 py-3">
+                      <div className="font-medium text-[var(--text-primary)]">{d.Company_Name}</div>
+                      <div className="text-[13px] text-[var(--text-secondary)]">{d.Role}</div>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
                       <span className={`badge-base ${tierBadge(d.Placement_Tier)} mr-2`}>
                         {d.Placement_Tier}
                       </span>
-                      <span className="font-mono-data text-xs text-[#F5F4EF]">
+                      <span className="font-mono-data text-[13px] text-[var(--text-primary)]">
                         {d.Package_LPA != null
                           ? `${Number(d.Package_LPA).toFixed(2)} LPA`
                           : d.Stipend != null
@@ -254,27 +254,27 @@ export default function ManageDrives() {
                           : "—"}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-mono-data text-[12px] text-[#B4B2A8]">
+                    <td className="px-3 lg:px-4 py-3 font-mono-data text-[13px] text-[var(--text-secondary)]">
                       CGPA &gt;= {Number(d.Min_CGPA || 0).toFixed(2)} &middot; BL &lt;= {d.Max_Backlogs ?? 0} &middot; {d.Allowed_Branches || "ALL"}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 lg:px-4 py-3">
                       <span className={`badge-base ${d.Status === "Open" ? "badge-verified" : "badge-neutral"}`}>
                         {d.Status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <td className="px-3 lg:px-4 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => openInspector(d, false)}
-                          className="inst-btn-secondary py-1 px-2.5 text-[12px]"
+                          className="inst-btn-secondary py-1.5 px-3 text-[14px]"
                         >
                           <Users className="w-3.5 h-3.5" strokeWidth={1.75} /> Eligibility
                         </button>
                         <button
                           type="button"
                           onClick={() => openEdit(d)}
-                          className="inst-btn-secondary py-1 px-2 text-[12px]"
+                          className="inst-btn-secondary py-1 px-2 text-[13px]"
                           title="Edit drive"
                         >
                           <Edit3 className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -282,7 +282,7 @@ export default function ManageDrives() {
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(d)}
-                          className="inst-btn-danger py-1 px-2 text-[12px]"
+                          className="inst-btn-danger py-1 px-2 text-[13px]"
                           title="Delete drive"
                         >
                           <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -308,7 +308,7 @@ export default function ManageDrives() {
             <form onSubmit={handleSave} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Company</label>
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Company</label>
                   <select
                     required
                     disabled={Boolean(editingId)}
@@ -323,7 +323,7 @@ export default function ManageDrives() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Role Title</label>
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Role Title</label>
                   <input
                     type="text"
                     required
@@ -336,7 +336,7 @@ export default function ManageDrives() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Job Type</label>
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Job Type</label>
                   <select
                     value={form.job_type}
                     onChange={(e) => setForm({ ...form, job_type: e.target.value })}
@@ -348,7 +348,7 @@ export default function ManageDrives() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Package (LPA)</label>
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Package (LPA)</label>
                   <input
                     type="number"
                     step="0.1"
@@ -360,7 +360,7 @@ export default function ManageDrives() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Stipend / Mo</label>
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Stipend / Mo</label>
                   <input
                     type="number"
                     min="0"
@@ -372,14 +372,14 @@ export default function ManageDrives() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between px-3 py-2 bg-[#141413] border border-[#2E2E2B] rounded-[6px] text-xs">
-                <span className="text-[#B4B2A8]">Auto-Classified Placement Tier</span>
+              <div className="flex items-center justify-between px-3 py-2 bg-[var(--bg-canvas)] border border-[var(--border-default)] rounded-[6px] text-[13px]">
+                <span className="text-[var(--text-secondary)]">Auto-Classified Placement Tier</span>
                 <span className={`badge-base ${tierBadge(computedTier)}`}>{computedTier}</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Min CGPA</label>
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Min CGPA</label>
                   <input
                     type="number"
                     step="0.1"
@@ -391,7 +391,7 @@ export default function ManageDrives() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Max Backlogs</label>
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Max Backlogs</label>
                   <input
                     type="number"
                     min="0"
@@ -401,7 +401,7 @@ export default function ManageDrives() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Status</label>
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Status</label>
                   <select
                     value={form.status}
                     onChange={(e) => setForm({ ...form, status: e.target.value })}
@@ -415,7 +415,7 @@ export default function ManageDrives() {
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1.5">
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1.5">
                     Allowed Branches
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -440,10 +440,10 @@ export default function ManageDrives() {
                           <button
                             type="button"
                             onClick={() => setForm({ ...form, allowed_branches: "ALL" })}
-                            className={`px-2.5 py-1 text-xs font-medium rounded-[6px] border ${
+                            className={`px-2.5 py-1 text-[13px] font-medium rounded-[6px] border ${
                               isAll
-                                ? "bg-[#FAF9F5] text-[#141413] border-[#FAF9F5]"
-                                : "bg-[#262624] text-[#B4B2A8] border-[#2E2E2B] hover:border-[#3F3F3B] hover:text-[#F5F4EF]"
+                                ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]"
+                                : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                             }`}
                           >
                             ALL
@@ -455,10 +455,10 @@ export default function ManageDrives() {
                                 key={b}
                                 type="button"
                                 onClick={() => toggleBranch(b)}
-                                className={`px-2.5 py-1 text-xs font-medium rounded-[6px] border ${
+                                className={`px-2.5 py-1 text-[13px] font-medium rounded-[6px] border ${
                                   active
-                                    ? "bg-[#FAF9F5] text-[#141413] border-[#FAF9F5]"
-                                    : "bg-[#262624] text-[#B4B2A8] border-[#2E2E2B] hover:border-[#3F3F3B] hover:text-[#F5F4EF]"
+                                    ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]"
+                                    : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                                 }`}
                               >
                                 {b}
@@ -471,7 +471,7 @@ export default function ManageDrives() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
                     Duration (optional)
                   </label>
                   <input
@@ -485,7 +485,7 @@ export default function ManageDrives() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+                <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
                   Required Skills (comma-separated)
                 </label>
                 <input
@@ -499,7 +499,7 @@ export default function ManageDrives() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Drive Date</label>
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Drive Date</label>
                   <input
                     type="date"
                     value={form.drive_date}
@@ -508,7 +508,7 @@ export default function ManageDrives() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Deadline</label>
+                  <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Deadline</label>
                   <input
                     type="date"
                     value={form.deadline}
@@ -519,7 +519,7 @@ export default function ManageDrives() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Description</label>
+                <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">Description</label>
                 <textarea
                   rows={2}
                   value={form.description}
@@ -573,15 +573,15 @@ export default function ManageDrives() {
               type="button"
               disabled={inspectorLoading}
               onClick={() => openInspector(inspectorDrive, true)}
-              className="inst-btn-secondary py-1.5 px-2.5 text-[12px]"
+              className="inst-btn-secondary py-1.5 px-3 text-[14px]"
             >
               <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Recompute
             </button>
           )
         }
       >
-            <div className="px-5 py-3 bg-[#141413] border-b border-[#2E2E2B] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 text-xs">
+            <div className="px-5 py-3 bg-[var(--bg-canvas)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 text-[13px]">
                 <span className="badge-base badge-verified font-mono-data">
                   {inspectorData ? inspectorData.eligible_count : 0} Eligible
                 </span>
@@ -589,14 +589,14 @@ export default function ManageDrives() {
                   {inspectorData ? inspectorData.ineligible_count : 0} Ineligible
                 </span>
               </div>
-              <div className="inline-flex p-0.5 bg-[#262624] border border-[#2E2E2B] rounded-[6px]">
+              <div className="inline-flex p-0.5 bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-[6px]">
                 {["all", "eligible", "ineligible"].map((f) => (
                   <button
                     key={f}
                     type="button"
                     onClick={() => setInspectorFilter(f)}
-                    className={`px-2.5 py-1 text-[12px] font-medium rounded-[4px] capitalize ${
-                      inspectorFilter === f ? "bg-[#1F1F1D] text-[#D97757] border border-[#2E2E2B]" : "text-[#B4B2A8]"
+                    className={`px-2.5 py-1 text-[13px] font-medium rounded-[4px] capitalize ${
+                      inspectorFilter === f ? "bg-[var(--bg-surface)] text-[var(--brand-terracotta)] border border-[var(--border-default)]" : "text-[var(--text-secondary)]"
                     }`}
                   >
                     {f}
@@ -610,22 +610,22 @@ export default function ManageDrives() {
                 <TableSkeleton rows={6} cols={4} />
               ) : (
                 <table className="w-full text-left border-collapse text-[14px]">
-                  <thead className="sticky top-0 bg-[#262624] border-b border-[#2E2E2B]">
+                  <thead className="sticky top-0 bg-[var(--bg-elevated)] border-b border-[var(--border-default)]">
                     <tr>
-                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Student</th>
-                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">CGPA / BL</th>
-                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Offer Tier</th>
-                      <th className="px-4 py-2 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Status &amp; Reasons</th>
+                      <th className="px-4 py-2 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Student</th>
+                      <th className="px-4 py-2 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">CGPA / BL</th>
+                      <th className="px-4 py-2 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Offer Tier</th>
+                      <th className="px-4 py-2 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Status &amp; Reasons</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#2E2E2B]">
+                  <tbody className="divide-y divide-[var(--border-default)]">
                     {inspectorStudents.map((s) => (
                       <tr key={s.Student_ID}>
                         <td className="px-4 py-2.5">
-                          <div className="font-medium text-[#F5F4EF]">{s.Name}</div>
-                          <div className="font-mono-data text-xs text-[#95938A] tracking-[0.03em]">{s.USN} &middot; {s.Dept}</div>
+                          <div className="font-medium text-[var(--text-primary)]">{s.Name}</div>
+                          <div className="font-mono-data text-[13px] text-[var(--text-muted)] tracking-[0.03em]">{s.USN} &middot; {s.Dept}</div>
                         </td>
-                        <td className="px-4 py-2.5 font-mono-data text-xs whitespace-nowrap">
+                        <td className="px-4 py-2.5 font-mono-data text-[13px] whitespace-nowrap">
                           {s.CGPA != null ? Number(s.CGPA).toFixed(2) : "—"} / {s.Active_Backlogs ?? 0}
                         </td>
                         <td className="px-4 py-2.5">
@@ -638,7 +638,7 @@ export default function ManageDrives() {
                             {s.Is_Eligible ? "Eligible" : "Ineligible"}
                           </span>
                           {!s.Is_Eligible && s.Reasons && s.Reasons.length > 0 && (
-                            <ul className="mt-1 text-xs text-[#FCA5A5] list-disc list-inside space-y-0.5 tracking-[0.03em]">
+                            <ul className="mt-1 text-[13px] text-[var(--danger-text)] list-disc list-inside space-y-0.5 tracking-[0.03em]">
                               {s.Reasons.map((r, i) => <li key={i}>{r}</li>)}
                             </ul>
                           )}

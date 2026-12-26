@@ -52,17 +52,17 @@ export default function Modal({
         aria-labelledby={titleId}
         className={`inst-card w-full ${maxWidth} max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden`}
       >
-        <div className="px-5 py-4 border-b border-[#2E2E2B] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h3
               id={titleId}
               title={typeof title === "string" ? title : undefined}
-              className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF] truncate"
+              className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)] truncate"
             >
               {title}
             </h3>
             {subtitle && (
-              <p className="font-mono-data text-xs text-[#95938A] mt-0.5 tracking-[0.03em]">
+              <p className="font-mono-data text-xs text-[var(--text-muted)] mt-0.5 tracking-[0.03em]">
                 {subtitle}
               </p>
             )}
@@ -74,7 +74,7 @@ export default function Modal({
               onClick={() => !busy && onClose()}
               disabled={busy}
               aria-label="Close dialog"
-              className="p-1 rounded-[4px] text-[#95938A] hover:text-[#F5F4EF] hover:bg-[#262624] disabled:opacity-40"
+              className="p-1 rounded-[4px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:opacity-40"
             >
               <X className="w-4 h-4" strokeWidth={1.75} />
             </button>

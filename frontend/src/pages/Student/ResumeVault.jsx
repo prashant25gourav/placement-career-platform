@@ -1,10 +1,14 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
+  Calendar,
   CheckCircle2,
   Download,
-  FilePlus2,
+  Files,
   FileText,
+  GraduationCap,
+  Layers,
+  MessageSquare,
   Star,
   Trash2,
   Upload,
@@ -16,10 +20,27 @@ import ConfirmModal from "../../components/ConfirmModal";
 import { CardSkeleton } from "../../components/TableSkeleton";
 import api, { getStoredUser } from "../../api";
 
-function statusBadge(status) {
-  if (status === "Verified") return "badge-verified";
-  if (status === "Rejected") return "badge-danger";
-  return "badge-warning";
+function formatDisplayDate(val) {
+  if (!val) return "—";
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val).slice(0, 10);
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function StatusDotPill({ status }) {
+  let dotColor = "var(--dot-ochre)";
+  if (status === "Verified") dotColor = "var(--dot-sage)";
+  else if (status === "Rejected" || status === "Outdated") dotColor = "var(--dot-rose)";
+  return (
+    <span className="status-pill text-[13px]">
+      <span
+        aria-hidden="true"
+        className="w-1.5 h-1.5 rounded-full shrink-0"
+        style={{ backgroundColor: dotColor }}
+      />
+      <span>{status}</span>
+    </span>
+  );
 }
 
 export default function ResumeVault() {
@@ -41,6 +62,7 @@ export default function ResumeVault() {
   const [uploading, setUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [expandedSkills, setExpandedSkills] = useState({});
 
   const loadData = async () => {
     if (!studentId) return;
@@ -140,227 +162,341 @@ export default function ResumeVault() {
 
   const verifiedCount = resumes.filter((r) => r.Verification_Status === "Verified").length;
   const outdatedCount = resumes.filter((r) => r.is_outdated).length;
+  const backlogsCount = student ? student.Active_Backlogs ?? 0 : 0;
 
   return (
     <Layout
       title="Resume Vault"
-      subtitle="Manage labeled PDF versions, skill extraction, verification status, and academic snapshots"
       requiredRole="student"
-    >
-      {/* Action Header */}
-      <div className="inst-card p-4 mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[14px]">
-          <div>
-            <span className="text-[#95938A] mr-1.5">Total Versions</span>
-            <span className="font-mono-data font-semibold text-[#F5F4EF]">{resumes.length}</span>
-          </div>
-          <div>
-            <span className="text-[#95938A] mr-1.5">Verified</span>
-            <span className="font-mono-data font-semibold text-[#86EFAC]">{verifiedCount}</span>
-          </div>
-          <div>
-            <span className="text-[#95938A] mr-1.5">Outdated Snapshots</span>
-            <span className="font-mono-data font-semibold text-[#FCD34D]">{outdatedCount}</span>
-          </div>
-          {student && (
-            <div>
-              <span className="text-[#95938A] mr-1.5">Current Verified Record</span>
-              <span className="font-mono-data font-medium text-[#F5F4EF]">
-                {student.CGPA != null ? Number(student.CGPA).toFixed(2) : "—"} CGPA /{" "}
-                {student.Active_Backlogs ?? 0} backlogs
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      headerActions={
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={handleGenerate}
             disabled={generating}
-            className="inst-btn-secondary"
+            className="inline-flex items-center gap-2 bg-[var(--bg-surface)] border border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] rounded-full px-5 py-2.5 text-[14.5px] font-medium transition-colors disabled:opacity-50"
           >
-            <FilePlus2 className="w-4 h-4" strokeWidth={1.75} />
-            {generating ? "Generating PDF..." : "Generate Standardized PDF"}
+            <FileText className="w-4 h-4 text-[var(--text-secondary)]" strokeWidth={1.75} />
+            {generating ? "Generating..." : "Generate Resume"}
           </button>
           <button
             type="button"
             onClick={() => setUploadOpen(true)}
-            className="inst-btn-primary"
+            className="inst-btn-primary px-5 py-2.5 text-[14.5px]"
           >
             <Upload className="w-4 h-4" strokeWidth={1.75} />
-            Upload Resume PDF
+            Upload Resume
           </button>
+        </div>
+      }
+    >
+      {/* 4-Column Monochrome KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-5 flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[14.5px] font-medium text-[var(--text-secondary)]">
+            <Files className="w-[15px] h-[15px] text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+            <span>Total Versions</span>
+          </div>
+          <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
+            {resumes.length}
+          </div>
+        </div>
+
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-5 flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[14.5px] font-medium text-[var(--text-secondary)]">
+            <CheckCircle2 className="w-[15px] h-[15px] text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+            <span>Verified</span>
+          </div>
+          <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
+            {verifiedCount}
+          </div>
+        </div>
+
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-5 flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[14.5px] font-medium text-[var(--text-secondary)]">
+            <AlertCircle className="w-[15px] h-[15px] text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+            <span>Outdated</span>
+          </div>
+          <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
+            {outdatedCount}
+          </div>
+        </div>
+
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-5 flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[14.5px] font-medium text-[var(--text-secondary)]">
+            <GraduationCap className="w-[15px] h-[15px] text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+            <span>Verified Record</span>
+          </div>
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <div className="inline-flex items-baseline gap-1.5">
+              <span className="font-serif-display text-[36px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
+                {student && student.CGPA != null ? Number(student.CGPA).toFixed(2) : "—"}
+              </span>
+              <span className="text-[13.5px] text-[var(--text-muted)]">CGPA</span>
+            </div>
+            <div className="inline-flex items-baseline gap-1.5 border-l border-[var(--border-default)] pl-5">
+              <span className="font-serif-display text-[36px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
+                {student ? backlogsCount : "—"}
+              </span>
+              <span className="text-[13.5px] text-[var(--text-muted)]">
+                {backlogsCount === 1 ? "Backlog" : "Backlogs"}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
+      {/* Calm Feedback Banner */}
       {banner && (
         <div
-          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-start justify-between gap-3 ${
+          className={`px-4 py-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] border-l-2 text-[14.5px] text-[var(--text-primary)] flex items-center justify-between gap-3 ${
             banner.type === "error"
-              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
-              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
+              ? "border-l-[var(--dot-rose)]"
+              : "border-l-[var(--dot-sage)]"
           }`}
         >
-          <div className="flex items-start gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             {banner.type === "error" ? (
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--dot-rose)]" strokeWidth={1.75} />
             ) : (
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--dot-sage)]" strokeWidth={1.75} />
             )}
             <span>{banner.message}</span>
           </div>
-          <button type="button" onClick={() => setBanner(null)} aria-label="Dismiss">
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Dismiss"
+            className="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
+          >
             <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
       )}
 
-      {/* Resume List */}
+      {/* Resume Cards Grid */}
       {loading ? (
         <CardSkeleton count={2} />
       ) : resumes.length === 0 ? (
-        <div className="inst-card p-10 text-center">
-          <FileText className="w-6 h-6 text-[#95938A] mx-auto mb-2" strokeWidth={1.5} />
-          <div className="text-[14px] font-medium text-[#F5F4EF]">
-            No resumes stored in vault.
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] py-12 px-6 text-center flex flex-col items-center gap-3">
+          <div className="w-12 h-12 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] flex items-center justify-center">
+            <FileText className="w-5 h-5 text-[var(--text-muted)]" strokeWidth={1.6} />
           </div>
-          <p className="text-[14px] text-[#95938A] mt-1">
-            Upload a labeled PDF for TPO verification or generate a standardized RNSIT PDF resume from your verified profile.
-          </p>
+          <div className="font-serif-display text-[22px] font-medium text-[var(--text-primary)]">
+            No resumes in vault
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 mt-1">
+            <button
+              type="button"
+              onClick={handleGenerate}
+              disabled={generating}
+              className="inst-btn-secondary py-2 px-4 text-[14px]"
+            >
+              Generate Resume
+            </button>
+            <button
+              type="button"
+              onClick={() => setUploadOpen(true)}
+              className="inst-btn-primary py-2 px-4 text-[14px]"
+            >
+              Upload Resume
+            </button>
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {resumes.map((r) => (
-            <div key={r.Resume_ID} className="inst-card p-4 flex flex-col justify-between gap-4">
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 title={r.Label} className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF] truncate">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {resumes.map((r) => {
+            const attached = r.used_in_drives || [];
+            const skills = r.Parsed_Skills || [];
+            const snapBl = r.Snapshot_Backlogs ?? 0;
+            const isSkillsExpanded = Boolean(expandedSkills[r.Resume_ID]);
+            const visibleSkills = isSkillsExpanded ? skills : skills.slice(0, 8);
+            const hiddenSkillsCount = Math.max(0, skills.length - 8);
+
+            return (
+              <div
+                key={r.Resume_ID}
+                className="bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-[var(--border-strong)] rounded-[20px] p-6 flex flex-col transition-colors"
+              >
+                {/* Zone 1: Header & Snapshot Metadata */}
+                <div>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] flex items-center justify-center shrink-0">
+                        <FileText className="w-[18px] h-[18px] text-[var(--text-secondary)]" strokeWidth={1.75} />
+                      </div>
+                      <h3
+                        title={r.Label}
+                        className="font-serif-display text-[24px] font-medium leading-[1.2] text-[var(--text-primary)] truncate"
+                      >
                         {r.Label}
                       </h3>
-                      <span className={`badge-base ${statusBadge(r.Verification_Status)}`}>
-                        {r.Verification_Status}
-                      </span>
-                      {r.Is_Default && (
-                        <span className="badge-base tier-super-dream">Default</span>
-                      )}
-                      {r.is_outdated && (
-                        <span className="badge-base badge-warning">Outdated Academics</span>
-                      )}
                     </div>
-                    <div className="font-mono-data text-xs text-[#95938A] mt-1 tracking-[0.03em]">
-                      Uploaded:{" "}
-                      {r.Uploaded_At
-                        ? new Date(r.Uploaded_At).toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })
-                        : "—"}{" "}
-                      &middot; Snapshot: {Number(r.Snapshot_CGPA || 0).toFixed(2)} CGPA,{" "}
-                      {r.Snapshot_Backlogs ?? 0} backlogs
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {r.Is_Default && (
+                        <span className="badge-base tier-super-dream inline-flex items-center gap-1 text-[13px]">
+                          <Star className="w-3 h-3" strokeWidth={2} />
+                          Default
+                        </span>
+                      )}
+                      <StatusDotPill status={r.Verification_Status} />
+                      {r.is_outdated && <StatusDotPill status="Outdated" />}
                     </div>
                   </div>
+
+                  {/* Snapshot Metadata Strip */}
+                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[14.5px]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                      <span className="font-mono-data text-[var(--text-primary)]">
+                        {formatDisplayDate(r.Uploaded_At)}
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <GraduationCap className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                      <span className="font-mono-data text-[var(--text-primary)]">
+                        {Number(r.Snapshot_CGPA || 0).toFixed(2)}
+                      </span>
+                      <span className="text-[var(--text-muted)]">CGPA</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                      <span className="font-mono-data text-[var(--text-primary)]">{snapBl}</span>
+                      <span className="text-[var(--text-muted)]">
+                        {snapBl === 1 ? "Backlog" : "Backlogs"}
+                      </span>
+                    </span>
+                  </div>
+
+                  {r.is_outdated && (
+                    <div className="mt-3 inline-flex items-center gap-1.5 text-[13.5px] text-[var(--lock-text)]">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                      <span>Academic snapshot changed — upload or generate a new resume</span>
+                    </div>
+                  )}
+
+                  {r.Admin_Remarks && (
+                    <div className="mt-3 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] text-[var(--text-secondary)] flex items-center gap-2">
+                      <MessageSquare className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                      <span>{r.Admin_Remarks}</span>
+                    </div>
+                  )}
                 </div>
 
-                {r.is_outdated && (
-                  <div className="mt-2.5 px-2.5 py-2 rounded-[6px] border border-[rgba(245,158,11,0.28)] bg-[rgba(245,158,11,0.12)] text-[#FCD34D] text-[12px]">
-                    Your verified academic record has changed since this resume was uploaded. Upload or generate an updated version.
+                {/* Zone 2: Skills (capped at 8, expandable) */}
+                <div className="mt-5 pt-4 border-t border-[var(--border-default)]">
+                  <div className="flex items-center gap-2 mb-2.5">
+                    <span className="text-[13.5px] font-medium text-[var(--text-secondary)]">
+                      Skills
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[12px] text-[var(--text-muted)]">
+                      {skills.length}
+                    </span>
                   </div>
-                )}
-
-                {r.Admin_Remarks && (
-                  <div className="mt-2 text-xs text-[#B4B2A8]">
-                    <span className="font-medium text-[#F5F4EF]">TPO Remarks:</span>{" "}
-                    {r.Admin_Remarks}
-                  </div>
-                )}
-
-                {/* Parsed skills */}
-                <div className="mt-3">
-                  <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] mb-1.5">
-                    Extracted Skills ({(r.Parsed_Skills || []).length})
-                  </div>
-                  {r.Parsed_Skills && r.Parsed_Skills.length > 0 ? (
+                  {skills.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
-                      {r.Parsed_Skills.map((s) => (
-                        <span key={s} className="badge-base badge-neutral">
+                      {visibleSkills.map((s) => (
+                        <span
+                          key={s}
+                          className="px-3 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] text-[var(--text-primary)]"
+                        >
                           {s}
                         </span>
                       ))}
+                      {hiddenSkillsCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedSkills((prev) => ({
+                              ...prev,
+                              [r.Resume_ID]: !isSkillsExpanded,
+                            }))
+                          }
+                          className="px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                        >
+                          {isSkillsExpanded ? "Show less" : `+${hiddenSkillsCount} more`}
+                        </button>
+                      )}
                     </div>
                   ) : (
-                    <span className="text-xs text-[#95938A]">
-                      No structured skills detected in PDF text.
-                    </span>
+                    <span className="text-[14px] text-[var(--text-muted)]">None detected</span>
                   )}
                 </div>
 
-                {/* Used in drives */}
-                <div className="mt-3">
-                  <div className="text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] mb-1">
-                    Attached to Drives
+                {/* Zone 3: Attached Drives */}
+                <div className="mt-4 pt-4 border-t border-[var(--border-default)]">
+                  <div className="flex items-center gap-2 mb-2.5">
+                    <span className="text-[13.5px] font-medium text-[var(--text-secondary)]">
+                      Attached Drives
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[12px] text-[var(--text-muted)]">
+                      {attached.length}
+                    </span>
                   </div>
-                  {r.used_in_drives && r.used_in_drives.length > 0 ? (
+                  {attached.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
-                      {r.used_in_drives.map((d) => (
-                        <span key={`${d.internship_id}-${d.role}`} className="text-[12px] text-[#B4B2A8] bg-[#141413] border border-[#2E2E2B] rounded-[4px] px-2 py-0.5">
-                          {d.company_name} — {d.role}
+                      {attached.map((d) => (
+                        <span
+                          key={`${d.internship_id}-${d.role}`}
+                          className="px-3 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] text-[var(--text-primary)]"
+                        >
+                          {d.company_name} &middot; {d.role}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <span className="text-xs text-[#95938A]">Not used in any application yet.</span>
+                    <span className="text-[14px] text-[var(--text-muted)]">Not attached</span>
                   )}
                 </div>
-              </div>
 
-              {/* Actions */}
-              <div className="pt-3 border-t border-[#2E2E2B] flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      api
-                        .downloadVaultResume(studentId, r.Resume_ID, `${r.Label}.pdf`)
-                        .catch((err) => setBanner({ type: "error", message: err.message }))
-                    }
-                    className="inst-btn-secondary py-1.5 px-2.5 text-[12px]"
-                  >
-                    <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    Download PDF
-                  </button>
-                  {!r.Is_Default && (
+                {/* Zone 4: Footer Actions (pinned cleanly to bottom) */}
+                <div className="mt-auto pt-5">
+                  <div className="pt-4 border-t border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => handleSetDefault(r.Resume_ID)}
-                      className="inst-btn-secondary py-1.5 px-2.5 text-[12px]"
+                      onClick={() =>
+                        api
+                          .downloadVaultResume(studentId, r.Resume_ID, `${r.Label}.pdf`)
+                          .catch((err) => setBanner({ type: "error", message: err.message }))
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] px-3.5 py-1.5 text-[13.5px] font-medium text-[var(--text-primary)] transition-colors"
                     >
-                      <Star className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      Set Default
+                      <Download className="w-3.5 h-3.5 text-[var(--text-muted)]" strokeWidth={1.75} />
+                      Download PDF
                     </button>
-                  )}
-                </div>
+                    {!r.Is_Default && (
+                      <button
+                        type="button"
+                        onClick={() => handleSetDefault(r.Resume_ID)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] px-3.5 py-1.5 text-[13.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                      >
+                        <Star className="w-3.5 h-3.5 text-[var(--text-muted)]" strokeWidth={1.75} />
+                        Set Default
+                      </button>
+                    )}
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(r)}
-                  disabled={r.used_in_drives && r.used_in_drives.length > 0}
-                  title={
-                    r.used_in_drives && r.used_in_drives.length > 0
-                      ? "Cannot delete resume attached to an active application"
-                      : "Delete resume"
-                  }
-                  className="inst-btn-danger py-1.5 px-2.5 text-[12px] disabled:opacity-40"
-                >
-                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  Delete
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(r)}
+                    disabled={attached.length > 0}
+                    title={
+                      attached.length > 0
+                        ? "Cannot delete resume attached to an active application"
+                        : "Delete resume"
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--dot-rose)] px-3.5 py-1.5 text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--lock-text)] disabled:opacity-40 disabled:hover:border-[var(--border-default)] disabled:hover:text-[var(--text-muted)] transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    Delete
+                  </button>
+                  </div>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -374,7 +510,7 @@ export default function ResumeVault() {
       >
         <form onSubmit={handleUpload} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               Version Label
             </label>
             <input
@@ -388,7 +524,7 @@ export default function ResumeVault() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               Resume File (PDF only)
             </label>
             <input
@@ -398,19 +534,19 @@ export default function ResumeVault() {
               onChange={(e) =>
                 setUploadForm({ ...uploadForm, resume_pdf: e.target.files[0] || null })
               }
-              className="inst-input text-xs"
+              className="inst-input text-[13px]"
             />
-            <p className="text-xs text-[#95938A] mt-1 tracking-[0.03em]">
+            <p className="text-[13px] text-[var(--text-muted)] mt-1 tracking-[0.03em]">
               Skills will be extracted automatically. Status starts as Pending until TPO verification.
             </p>
           </div>
 
-          <label className="flex items-center gap-2 text-[14px] text-[#F5F4EF]">
+          <label className="flex items-center gap-2 text-[14px] text-[var(--text-primary)]">
             <input
               type="checkbox"
               checked={uploadForm.set_default}
               onChange={(e) => setUploadForm({ ...uploadForm, set_default: e.target.checked })}
-              className="w-4 h-4 accent-[#D97757]"
+              className="w-4 h-4 accent-[var(--brand-terracotta)]"
             />
             Set as default resume version
           </label>

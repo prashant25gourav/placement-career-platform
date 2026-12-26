@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertCircle, CheckCircle2, Eye, EyeOff } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Moon, Sun } from "lucide-react";
 import api, { clearSession } from "../../api";
+import { useTheme } from "../../context/ThemeContext";
 import {
   ALLOWED_BRANCHES,
   RNSIT_EMAIL_REGEX,
@@ -21,6 +22,7 @@ const INITIAL_REGISTER = {
 
 export default function Login() {
   const navigate = useNavigate();
+  const { theme, toggleTheme } = useTheme();
   const [role, setRole] = useState("student"); // "student" | "admin"
   const [mode, setMode] = useState("login"); // "login" | "register"
   const [identifier, setIdentifier] = useState("");
@@ -150,33 +152,41 @@ export default function Login() {
     regForm.email.trim().length > 0 && !RNSIT_EMAIL_REGEX.test(regForm.email.trim());
 
   const inputClass =
-    "w-full h-[44px] px-3.5 bg-[#262624] border border-[#3F3F3B] rounded-[10px] text-[15px] text-[#F5F4EF] placeholder:text-[#95938A] outline-none transition-colors focus:border-[#D97757]";
+    "w-full h-[46px] px-3.5 bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-[12px] text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors focus:border-[var(--brand-terracotta)]";
 
   return (
-    <div className="min-h-screen bg-[#141413] text-[#F5F4EF] flex flex-col lg:grid lg:grid-cols-[1fr_1fr]">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col lg:grid lg:grid-cols-[1fr_1fr]">
       {/* Left Open Editorial Column */}
       <div className="relative flex flex-col lg:min-h-0 px-6 py-7 sm:px-10 lg:px-14">
-        <header className="mb-8 lg:mb-0">
-          <div className="font-serif-display text-[19px] font-medium tracking-[-0.01em] text-[#F5F4EF]">
+        <header className="mb-8 lg:mb-0 flex items-center justify-between gap-4">
+          <div className="font-serif-display text-[19px] font-medium tracking-[-0.01em] text-[var(--text-primary)]">
             RNS Institute of Technology
           </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="w-9 h-9 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] flex items-center justify-center transition-colors shrink-0"
+          >
+            {theme === "dark" ? (
+              <Sun className="w-4 h-4" strokeWidth={1.75} />
+            ) : (
+              <Moon className="w-4 h-4" strokeWidth={1.75} />
+            )}
+          </button>
         </header>
 
         <div className="flex-1 flex flex-col items-center justify-center py-4 lg:py-8">
-          <div className="w-full max-w-[410px] flex flex-col items-center">
-            <h1 className="font-serif-display text-[32px] sm:text-[36px] font-medium tracking-[-0.015em] leading-[1.15] text-[#F5F4EF] text-center">
-              {mode === "register" ? "Create your profile" : "Placement & Career"}
+          <div className="w-full max-w-[460px] flex flex-col items-center">
+            <h1 className="font-serif-display text-[34px] sm:text-[40px] font-medium tracking-[-0.015em] leading-[1.15] text-[var(--text-primary)] text-center">
+              {mode === "register" ? "Student Registration" : "Placement & Career"}
             </h1>
-            <p className="mt-2.5 text-[15.5px] text-[#B4B2A8] text-center">
-              {mode === "register"
-                ? "Register with your RNSIT USN and institutional email"
-                : "Your platform for campus drives, records, and readiness"}
-            </p>
 
-            {/* Dark Editorial Card */}
-            <div className="w-full mt-7 bg-[#1F1F1D] border border-[#2E2E2B] rounded-[18px] p-6">
+            {/* Editorial Auth Card */}
+            <div className="w-full mt-7 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-7 sm:p-8">
               {/* Segmented Student / Admin toggle */}
-              <div className="grid grid-cols-2 p-1 bg-[#141413] border border-[#2E2E2B] rounded-[10px] mb-5">
+              <div className="grid grid-cols-2 p-1 bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-full mb-6">
                 <button
                   type="button"
                   onClick={() => {
@@ -184,10 +194,10 @@ export default function Login() {
                     setError("");
                     setNotice("");
                   }}
-                  className={`h-[36px] text-[14px] font-medium rounded-[7px] transition-colors ${
+                  className={`h-[38px] text-[14px] font-medium rounded-full transition-colors ${
                     role === "student"
-                      ? "bg-[#262624] text-[#F5F4EF] border border-[#3F3F3B]"
-                      : "text-[#95938A] hover:text-[#F5F4EF]"
+                      ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   Student
@@ -200,10 +210,10 @@ export default function Login() {
                     setError("");
                     setNotice("");
                   }}
-                  className={`h-[36px] text-[14px] font-medium rounded-[7px] transition-colors ${
+                  className={`h-[38px] text-[14px] font-medium rounded-full transition-colors ${
                     role === "admin"
-                      ? "bg-[#262624] text-[#F5F4EF] border border-[#3F3F3B]"
-                      : "text-[#95938A] hover:text-[#F5F4EF]"
+                      ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   Admin
@@ -211,25 +221,25 @@ export default function Login() {
               </div>
 
               {error && (
-                <div className="mb-4 px-3.5 py-2.5 rounded-[10px] badge-danger text-[14px] font-normal flex items-start gap-2 whitespace-normal w-full">
+                <div className="mb-4 px-3.5 py-2.5 rounded-xl badge-danger text-[14px] font-normal flex items-start gap-2 whitespace-normal w-full">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
                   <span>{error}</span>
                 </div>
               )}
 
               {notice && (
-                <div className="mb-4 px-3.5 py-2.5 rounded-[10px] badge-verified text-[14px] font-normal flex items-start gap-2 whitespace-normal w-full">
+                <div className="mb-4 px-3.5 py-2.5 rounded-xl badge-verified text-[14px] font-normal flex items-start gap-2 whitespace-normal w-full">
                   <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
                   <span>{notice}</span>
                 </div>
               )}
 
               {mode === "login" ? (
-                <form onSubmit={handleLogin} className="space-y-3.5">
+                <form onSubmit={handleLogin} className="space-y-4">
                   <div>
                     <label
                       htmlFor="login-identifier"
-                      className="block text-[14px] font-medium text-[#B4B2A8] mb-1.5"
+                      className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5"
                     >
                       {role === "student" ? "USN or Email" : "Admin Email"}
                     </label>
@@ -255,7 +265,7 @@ export default function Login() {
                   <div>
                     <label
                       htmlFor="login-password"
-                      className="block text-[14px] font-medium text-[#B4B2A8] mb-1.5"
+                      className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5"
                     >
                       Password
                     </label>
@@ -263,6 +273,7 @@ export default function Login() {
                       <input
                         id="login-password"
                         type={showPassword ? "text" : "password"}
+                        autoComplete="current-password"
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -273,7 +284,7 @@ export default function Login() {
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
                         aria-label={showPassword ? "Hide password" : "Show password"}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#95938A] hover:text-[#F5F4EF] p-1"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
                       >
                         {showPassword ? (
                           <EyeOff className="w-4 h-4" strokeWidth={1.75} />
@@ -287,7 +298,7 @@ export default function Login() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-[44px] mt-1 rounded-[10px] bg-[#FAF9F5] hover:bg-[#EAE8E1] text-[#141413] text-[15px] font-medium transition-colors disabled:opacity-55"
+                    className="w-full h-[46px] mt-1 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-[15px] font-medium transition-colors disabled:opacity-55"
                   >
                     {loading
                       ? "Signing in..."
@@ -302,7 +313,7 @@ export default function Login() {
                     <div>
                       <label
                         htmlFor="reg-usn"
-                        className="block text-xs font-medium text-[#B4B2A8] mb-1"
+                        className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                       >
                         USN *
                       </label>
@@ -317,11 +328,11 @@ export default function Login() {
                           setRegForm({ ...regForm, usn: e.target.value.toUpperCase() })
                         }
                         className={`${inputClass} font-mono-data ${
-                          usnInvalid ? "border-[#FCA5A5]" : ""
+                          usnInvalid ? "border-[var(--danger-text)]" : ""
                         }`}
                       />
                       {usnInvalid && (
-                        <p className="text-xs text-[#FCA5A5] mt-1 tracking-[0.03em]">
+                        <p className="text-xs text-[var(--danger-text)] mt-1 tracking-[0.03em]">
                           Format: 1RN24CY034
                         </p>
                       )}
@@ -330,7 +341,7 @@ export default function Login() {
                     <div>
                       <label
                         htmlFor="reg-branch"
-                        className="block text-xs font-medium text-[#B4B2A8] mb-1"
+                        className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                       >
                         Branch *
                       </label>
@@ -355,7 +366,7 @@ export default function Login() {
                   <div>
                     <label
                       htmlFor="reg-name"
-                      className="block text-xs font-medium text-[#B4B2A8] mb-1"
+                      className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                     >
                       Full Name *
                     </label>
@@ -373,7 +384,7 @@ export default function Login() {
                   <div>
                     <label
                       htmlFor="reg-email"
-                      className="block text-xs font-medium text-[#B4B2A8] mb-1"
+                      className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                     >
                       Email (@rnsit.ac.in) *
                     </label>
@@ -385,11 +396,11 @@ export default function Login() {
                       onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
                       placeholder="name@rnsit.ac.in"
                       className={`${inputClass} ${
-                        emailInvalid ? "border-[#FCA5A5]" : ""
+                        emailInvalid ? "border-[var(--danger-text)]" : ""
                       }`}
                     />
                     {emailInvalid && (
-                      <p className="text-xs text-[#FCA5A5] mt-1 tracking-[0.03em]">
+                      <p className="text-xs text-[var(--danger-text)] mt-1 tracking-[0.03em]">
                         Must end with @rnsit.ac.in
                       </p>
                     )}
@@ -398,13 +409,14 @@ export default function Login() {
                   <div>
                     <label
                       htmlFor="reg-password"
-                      className="block text-xs font-medium text-[#B4B2A8] mb-1"
+                      className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                     >
                       Password *
                     </label>
                     <input
                       id="reg-password"
                       type="password"
+                      autoComplete="new-password"
                       required
                       minLength={6}
                       value={regForm.password}
@@ -416,11 +428,11 @@ export default function Login() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    <div className="col-span-2 sm:col-span-1">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="col-span-2">
                       <label
                         htmlFor="reg-phone"
-                        className="block text-[12px] font-medium text-[#B4B2A8] mb-1"
+                        className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1"
                       >
                         Phone
                       </label>
@@ -438,7 +450,7 @@ export default function Login() {
                     <div>
                       <label
                         htmlFor="reg-sem"
-                        className="block text-[12px] font-medium text-[#B4B2A8] mb-1"
+                        className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1"
                       >
                         Sem
                       </label>
@@ -457,7 +469,7 @@ export default function Login() {
                     <div>
                       <label
                         htmlFor="reg-batch"
-                        className="block text-[12px] font-medium text-[#B4B2A8] mb-1"
+                        className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1"
                       >
                         Batch
                       </label>
@@ -475,21 +487,21 @@ export default function Login() {
                     </div>
                   </div>
 
-                  <p className="text-[12px] text-[#95938A] leading-relaxed">
+                  <p className="text-[12px] text-[var(--text-muted)] leading-relaxed">
                     Skills are extracted automatically when you upload a PDF resume after sign-in.
                   </p>
 
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-[44px] mt-1 rounded-[10px] bg-[#FAF9F5] hover:bg-[#EAE8E1] text-[#141413] text-[15px] font-medium transition-colors disabled:opacity-55"
+                    className="w-full h-[46px] mt-1 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-[15px] font-medium transition-colors disabled:opacity-55"
                   >
                     {loading ? "Creating account..." : "Create Student Account"}
                   </button>
                 </form>
               )}
 
-              <div className="mt-4 text-center text-[14px] text-[#95938A]">
+              <div className="mt-5 text-center text-[14px] text-[var(--text-muted)]">
                 {role === "admin" ? (
                   <span>Admin accounts are provisioned internally.</span>
                 ) : mode === "login" ? (
@@ -502,7 +514,7 @@ export default function Login() {
                         setError("");
                         setNotice("");
                       }}
-                      className="text-[#F5F4EF] font-medium underline underline-offset-2 hover:text-[#D97757]"
+                      className="text-[var(--text-primary)] font-medium underline underline-offset-2 hover:text-[var(--brand-terracotta)]"
                     >
                       Register account
                     </button>
@@ -517,7 +529,7 @@ export default function Login() {
                         setError("");
                         setNotice("");
                       }}
-                      className="text-[#F5F4EF] font-medium underline underline-offset-2 hover:text-[#D97757]"
+                      className="text-[var(--text-primary)] font-medium underline underline-offset-2 hover:text-[var(--brand-terracotta)]"
                     >
                       Sign in
                     </button>
@@ -531,14 +543,14 @@ export default function Login() {
               <button
                 type="button"
                 onClick={() => fillDemo("student")}
-                className="px-3.5 py-1.5 rounded-[9px] bg-[#262624] border border-[#2E2E2B] hover:border-[#3F3F3B] text-[14px] font-medium text-[#B4B2A8] hover:text-[#F5F4EF] transition-colors"
+                className="px-4 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
               >
                 Demo Student
               </button>
               <button
                 type="button"
                 onClick={() => fillDemo("admin")}
-                className="px-3.5 py-1.5 rounded-[9px] bg-[#262624] border border-[#2E2E2B] hover:border-[#3F3F3B] text-[14px] font-medium text-[#B4B2A8] hover:text-[#F5F4EF] transition-colors"
+                className="px-4 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
               >
                 Demo Admin
               </button>
@@ -549,7 +561,7 @@ export default function Login() {
 
       {/* Right Framed Campus Photo Panel */}
       <div className="hidden lg:flex p-8 xl:p-12 items-stretch min-h-screen">
-        <div className="relative w-full h-full rounded-[20px] overflow-hidden bg-[#1F1F1D] border border-[#2E2E2B]">
+        <div className="relative w-full h-full rounded-[20px] overflow-hidden bg-[var(--bg-surface)] border border-[var(--border-default)]">
           {!heroError && (
             <img
               src="/campus-hero.webp"
@@ -563,7 +575,7 @@ export default function Login() {
 
       {/* Mobile compact photo strip */}
       <div className="lg:hidden px-6 pb-8">
-        <div className="relative h-[180px] rounded-[16px] overflow-hidden bg-[#1F1F1D] border border-[#2E2E2B]">
+        <div className="relative h-[180px] rounded-[16px] overflow-hidden bg-[var(--bg-surface)] border border-[var(--border-default)]">
           {!heroError && (
             <img
               src="/campus-hero.webp"

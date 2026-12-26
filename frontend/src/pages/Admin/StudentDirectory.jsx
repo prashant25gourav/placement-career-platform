@@ -76,7 +76,7 @@ export default function StudentDirectory() {
       requiredRole="admin"
     >
       {error && (
-        <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5] text-[14px] flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)] text-[14px] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
             <span>{error}</span>
@@ -85,7 +85,7 @@ export default function StudentDirectory() {
             <button
               type="button"
               onClick={() => loadStudents(filters)}
-              className="inst-btn-secondary py-1 px-2.5 text-xs"
+              className="inst-btn-secondary py-1.5 px-3 text-[14px]"
             >
               Retry
             </button>
@@ -93,7 +93,7 @@ export default function StudentDirectory() {
               type="button"
               onClick={() => setError("")}
               aria-label="Dismiss error"
-              className="p-1 text-[#FCA5A5] hover:text-[#F5F4EF]"
+              className="p-1 text-[var(--danger-text)] hover:text-[var(--text-primary)]"
             >
               <X className="w-4 h-4" strokeWidth={1.75} />
             </button>
@@ -104,11 +104,11 @@ export default function StudentDirectory() {
       {/* Faceted Filter Bar */}
       <form onSubmit={handleApplyFilters} className="inst-card p-4 mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
         <div className="sm:col-span-2">
-          <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] mb-1">
+          <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] mb-1">
             Keyword (Name, USN, Skill)
           </label>
           <div className="relative">
-            <Search className="w-4 h-4 text-[#95938A] absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
             <input
               type="text"
               value={filters.search}
@@ -120,7 +120,7 @@ export default function StudentDirectory() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] mb-1">Branch</label>
+          <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] mb-1">Branch</label>
           <select
             value={filters.branch}
             onChange={(e) => setFilters({ ...filters, branch: e.target.value })}
@@ -134,7 +134,7 @@ export default function StudentDirectory() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] mb-1">Batch</label>
+          <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] mb-1">Batch</label>
           <input
             type="number"
             value={filters.batch_year}
@@ -145,7 +145,7 @@ export default function StudentDirectory() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] mb-1">Min CGPA</label>
+          <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] mb-1">Min CGPA</label>
           <input
             type="number"
             step="0.1"
@@ -159,7 +159,7 @@ export default function StudentDirectory() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] mb-1">Max Backlogs</label>
+          <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] mb-1">Max Backlogs</label>
           <input
             type="number"
             min="0"
@@ -171,7 +171,7 @@ export default function StudentDirectory() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] mb-1">Offer Tier</label>
+          <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] mb-1">Offer Tier</label>
           <select
             value={filters.tier}
             onChange={(e) => setFilters({ ...filters, tier: e.target.value })}
@@ -195,8 +195,8 @@ export default function StudentDirectory() {
         </div>
       </form>
 
-      <div className="text-xs text-[#95938A] mb-2">
-        Showing <strong className="font-mono-data text-[#F5F4EF]">{students.length}</strong> student record(s)
+      <div className="text-[13px] text-[var(--text-muted)] mb-2">
+        Showing <strong className="font-mono-data text-[var(--text-primary)]">{students.length}</strong> student record(s)
       </div>
 
       {/* Table */}
@@ -205,47 +205,47 @@ export default function StudentDirectory() {
           {loading ? (
             <TableSkeleton rows={6} cols={7} />
           ) : students.length === 0 ? (
-            <div className="p-8 text-center text-[14px] text-[#95938A]">No students match the selected filters.</div>
+            <div className="p-8 text-center text-[14px] text-[var(--text-muted)]">No students match the selected filters.</div>
           ) : (
             <table className="w-full text-left border-collapse text-[14px]">
               <thead>
-                <tr className="bg-[#262624] border-b border-[#2E2E2B]">
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">USN</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Student</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Branch / Batch</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">CGPA</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Backlogs</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A] text-right">Skills</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.03em] text-[#95938A]">Offer Tier</th>
+                <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-default)]">
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">USN</th>
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">Student</th>
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">Branch / Batch</th>
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] text-right whitespace-nowrap">CGPA</th>
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] text-right whitespace-nowrap">Backlogs</th>
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] text-right whitespace-nowrap">Skills</th>
+                  <th className="px-3 lg:px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] whitespace-nowrap">Offer Tier</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#2E2E2B]">
+              <tbody className="divide-y divide-[var(--border-default)]">
                 {students.map((s) => {
                   const skillsCount = countSkills(s.Skills);
                   const tierLabel = s.Highest_Offer_Tier && s.Highest_Offer_Tier !== "None" ? s.Highest_Offer_Tier : "Unplaced";
                   return (
-                    <tr key={s.Student_ID} className="hover:bg-[#262624]">
-                      <td className="px-4 py-3 font-mono-data text-xs font-medium text-[#D97757] whitespace-nowrap">
+                    <tr key={s.Student_ID} className="hover:bg-[var(--bg-elevated)]">
+                      <td className="px-3 lg:px-4 py-3 font-mono-data text-[13px] font-medium text-[var(--brand-terracotta)] whitespace-nowrap">
                         {s.USN || "—"}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-[#F5F4EF]">{s.Name}</div>
-                        <div className="text-[12px] text-[#95938A]">{s.Email}</div>
+                      <td className="px-3 lg:px-4 py-3">
+                        <div className="font-medium text-[var(--text-primary)]">{s.Name}</div>
+                        <div className="text-[13px] text-[var(--text-muted)]">{s.Email}</div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <span className="font-medium text-[#F5F4EF]">{s.Dept}</span>
-                        <span className="font-mono-data text-[12px] text-[#95938A] ml-2">{s.Batch_Year || "—"}</span>
+                      <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
+                        <span className="font-medium text-[var(--text-primary)]">{s.Dept}</span>
+                        <span className="font-mono-data text-[13px] text-[var(--text-muted)] ml-2">{s.Batch_Year || "—"}</span>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono-data font-semibold text-[#F5F4EF]">
+                      <td className="px-3 lg:px-4 py-3 text-right font-mono-data font-semibold text-[var(--text-primary)]">
                         {s.CGPA != null ? Number(s.CGPA).toFixed(2) : "—"}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono-data text-[#B4B2A8]">
+                      <td className="px-3 lg:px-4 py-3 text-right font-mono-data text-[var(--text-secondary)]">
                         {s.Active_Backlogs ?? 0}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono-data text-xs text-[#B4B2A8]">
+                      <td className="px-3 lg:px-4 py-3 text-right font-mono-data text-[13px] text-[var(--text-secondary)]">
                         {skillsCount}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
                         <span className={`badge-base ${tierBadge(s.Highest_Offer_Tier)}`}>
                           {tierLabel}
                         </span>

@@ -68,8 +68,8 @@ export default function ManageAdmins() {
       requiredRole="admin"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="text-[14px] text-[#B4B2A8]">
-          <strong className="font-mono-data text-[#F5F4EF]">{admins.length}</strong> provisioned admin account(s)
+        <div className="text-[14px] text-[var(--text-secondary)]">
+          <strong className="font-mono-data text-[var(--text-primary)]">{admins.length}</strong> provisioned admin account(s)
         </div>
         <button type="button" onClick={() => setModalOpen(true)} className="inst-btn-primary">
           <Plus className="w-4 h-4" strokeWidth={1.75} />
@@ -81,8 +81,8 @@ export default function ManageAdmins() {
         <div
           className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-center gap-2 ${
             banner.type === "error"
-              ? "border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5]"
-              : "border-[rgba(34,197,94,0.28)] bg-[rgba(34,197,94,0.12)] text-[#86EFAC]"
+              ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]"
+              : "border-[var(--verified-border)] bg-[var(--verified-bg)] text-[var(--verified-text)]"
           }`}
         >
           {banner.type === "error" ? (
@@ -99,26 +99,26 @@ export default function ManageAdmins() {
           {loading ? (
             <TableSkeleton rows={4} cols={4} />
           ) : admins.length === 0 ? (
-            <div className="p-8 text-center text-[14px] text-[#95938A]">No admin accounts found.</div>
+            <div className="p-8 text-center text-[14px] text-[var(--text-muted)]">No admin accounts found.</div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#262624] border-b border-[#2E2E2B]">
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider text-[#95938A]">ID</th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider text-[#95938A]">Name</th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider text-[#95938A]">Email</th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider text-[#95938A]">Department</th>
+                <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-default)]">
+                  <th className="px-4 py-3 font-semibold uppercase tracking-wider text-[var(--text-muted)]">ID</th>
+                  <th className="px-4 py-3 font-semibold uppercase tracking-wider text-[var(--text-muted)]">Name</th>
+                  <th className="px-4 py-3 font-semibold uppercase tracking-wider text-[var(--text-muted)]">Email</th>
+                  <th className="px-4 py-3 font-semibold uppercase tracking-wider text-[var(--text-muted)]">Department</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#2E2E2B]">
+              <tbody className="divide-y divide-[var(--border-default)]">
                 {admins.map((adm) => (
-                  <tr key={adm.Faculty_ID} className="hover:bg-[#262624]">
-                    <td className="px-4 py-3 font-mono-data text-[#95938A]">{adm.Faculty_ID}</td>
-                    <td className="px-4 py-3 font-medium text-[#F5F4EF] flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-[#D97757]" strokeWidth={1.75} />
+                  <tr key={adm.Faculty_ID} className="hover:bg-[var(--bg-elevated)]">
+                    <td className="px-4 py-3 font-mono-data text-[var(--text-muted)]">{adm.Faculty_ID}</td>
+                    <td className="px-4 py-3 font-medium text-[var(--text-primary)] flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-[var(--brand-terracotta)]" strokeWidth={1.75} />
                       {adm.Name}
                     </td>
-                    <td className="px-4 py-3 font-mono-data text-[#B4B2A8]">{adm.Email}</td>
+                    <td className="px-4 py-3 font-mono-data text-[var(--text-secondary)]">{adm.Email}</td>
                     <td className="px-4 py-3">
                       <span className="badge-base badge-neutral">{adm.Dept || "TPO"}</span>
                     </td>
@@ -139,7 +139,7 @@ export default function ManageAdmins() {
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               Full Name *
             </label>
             <input
@@ -152,7 +152,7 @@ export default function ManageAdmins() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               RNSIT Email *
             </label>
             <input
@@ -165,7 +165,7 @@ export default function ManageAdmins() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               Department *
             </label>
             <select
@@ -179,7 +179,7 @@ export default function ManageAdmins() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               Temporary Password *
             </label>
             <input

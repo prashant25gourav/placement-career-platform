@@ -88,7 +88,7 @@ After running `database/sample_data.sql`:
 | Role | Email | Password | Seed Notes |
 | :--- | :--- | :--- | :--- |
 | **Student** | `rahul.sharma@rnsit.ac.in` | `password123` | `1RN22CS001`, CSE, `8.50` CGPA, `0` backlogs, Unplaced (1 Verified + 1 Pending resume) |
-| **Student (Tier Demo)** | `ananya.singh@rnsit.ac.in` | `password123` | `1RN22IS002`, ISE, `8.90` CGPA, holds approved **Standard** offer (`4.50 LPA`) |
+| **Student (Tier Demo)** | `ananya.singh@rnsit.ac.in` | `password123` | `1RN22CY002`, CY, `8.90` CGPA, holds approved **Standard** offer (`4.50 LPA`) |
 | **Coordinator / Admin** | `ramesh.kumar@rnsit.ac.in` | `admin123` | Full access to Verification Queue, Drives, Allocator, Analytics, Radar & Audit Feed |
 
 ---

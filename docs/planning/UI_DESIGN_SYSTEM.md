@@ -1,6 +1,6 @@
 # UI DESIGN SYSTEM & ANTI-SLOP STANDARD
 **Project:** RNSIT Placement & Career Intelligence Platform  
-**Design Direction:** Warm Editorial Dark (Calm Charcoal, Serif Display Headings, Hairline Precision)  
+**Design Direction:** Warm Editorial Dark Bento (Floating Top Pill Nav, Calm Charcoal Surfaces, Terracotta Hero Focal Card, Serif Display Headings)  
 **Status:** LOCKED — Single source of truth for all frontend surfaces, typography, badges, and charts.
 
 ---
@@ -21,16 +21,17 @@ Configured in `frontend/src/index.css`:
 | :--- | :--- | :--- |
 | `--bg-canvas` | `#141413` | Main app canvas |
 | `--bg-sidebar` | `#191918` | Left sidebar & top bar |
-| `--bg-surface` | `#1F1F1D` | Cards, tables, modals, drawers |
-| `--bg-elevated` | `#262624` | Table headers, hover rows, input backgrounds, secondary buttons |
-| `--border-default` | `#2E2E2B` | 1px hairline borders on cards, tables, dividers |
+| `--bg-surface` | `#1C1C1A` | Bento cards, tables, modals, drawers |
+| `--bg-elevated` | `#242421` | Sub-cards, table headers, hover rows, input backgrounds, secondary buttons |
+| `--border-default` | `#2B2B28` | 1px hairline borders on bento cards, tables, dividers |
 | `--border-strong` | `#3F3F3B` | Focused inputs, active dividers, tooltips |
 | `--text-primary` | `#F5F4EF` | Warm parchment off-white (headings, primary values) |
 | `--text-secondary` | `#B4B2A8` | Body copy, descriptions, table subtitles |
 | `--text-muted` | `#95938A` | Column headers, captions, placeholders, timestamps (WCAG AA on all dark surfaces) |
-| `--brand-primary` | `#FAF9F5` (text `#141413`) | High-contrast warm-white primary CTA buttons |
+| `--brand-primary` | `#FAF9F5` (text `#141413`) | High-contrast warm-white active nav pills & primary CTA buttons |
 | `--brand-primary-hover` | `#EAE8E1` | Primary button hover state |
-| `--brand-terracotta` | `#D97757` (hover `#C66647`) | Active sidebar left bar (`3px`), focus rings, key chart/ring accents |
+| `--brand-terracotta` | `#D97757` (hover `#C66647`) | Notification badge, focus rings, key chart/ring accents |
+| `.bento-accent` | `linear-gradient(135deg, #D97757 0%, #B85A3A 100%)` | Single hero focal card per dashboard (max 1) with `#FAF9F5` text |
 
 ### Dark-Adapted Semantic Status Badges (1px hairline border, translucent fill)
 - **Verified / Eligible / Selected:** Text `#86EFAC` | Fill `rgba(34, 197, 94, 0.12)` | Border `rgba(34, 197, 94, 0.28)`
@@ -53,8 +54,9 @@ Configured in `frontend/src/index.css`:
 ### Strict Type Scale & `12px` Floor
 | Role | Family | Size | Weight | Line-Height / Tracking |
 | :--- | :--- | :--- | :--- | :--- |
-| **Page Title (`h1`)** | `Newsreader` | `28px–36px` (`1.75rem–2.25rem`) | `500` (never `700`) | `1.15` / `-0.015em` |
-| **Section Heading (`h2`, `h3`)** | `Newsreader` | `20px–24px` (`1.25rem–1.5rem`) | `500` (max `600`) | `1.25` |
+| **Page Title (`h1`)** | `Newsreader` | `32px–36px` (`2rem–2.25rem`) | `500` (never `700`) | `1.15` / `-0.015em` |
+| **Bento KPI Figures** | `Newsreader` | `38px–44px` (`2.375rem–2.75rem`) | `500` | `1.0` / `-0.02em` / `tabular-nums` |
+| **Section Heading (`h2`, `h3`)** | `Newsreader` | `20px–22px` (`1.25rem–1.375rem`) | `500` (max `600`) | `1.25` |
 | **Base Body / Reading** | `Inter` | `16px` (`1rem`) | `400` | `1.55` |
 | **UI Controls & Table Rows** | `Inter` | `14px` (`0.875rem`) | `400`–`500` | `1.5` |
 | **Micro Labels, Headers, Badges** | `Inter` | `12px` (`0.75rem` **strict floor**) | `500` | `+0.03em` (`0.02em–0.05em`) |
@@ -63,10 +65,12 @@ Configured in `frontend/src/index.css`:
 ---
 
 ## 4. Shell, Geometry & Native Controls
-1. **Shell:** Fixed `232px` left sidebar (`#191918`, `1px solid #2E2E2B` right border; slide-over drawer on mobile) + `64px` sticky top bar (`#191918`, `1px solid #2E2E2B` bottom border).
-2. **Active Nav Item:** `#262624` fill, `#F5F4EF` text, `3px solid #D97757` left accent bar.
+1. **Floating Top Pill Navigation Shell:** Sticky `76px` top bar (`#141413/90`, `backdrop-blur-md`, bottom `1px solid #262623`, centered `max-w-[1360px]` container).
+   - **Left:** `Newsreader` `18px` wordmark + `12px` subtitle (`Placement Portal`).
+   - **Center:** Floating pill container (`#1C1C1A`, `1px solid #2C2C28`, `rounded-full p-1.5`). Active pill `#FAF9F5` / `#141413`; Admin shows 5 primary pills + `More` dropdown.
+   - **Right:** Circular `40px` Notification Bell button + pill User Menu dropdown. Mobile (`< lg`) uses a slide-down full-width menu.
+2. **Bento Geometry:** Primary bento cards `rounded-[20px] p-6`, `#1C1C1A`, `1px solid #2B2B28`; nested sub-cards `rounded-[14px]`, `#242421`; inputs `rounded-[12px] h-11`; buttons, nav items & status badges `rounded-full`.
 3. **Native Controls:** Set `color-scheme: dark;` on `:root` so `<select>`, `<option>`, `<input type="date">`, `<input type="time">`, and scrollbars match the warm charcoal theme.
-4. **Borders & Radius:** Cards/panels `1px solid #2E2E2B`, `border-radius: 8px`, flat elevation. Inputs/buttons/badges `border-radius: 6px` (`10px` on Login floating card).
 5. **Recharts Dark Palette:**
    - Series: `#D97757` (Warm Terracotta), `#7BA3C9` (Muted Steel Blue), `#73B391` (Muted Sage), `#D4A857` (Warm Ochre), `#9A9890` (Warm Slate).
    - Gridlines: `stroke="#2A2A27"` (`strokeDasharray="3 3"`).
