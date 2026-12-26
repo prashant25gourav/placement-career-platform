@@ -10,8 +10,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { AlertCircle, Download, RefreshCw } from "lucide-react";
+import { AlertCircle, Download, RefreshCw, X } from "lucide-react";
 import Layout from "../../components/Layout";
+import TableSkeleton from "../../components/TableSkeleton";
 import api from "../../api";
 
 const AUDIT_TYPES = [
@@ -160,9 +161,28 @@ export default function AdminDashboard() {
       requiredRole="admin"
     >
       {error && (
-        <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5] text-[14px] flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-          <span>{error}</span>
+        <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5] text-[14px] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+            <span>{error}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={loadDashboard}
+              className="inst-btn-secondary py-1 px-2.5 text-xs"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => setError("")}
+              aria-label="Dismiss error"
+              className="p-1 text-[#FCA5A5] hover:text-[#F5F4EF]"
+            >
+              <X className="w-4 h-4" strokeWidth={1.75} />
+            </button>
+          </div>
         </div>
       )}
 
@@ -489,7 +509,9 @@ export default function AdminDashboard() {
         </div>
 
         <div className="overflow-x-auto">
-          {auditEvents.length === 0 ? (
+          {loading ? (
+            <TableSkeleton rows={5} cols={4} />
+          ) : auditEvents.length === 0 ? (
             <div className="p-8 text-center text-[14px] text-[#95938A]">
               No audit events recorded for this filter.
             </div>

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CalendarClock, CheckCircle2, Trash2 } from "lucide-react";
 import Layout from "../../components/Layout";
+import ConfirmModal from "../../components/ConfirmModal";
+import { CardSkeleton } from "../../components/TableSkeleton";
 import api from "../../api";
 
 function buildPanelNames(count) {
@@ -26,6 +28,8 @@ export default function InterviewAllocator() {
   const [loading, setLoading] = useState(true);
   const [allocating, setAllocating] = useState(false);
   const [banner, setBanner] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const [form, setForm] = useState({
@@ -101,15 +105,20 @@ export default function InterviewAllocator() {
     }
   };
 
-  const handleDeleteSlot = async (slotId) => {
-    if (!window.confirm("Remove this scheduled interview slot?")) return;
+  const handleDeleteSlotConfirm = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setBanner(null);
     try {
-      await api.deleteInterviewSlot(slotId);
+      await api.deleteInterviewSlot(deleteTarget.Slot_ID);
       setBanner({ type: "success", message: "Interview slot removed from schedule." });
+      setDeleteTarget(null);
       await loadData();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -309,7 +318,7 @@ export default function InterviewAllocator() {
 
           <div className="p-5 space-y-5">
             {loading ? (
-              <div className="py-8 text-center text-[14px] text-[#95938A]">Loading interview schedule...</div>
+              <CardSkeleton count={3} />
             ) : groupedByPanel.length === 0 ? (
               <div className="py-10 text-center text-[14px] text-[#95938A]">
                 No interview slots scheduled yet. Select a drive and run the allocator.
@@ -353,7 +362,7 @@ export default function InterviewAllocator() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => handleDeleteSlot(sl.Slot_ID)}
+                            onClick={() => setDeleteTarget(sl)}
                             className="inst-btn-danger py-1 px-2 text-xs tracking-[0.03em]"
                             title="Delete slot"
                           >
@@ -369,6 +378,19 @@ export default function InterviewAllocator() {
           </div>
         </section>
       </div>
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteSlotConfirm}
+        title="Remove Interview Slot"
+        message={
+          deleteTarget
+            ? `Remove the scheduled ${deleteTarget.Round_Type} slot for ${deleteTarget.Student_Name} (${deleteTarget.USN}) on ${deleteTarget.Panel_Name}?`
+            : ""
+        }
+        confirmLabel="Remove Slot"
+        busy={deleting}
+      />
     </Layout>
   );
 }

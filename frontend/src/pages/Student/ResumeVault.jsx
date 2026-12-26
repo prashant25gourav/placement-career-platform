@@ -11,6 +11,9 @@ import {
   X,
 } from "lucide-react";
 import Layout from "../../components/Layout";
+import Modal from "../../components/Modal";
+import ConfirmModal from "../../components/ConfirmModal";
+import { CardSkeleton } from "../../components/TableSkeleton";
 import api, { getStoredUser } from "../../api";
 
 function statusBadge(status) {
@@ -36,6 +39,8 @@ export default function ResumeVault() {
     resume_pdf: null,
   });
   const [uploading, setUploading] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = async () => {
     if (!studentId) return;
@@ -116,15 +121,20 @@ export default function ResumeVault() {
     }
   };
 
-  const handleDelete = async (resume) => {
-    if (!window.confirm(`Delete resume version "${resume.Label}"?`)) return;
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setBanner(null);
     try {
-      await api.deleteStudentResume(studentId, resume.Resume_ID);
-      setBanner({ type: "success", message: `Deleted "${resume.Label}".` });
+      await api.deleteStudentResume(studentId, deleteTarget.Resume_ID);
+      setBanner({ type: "success", message: `Deleted "${deleteTarget.Label}".` });
+      setDeleteTarget(null);
       await loadData();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -208,9 +218,7 @@ export default function ResumeVault() {
 
       {/* Resume List */}
       {loading ? (
-        <div className="inst-card p-8 text-center text-[14px] text-[#95938A]">
-          Loading resume versions...
-        </div>
+        <CardSkeleton count={2} />
       ) : resumes.length === 0 ? (
         <div className="inst-card p-10 text-center">
           <FileText className="w-6 h-6 text-[#95938A] mx-auto mb-2" strokeWidth={1.5} />
@@ -338,7 +346,7 @@ export default function ResumeVault() {
 
                 <button
                   type="button"
-                  onClick={() => handleDelete(r)}
+                  onClick={() => setDeleteTarget(r)}
                   disabled={r.used_in_drives && r.used_in_drives.length > 0}
                   title={
                     r.used_in_drives && r.used_in_drives.length > 0
@@ -357,78 +365,85 @@ export default function ResumeVault() {
       )}
 
       {/* Upload Modal */}
-      {uploadOpen && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
-          <div className="inst-card w-full max-w-[460px] max-h-[calc(100vh-2rem)] overflow-y-auto p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#2E2E2B] mb-4">
-              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">Upload Resume PDF</h3>
-              <button
-                type="button"
-                onClick={() => setUploadOpen(false)}
-                className="p-1 text-[#95938A] hover:text-[#F5F4EF]"
-              >
-                <X className="w-4 h-4" strokeWidth={1.75} />
-              </button>
-            </div>
-            <form onSubmit={handleUpload} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
-                  Version Label
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g., Backend SDE V2"
-                  value={uploadForm.label}
-                  onChange={(e) => setUploadForm({ ...uploadForm, label: e.target.value })}
-                  className="inst-input"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
-                  Resume File (PDF only)
-                </label>
-                <input
-                  type="file"
-                  accept=".pdf"
-                  required
-                  onChange={(e) =>
-                    setUploadForm({ ...uploadForm, resume_pdf: e.target.files[0] || null })
-                  }
-                  className="inst-input text-xs"
-                />
-                <p className="text-xs text-[#95938A] mt-1 tracking-[0.03em]">
-                  Skills will be extracted automatically. Status starts as Pending until TPO verification.
-                </p>
-              </div>
-
-              <label className="flex items-center gap-2 text-[14px] text-[#F5F4EF]">
-                <input
-                  type="checkbox"
-                  checked={uploadForm.set_default}
-                  onChange={(e) => setUploadForm({ ...uploadForm, set_default: e.target.checked })}
-                  className="w-4 h-4 accent-[#D97757]"
-                />
-                Set as default resume version
-              </label>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setUploadOpen(false)}
-                  className="inst-btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button type="submit" disabled={uploading} className="inst-btn-primary">
-                  {uploading ? "Uploading..." : "Upload & Parse"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        title="Upload Resume PDF"
+        maxWidth="max-w-[460px]"
+        busy={uploading}
+      >
+        <form onSubmit={handleUpload} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+              Version Label
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="e.g., Backend SDE V2"
+              value={uploadForm.label}
+              onChange={(e) => setUploadForm({ ...uploadForm, label: e.target.value })}
+              className="inst-input"
+            />
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+              Resume File (PDF only)
+            </label>
+            <input
+              type="file"
+              accept=".pdf"
+              required
+              onChange={(e) =>
+                setUploadForm({ ...uploadForm, resume_pdf: e.target.files[0] || null })
+              }
+              className="inst-input text-xs"
+            />
+            <p className="text-xs text-[#95938A] mt-1 tracking-[0.03em]">
+              Skills will be extracted automatically. Status starts as Pending until TPO verification.
+            </p>
+          </div>
+
+          <label className="flex items-center gap-2 text-[14px] text-[#F5F4EF]">
+            <input
+              type="checkbox"
+              checked={uploadForm.set_default}
+              onChange={(e) => setUploadForm({ ...uploadForm, set_default: e.target.checked })}
+              className="w-4 h-4 accent-[#D97757]"
+            />
+            Set as default resume version
+          </label>
+
+          <div className="pt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => setUploadOpen(false)}
+              className="inst-btn-secondary"
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={uploading} className="inst-btn-primary">
+              {uploading ? "Uploading..." : "Upload & Parse"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Delete Resume Version"
+        message={
+          deleteTarget
+            ? `Delete resume version "${deleteTarget.Label}" from your vault? This action cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete Resume"
+        busy={deleting}
+      />
     </Layout>
   );
 }

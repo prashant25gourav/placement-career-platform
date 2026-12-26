@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Calendar, CheckCircle2, AlertCircle } from "lucide-react";
+import { ArrowRight, Calendar, CheckCircle2, AlertCircle, X } from "lucide-react";
 import Layout from "../../components/Layout";
+import TableSkeleton from "../../components/TableSkeleton";
 import api, { getStoredUser } from "../../api";
 
 function tierBadgeClass(tier) {
@@ -44,43 +45,44 @@ export default function StudentDashboard() {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  const loadDashboard = useCallback(async () => {
+    if (!studentId) return;
+    setLoading(true);
+    setError("");
+    setLoadFailed(false);
+    try {
+      const [profRes, readyRes, eligRes, appRes, offRes, intRes, notifRes] = await Promise.all([
+        api.getStudentProfile(studentId),
+        api.getStudentReadiness(studentId),
+        api.getStudentEligibility(studentId),
+        api.getStudentApplications(studentId),
+        api.getOffers(),
+        api.getInterviews(),
+        api.getNotifications(),
+      ]);
+      if (profRes.data) {
+        setStudent(profRes.data);
+        localStorage.setItem("student", JSON.stringify(profRes.data));
+      }
+      setReadiness(readyRes.data || null);
+      setEligList(eligRes.data || []);
+      setApplications(appRes.data || []);
+      setOffers(offRes.data || []);
+      setInterviews(intRes.data || []);
+      setNotifications((notifRes.data && notifRes.data.notifications) || []);
+    } catch (err) {
+      setLoadFailed(true);
+      setError(err.message || "Failed to load dashboard data.");
+    } finally {
+      setLoading(false);
+    }
+  }, [studentId]);
 
   useEffect(() => {
-    if (!studentId) return;
-    let active = true;
-    setLoading(true);
-    Promise.all([
-      api.getStudentProfile(studentId),
-      api.getStudentReadiness(studentId),
-      api.getStudentEligibility(studentId),
-      api.getStudentApplications(studentId),
-      api.getOffers(),
-      api.getInterviews(),
-      api.getNotifications(),
-    ])
-      .then(([profRes, readyRes, eligRes, appRes, offRes, intRes, notifRes]) => {
-        if (!active) return;
-        if (profRes.data) {
-          setStudent(profRes.data);
-          localStorage.setItem("student", JSON.stringify(profRes.data));
-        }
-        setReadiness(readyRes.data || null);
-        setEligList(eligRes.data || []);
-        setApplications(appRes.data || []);
-        setOffers(offRes.data || []);
-        setInterviews(intRes.data || []);
-        setNotifications((notifRes.data && notifRes.data.notifications) || []);
-      })
-      .catch((err) => {
-        if (active) setError(err.message || "Failed to load dashboard data.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [studentId]);
+    loadDashboard();
+  }, [loadDashboard]);
 
   const activeDrives = eligList.filter((d) => d.Drive_Status !== "Closed");
   const eligibleDrivesCount = activeDrives.filter((d) => d.Is_Eligible === true).length;
@@ -108,9 +110,28 @@ export default function StudentDashboard() {
       requiredRole="student"
     >
       {error && (
-        <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5] text-[14px] flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-          <span>{error}</span>
+        <div className="mb-4 px-3.5 py-2.5 rounded-[6px] border border-[rgba(239,68,68,0.28)] bg-[rgba(239,68,68,0.12)] text-[#FCA5A5] text-[14px] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+            <span>{error}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={loadDashboard}
+              className="inst-btn-secondary py-1 px-2.5 text-xs"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => setError("")}
+              aria-label="Dismiss error"
+              className="p-1 text-[#FCA5A5] hover:text-[#F5F4EF]"
+            >
+              <X className="w-4 h-4" strokeWidth={1.75} />
+            </button>
+          </div>
         </div>
       )}
 
@@ -170,7 +191,7 @@ export default function StudentDashboard() {
             Active Drives
           </div>
           <div className="font-mono-data text-[26px] font-semibold text-[#F5F4EF] mt-1">
-            {loading ? "—" : activeDrives.length}
+            {loading || loadFailed ? "—" : activeDrives.length}
           </div>
         </div>
         <div className="inst-card p-4">
@@ -178,7 +199,7 @@ export default function StudentDashboard() {
             Eligible Drives
           </div>
           <div className="font-mono-data text-[26px] font-semibold text-[#86EFAC] mt-1">
-            {loading ? "—" : eligibleDrivesCount}
+            {loading || loadFailed ? "—" : eligibleDrivesCount}
           </div>
         </div>
         <div className="inst-card p-4">
@@ -186,7 +207,7 @@ export default function StudentDashboard() {
             Applications Submitted
           </div>
           <div className="font-mono-data text-[26px] font-semibold text-[#D97757] mt-1">
-            {loading ? "—" : applications.length}
+            {loading || loadFailed ? "—" : applications.length}
           </div>
         </div>
         <div className="inst-card p-4">
@@ -194,7 +215,7 @@ export default function StudentDashboard() {
             Approved Offers
           </div>
           <div className="font-mono-data text-[26px] font-semibold text-[#F5F4EF] mt-1">
-            {loading ? "—" : approvedOffersCount}
+            {loading || loadFailed ? "—" : approvedOffersCount}
           </div>
         </div>
       </div>
@@ -277,7 +298,9 @@ export default function StudentDashboard() {
             </button>
           </div>
           <div className="overflow-x-auto flex-1">
-            {interviews.length === 0 ? (
+            {loading ? (
+              <TableSkeleton rows={3} cols={4} />
+            ) : interviews.length === 0 ? (
               <div className="px-5 py-10 text-center text-[14px] text-[#95938A]">
                 No interview slots are currently assigned.
               </div>

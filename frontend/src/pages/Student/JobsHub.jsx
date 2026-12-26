@@ -11,6 +11,8 @@ import {
   X,
 } from "lucide-react";
 import Layout from "../../components/Layout";
+import Modal from "../../components/Modal";
+import { CardSkeleton } from "../../components/TableSkeleton";
 import api, { getStoredUser } from "../../api";
 
 function tierBadgeClass(tier) {
@@ -410,9 +412,7 @@ export default function JobsHub() {
 
           {/* Drive List */}
           {loading ? (
-            <div className="inst-card p-8 text-center text-[14px] text-[#95938A]">
-              Loading recruitment drives...
-            </div>
+            <CardSkeleton count={3} />
           ) : filteredDrives.length === 0 ? (
             <div className="inst-card p-8 text-center text-[14px] text-[#95938A]">
               No active drives match your current filters.
@@ -859,126 +859,119 @@ export default function JobsHub() {
       )}
 
       {/* Report Direct Offer Modal */}
-      {offerModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
-          <div className="inst-card w-full max-w-[480px] max-h-[calc(100vh-2rem)] overflow-y-auto p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#2E2E2B] mb-4">
-              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">Report Direct Offer</h3>
-              <button
-                type="button"
-                onClick={() => setOfferModalOpen(false)}
-                className="p-1 text-[#95938A] hover:text-[#F5F4EF]"
-              >
-                <X className="w-4 h-4" strokeWidth={1.75} />
-              </button>
-            </div>
-            <form onSubmit={handleOfferSubmit} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
-                  Company Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={offerForm.company_name}
-                  onChange={(e) => setOfferForm({ ...offerForm, company_name: e.target.value })}
-                  className="inst-input"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
-                  Role Title
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={offerForm.role}
-                  onChange={(e) => setOfferForm({ ...offerForm, role: e.target.value })}
-                  className="inst-input"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
-                    Offer Type
-                  </label>
-                  <select
-                    value={offerForm.offer_type}
-                    onChange={(e) => setOfferForm({ ...offerForm, offer_type: e.target.value })}
-                    className="inst-input"
-                  >
-                    <option value="Full-Time">Full-Time</option>
-                    <option value="Internship">Internship</option>
-                  </select>
-                </div>
-                {offerForm.offer_type === "Full-Time" ? (
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
-                      Package (LPA)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      required
-                      value={offerForm.package_lpa}
-                      onChange={(e) => setOfferForm({ ...offerForm, package_lpa: e.target.value })}
-                      className="inst-input font-mono-data"
-                    />
-                  </div>
-                ) : (
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
-                      Stipend / Month (INR)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      required
-                      value={offerForm.stipend_monthly}
-                      onChange={(e) => setOfferForm({ ...offerForm, stipend_monthly: e.target.value })}
-                      className="inst-input font-mono-data"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between text-xs px-3 py-2 bg-[#141413] border border-[#2E2E2B] rounded-[6px]">
-                <span className="text-[#B4B2A8]">Classified Placement Tier</span>
-                <span className={`badge-base ${tierBadgeClass(previewTier)}`}>{previewTier}</span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
-                  Offer Letter PDF
-                </label>
-                <input
-                  type="file"
-                  accept=".pdf"
-                  required
-                  onChange={(e) =>
-                    setOfferForm({ ...offerForm, offer_letter_pdf: e.target.files[0] || null })
-                  }
-                  className="inst-input text-xs"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setOfferModalOpen(false)}
-                  className="inst-btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button type="submit" disabled={submittingOffer} className="inst-btn-primary">
-                  {submittingOffer ? "Submitting..." : "Submit for Verification"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={offerModalOpen}
+        onClose={() => setOfferModalOpen(false)}
+        title="Report Direct Offer"
+        maxWidth="max-w-[480px]"
+        busy={submittingOffer}
+      >
+        <form onSubmit={handleOfferSubmit} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+              Company Name
+            </label>
+            <input
+              type="text"
+              required
+              value={offerForm.company_name}
+              onChange={(e) => setOfferForm({ ...offerForm, company_name: e.target.value })}
+              className="inst-input"
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+              Role Title
+            </label>
+            <input
+              type="text"
+              required
+              value={offerForm.role}
+              onChange={(e) => setOfferForm({ ...offerForm, role: e.target.value })}
+              className="inst-input"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+                Offer Type
+              </label>
+              <select
+                value={offerForm.offer_type}
+                onChange={(e) => setOfferForm({ ...offerForm, offer_type: e.target.value })}
+                className="inst-input"
+              >
+                <option value="Full-Time">Full-Time</option>
+                <option value="Internship">Internship</option>
+              </select>
+            </div>
+            {offerForm.offer_type === "Full-Time" ? (
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+                  Package (LPA)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  required
+                  value={offerForm.package_lpa}
+                  onChange={(e) => setOfferForm({ ...offerForm, package_lpa: e.target.value })}
+                  className="inst-input font-mono-data"
+                />
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+                  Stipend / Month (₹)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  required
+                  value={offerForm.stipend_monthly}
+                  onChange={(e) => setOfferForm({ ...offerForm, stipend_monthly: e.target.value })}
+                  className="inst-input font-mono-data"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between text-xs px-3 py-2 bg-[#141413] border border-[#2E2E2B] rounded-[6px]">
+            <span className="text-[#B4B2A8]">Classified Placement Tier</span>
+            <span className={`badge-base ${tierBadgeClass(previewTier)}`}>{previewTier}</span>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+              Offer Letter PDF
+            </label>
+            <input
+              type="file"
+              accept=".pdf"
+              required
+              onChange={(e) =>
+                setOfferForm({ ...offerForm, offer_letter_pdf: e.target.files[0] || null })
+              }
+              className="inst-input text-xs"
+            />
+          </div>
+
+          <div className="pt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={submittingOffer}
+              onClick={() => setOfferModalOpen(false)}
+              className="inst-btn-secondary"
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={submittingOffer} className="inst-btn-primary">
+              {submittingOffer ? "Submitting..." : "Submit for Verification"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </Layout>
   );
 }

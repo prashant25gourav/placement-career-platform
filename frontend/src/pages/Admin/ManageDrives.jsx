@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Edit3, Plus, RefreshCw, Trash2, Users, X } from "lucide-react";
 import Layout from "../../components/Layout";
+import Modal from "../../components/Modal";
+import ConfirmModal from "../../components/ConfirmModal";
+import TableSkeleton from "../../components/TableSkeleton";
 import api from "../../api";
 import { ALLOWED_BRANCHES } from "../../constants/branches";
 
@@ -47,6 +50,8 @@ export default function ManageDrives() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Eligibility inspector modal
   const [inspectorDrive, setInspectorDrive] = useState(null);
@@ -135,15 +140,20 @@ export default function ManageDrives() {
     }
   };
 
-  const handleDelete = async (d) => {
-    if (!window.confirm(`Delete drive "${d.Company_Name} — ${d.Role}"?`)) return;
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setBanner(null);
     try {
-      await api.deleteInternship(d.Internship_ID);
-      setBanner({ type: "success", message: "Drive deleted." });
+      await api.deleteInternship(deleteTarget.Internship_ID);
+      setBanner({ type: "success", message: "Drive and its eligibility records deleted." });
+      setDeleteTarget(null);
       await loadData();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -211,7 +221,7 @@ export default function ManageDrives() {
       <div className="inst-card overflow-hidden">
         <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-8 text-center text-[14px] text-[#95938A]">Loading recruitment drives...</div>
+            <TableSkeleton rows={6} cols={5} />
           ) : drives.length === 0 ? (
             <div className="p-8 text-center text-[14px] text-[#95938A]">No drives posted yet.</div>
           ) : (
@@ -271,7 +281,7 @@ export default function ManageDrives() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(d)}
+                          onClick={() => setDeleteTarget(d)}
                           className="inst-btn-danger py-1 px-2 text-[12px]"
                           title="Delete drive"
                         >
@@ -288,17 +298,13 @@ export default function ManageDrives() {
       </div>
 
       {/* Create / Edit Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
-          <div className="inst-card w-full max-w-[620px] max-h-[calc(100vh-2rem)] overflow-y-auto p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#2E2E2B] mb-4">
-              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
-                {editingId ? "Edit Recruitment Drive" : "Create Recruitment Drive"}
-              </h3>
-              <button type="button" onClick={() => setModalOpen(false)}>
-                <X className="w-4 h-4 text-[#95938A]" strokeWidth={1.75} />
-              </button>
-            </div>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingId ? "Edit Recruitment Drive" : "Create Recruitment Drive"}
+        maxWidth="max-w-[620px]"
+        busy={saving}
+      >
             <form onSubmit={handleSave} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -523,43 +529,57 @@ export default function ManageDrives() {
               </div>
 
               <div className="pt-2 flex justify-end gap-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="inst-btn-secondary">Cancel</button>
+                <button type="button" disabled={saving} onClick={() => setModalOpen(false)} className="inst-btn-secondary">Cancel</button>
                 <button type="submit" disabled={saving} className="inst-btn-primary">
                   {saving ? "Saving & Evaluating..." : editingId ? "Save & Recompute Eligibility" : "Create & Evaluate"}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
-      {/* Eligibility Inspector Modal */}
-      {inspectorDrive && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
-          <div className="inst-card w-full max-w-[900px] max-h-[85vh] flex flex-col">
-            <div className="px-5 py-4 border-b border-[#2E2E2B] flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h3 title={`Eligibility Inspector — ${inspectorDrive.Company_Name} / ${inspectorDrive.Role}`} className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF] truncate">
-                  Eligibility Inspector — {inspectorDrive.Company_Name} / {inspectorDrive.Role}
-                </h3>
-                <p className="font-mono-data text-[12px] text-[#95938A] mt-0.5">
-                  Tier: {inspectorDrive.Placement_Tier} &middot; Min CGPA: {Number(inspectorDrive.Min_CGPA || 0).toFixed(2)} &middot; Max BL: {inspectorDrive.Max_Backlogs ?? 0} &middot; Branches: {inspectorDrive.Allowed_Branches || "ALL"}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openInspector(inspectorDrive, true)}
-                  className="inst-btn-secondary py-1.5 px-2.5 text-[12px]"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Recompute
-                </button>
-                <button type="button" onClick={() => setInspectorDrive(null)}>
-                  <X className="w-4 h-4 text-[#95938A]" strokeWidth={1.75} />
-                </button>
-              </div>
-            </div>
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Delete Recruitment Drive"
+        message={
+          deleteTarget
+            ? `Delete "${deleteTarget.Company_Name} — ${deleteTarget.Role}"? All computed eligibility records for this drive will also be removed.`
+            : ""
+        }
+        confirmLabel="Delete Drive"
+        busy={deleting}
+      />
 
+      <Modal
+        open={Boolean(inspectorDrive)}
+        onClose={() => setInspectorDrive(null)}
+        title={
+          inspectorDrive
+            ? `Eligibility Inspector — ${inspectorDrive.Company_Name} / ${inspectorDrive.Role}`
+            : "Eligibility Inspector"
+        }
+        subtitle={
+          inspectorDrive
+            ? `Tier: ${inspectorDrive.Placement_Tier} · Min CGPA: ${Number(inspectorDrive.Min_CGPA || 0).toFixed(2)} · Max BL: ${inspectorDrive.Max_Backlogs ?? 0} · Branches: ${inspectorDrive.Allowed_Branches || "ALL"}`
+            : undefined
+        }
+        maxWidth="max-w-[900px]"
+        busy={inspectorLoading}
+        noBodyPadding
+        headerRight={
+          inspectorDrive && (
+            <button
+              type="button"
+              disabled={inspectorLoading}
+              onClick={() => openInspector(inspectorDrive, true)}
+              className="inst-btn-secondary py-1.5 px-2.5 text-[12px]"
+            >
+              <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Recompute
+            </button>
+          )
+        }
+      >
             <div className="px-5 py-3 bg-[#141413] border-b border-[#2E2E2B] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 text-xs">
                 <span className="badge-base badge-verified font-mono-data">
@@ -585,9 +605,9 @@ export default function ManageDrives() {
               </div>
             </div>
 
-            <div className="overflow-auto flex-1">
+            <div className="overflow-x-auto">
               {inspectorLoading ? (
-                <div className="p-8 text-center text-[14px] text-[#95938A]">Loading eligibility evaluation...</div>
+                <TableSkeleton rows={6} cols={4} />
               ) : (
                 <table className="w-full text-left border-collapse text-[14px]">
                   <thead className="sticky top-0 bg-[#262624] border-b border-[#2E2E2B]">
@@ -629,9 +649,7 @@ export default function ManageDrives() {
                 </table>
               )}
             </div>
-          </div>
-        </div>
-      )}
+      </Modal>
     </Layout>
   );
 }

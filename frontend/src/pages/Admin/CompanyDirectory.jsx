@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, ExternalLink, Plus, Trash2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, ExternalLink, Plus, Trash2 } from "lucide-react";
 import Layout from "../../components/Layout";
+import Modal from "../../components/Modal";
+import ConfirmModal from "../../components/ConfirmModal";
+import TableSkeleton from "../../components/TableSkeleton";
 import api from "../../api";
 
 export default function CompanyDirectory() {
@@ -9,6 +12,8 @@ export default function CompanyDirectory() {
   const [banner, setBanner] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [form, setForm] = useState({
     company_name: "",
     industry: "",
@@ -50,15 +55,20 @@ export default function CompanyDirectory() {
     }
   };
 
-  const handleDelete = async (c) => {
-    if (!window.confirm(`Delete company "${c.Company_Name}"?`)) return;
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setBanner(null);
     try {
-      await api.deleteCompany(c.Company_ID);
-      setBanner({ type: "success", message: `Deleted "${c.Company_Name}".` });
+      await api.deleteCompany(deleteTarget.Company_ID);
+      setBanner({ type: "success", message: `Deleted "${deleteTarget.Company_Name}".` });
+      setDeleteTarget(null);
       await loadCompanies();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -98,7 +108,7 @@ export default function CompanyDirectory() {
       <div className="inst-card overflow-hidden">
         <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-8 text-center text-[14px] text-[#95938A]">Loading companies...</div>
+            <TableSkeleton rows={5} cols={6} />
           ) : companies.length === 0 ? (
             <div className="p-8 text-center text-[14px] text-[#95938A]">No companies registered yet.</div>
           ) : (
@@ -137,7 +147,7 @@ export default function CompanyDirectory() {
                     <td className="px-4 py-3 text-right">
                       <button
                         type="button"
-                        onClick={() => handleDelete(c)}
+                        onClick={() => setDeleteTarget(c)}
                         className="inst-btn-danger py-1 px-2 text-[12px]"
                         title="Delete company"
                       >
@@ -152,78 +162,88 @@ export default function CompanyDirectory() {
         </div>
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
-          <div className="inst-card w-full max-w-[460px] p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#2E2E2B] mb-4">
-              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">Register Company</h3>
-              <button type="button" onClick={() => setModalOpen(false)}>
-                <X className="w-4 h-4 text-[#95938A]" strokeWidth={1.75} />
-              </button>
-            </div>
-            <form onSubmit={handleAdd} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Company Name</label>
-                <input
-                  type="text"
-                  required
-                  value={form.company_name}
-                  onChange={(e) => setForm({ ...form, company_name: e.target.value })}
-                  className="inst-input"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Industry</label>
-                  <input
-                    type="text"
-                    value={form.industry}
-                    onChange={(e) => setForm({ ...form, industry: e.target.value })}
-                    placeholder="FinTech, SaaS..."
-                    className="inst-input"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Location</label>
-                  <input
-                    type="text"
-                    value={form.location}
-                    onChange={(e) => setForm({ ...form, location: e.target.value })}
-                    placeholder="Bengaluru"
-                    className="inst-input"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Website</label>
-                <input
-                  type="url"
-                  value={form.website}
-                  onChange={(e) => setForm({ ...form, website: e.target.value })}
-                  placeholder="https://company.com/careers"
-                  className="inst-input"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">HR Email</label>
-                <input
-                  type="email"
-                  value={form.hr_email}
-                  onChange={(e) => setForm({ ...form, hr_email: e.target.value })}
-                  placeholder="careers@company.com"
-                  className="inst-input"
-                />
-              </div>
-              <div className="pt-2 flex justify-end gap-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="inst-btn-secondary">Cancel</button>
-                <button type="submit" disabled={saving} className="inst-btn-primary">
-                  {saving ? "Saving..." : "Register"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Register Company"
+        maxWidth="max-w-[460px]"
+        busy={saving}
+      >
+        <form onSubmit={handleAdd} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Company Name</label>
+            <input
+              type="text"
+              required
+              value={form.company_name}
+              onChange={(e) => setForm({ ...form, company_name: e.target.value })}
+              className="inst-input"
+            />
           </div>
-        </div>
-      )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Industry</label>
+              <input
+                type="text"
+                value={form.industry}
+                onChange={(e) => setForm({ ...form, industry: e.target.value })}
+                placeholder="FinTech, SaaS..."
+                className="inst-input"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Location</label>
+              <input
+                type="text"
+                value={form.location}
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                placeholder="Bengaluru"
+                className="inst-input"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">Website</label>
+            <input
+              type="url"
+              value={form.website}
+              onChange={(e) => setForm({ ...form, website: e.target.value })}
+              placeholder="https://company.com/careers"
+              className="inst-input"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">HR Email</label>
+            <input
+              type="email"
+              value={form.hr_email}
+              onChange={(e) => setForm({ ...form, hr_email: e.target.value })}
+              placeholder="careers@company.com"
+              className="inst-input"
+            />
+          </div>
+          <div className="pt-2 flex justify-end gap-2">
+            <button type="button" disabled={saving} onClick={() => setModalOpen(false)} className="inst-btn-secondary">Cancel</button>
+            <button type="submit" disabled={saving} className="inst-btn-primary">
+              {saving ? "Saving..." : "Register"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Delete Company"
+        message={
+          deleteTarget
+            ? `Delete "${deleteTarget.Company_Name}"? Any drives associated with this company may also be affected.`
+            : ""
+        }
+        confirmLabel="Delete Company"
+        busy={deleting}
+      />
     </Layout>
   );
 }

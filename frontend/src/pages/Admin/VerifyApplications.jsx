@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, Download } from "lucide-react";
 import Layout from "../../components/Layout";
+import TableSkeleton from "../../components/TableSkeleton";
 import api from "../../api";
 
 function statusBadge(status) {
@@ -136,7 +137,7 @@ export default function VerifyApplications() {
       <div className="inst-card overflow-hidden">
         <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-8 text-center text-[14px] text-[#95938A]">Loading applications...</div>
+            <TableSkeleton rows={6} cols={6} />
           ) : filtered.length === 0 ? (
             <div className="p-8 text-center text-[14px] text-[#95938A]">No applications match your filters.</div>
           ) : (

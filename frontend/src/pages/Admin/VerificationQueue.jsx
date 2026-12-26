@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, CheckCircle2, Download, X } from "lucide-react";
 import Layout from "../../components/Layout";
+import Modal from "../../components/Modal";
+import TableSkeleton from "../../components/TableSkeleton";
 import api from "../../api";
 
 function statusBadge(status) {
@@ -31,7 +33,7 @@ export default function VerificationQueue() {
   const [rejectRemarks, setRejectRemarks] = useState("");
   const [processing, setProcessing] = useState(false);
 
-  const loadTab = async (activeTab = tab, activeStatus = statusFilter) => {
+  const loadAllQueues = useCallback(async (activeStatus = statusFilter) => {
     setLoading(true);
     try {
       const [acadRes, resRes, offRes] = await Promise.all([
@@ -49,13 +51,11 @@ export default function VerificationQueue() {
     } finally {
       setLoading(false);
     }
-    void activeTab;
-  };
+  }, [statusFilter]);
 
   useEffect(() => {
-    loadTab(tab, statusFilter);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter]);
+    loadAllQueues(statusFilter);
+  }, [loadAllQueues, statusFilter]);
 
   const handleDecision = async (type, id, decision, remarks = "") => {
     setProcessing(true);
@@ -74,7 +74,7 @@ export default function VerificationQueue() {
         type: "success",
         message: `Submission marked as ${decision}. Student notification and audit event dispatched.`,
       });
-      await loadTab(tab, statusFilter);
+      await loadAllQueues(statusFilter);
     } catch (err) {
       setBanner({ type: "error", message: err.message });
     } finally {
@@ -156,7 +156,7 @@ export default function VerificationQueue() {
         <div className="inst-card overflow-hidden">
           <div className="overflow-x-auto">
             {loading ? (
-              <div className="p-8 text-center text-[14px] text-[#95938A]">Loading academic requests...</div>
+              <TableSkeleton rows={4} cols={5} />
             ) : academics.length === 0 ? (
               <div className="p-8 text-center text-[14px] text-[#95938A]">No academic verification requests for this filter.</div>
             ) : (
@@ -244,7 +244,7 @@ export default function VerificationQueue() {
         <div className="inst-card overflow-hidden">
           <div className="overflow-x-auto">
             {loading ? (
-              <div className="p-8 text-center text-[14px] text-[#95938A]">Loading resumes...</div>
+              <TableSkeleton rows={4} cols={4} />
             ) : resumes.length === 0 ? (
               <div className="p-8 text-center text-[14px] text-[#95938A]">No resumes for this filter.</div>
             ) : (
@@ -336,7 +336,7 @@ export default function VerificationQueue() {
         <div className="inst-card overflow-hidden">
           <div className="overflow-x-auto">
             {loading ? (
-              <div className="p-8 text-center text-[14px] text-[#95938A]">Loading direct offers...</div>
+              <TableSkeleton rows={4} cols={5} />
             ) : offers.length === 0 ? (
               <div className="p-8 text-center text-[14px] text-[#95938A]">No direct offers for this filter.</div>
             ) : (
@@ -424,50 +424,44 @@ export default function VerificationQueue() {
       )}
 
       {/* Reject Modal (mandatory remarks) */}
-      {rejectModal && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
-          <div className="inst-card w-full max-w-[420px] max-h-[calc(100vh-2rem)] overflow-y-auto p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#2E2E2B] mb-4">
-              <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[#F5F4EF]">
-                Reject Submission — {rejectModal.label}
-              </h3>
-              <button type="button" onClick={() => setRejectModal(null)}>
-                <X className="w-4 h-4 text-[#95938A]" strokeWidth={1.75} />
-              </button>
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!rejectRemarks.trim()) return;
-                handleDecision(rejectModal.type, rejectModal.id, "Rejected", rejectRemarks.trim());
-              }}
-              className="space-y-3"
-            >
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
-                  Rejection Reason (Required)
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={rejectRemarks}
-                  onChange={(e) => setRejectRemarks(e.target.value)}
-                  placeholder="Provide specific reason visible to the student..."
-                  className="inst-input resize-y"
-                />
-              </div>
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setRejectModal(null)} className="inst-btn-secondary">
-                  Cancel
-                </button>
-                <button type="submit" disabled={processing} className="inst-btn-danger">
-                  {processing ? "Submitting..." : "Confirm Rejection"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={Boolean(rejectModal)}
+        onClose={() => setRejectModal(null)}
+        title={rejectModal ? `Reject Submission — ${rejectModal.label}` : "Reject Submission"}
+        maxWidth="max-w-[420px]"
+        busy={processing}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!rejectRemarks.trim() || !rejectModal) return;
+            handleDecision(rejectModal.type, rejectModal.id, "Rejected", rejectRemarks.trim());
+          }}
+          className="space-y-3"
+        >
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+              Rejection Reason (Required)
+            </label>
+            <textarea
+              rows={3}
+              required
+              value={rejectRemarks}
+              onChange={(e) => setRejectRemarks(e.target.value)}
+              placeholder="Provide specific reason visible to the student..."
+              className="inst-input resize-y"
+            />
           </div>
-        </div>
-      )}
+          <div className="flex justify-end gap-2">
+            <button type="button" disabled={processing} onClick={() => setRejectModal(null)} className="inst-btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" disabled={processing} className="inst-btn-danger">
+              {processing ? "Submitting..." : "Confirm Rejection"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </Layout>
   );
 }

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Plus, ShieldCheck, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Plus, ShieldCheck } from "lucide-react";
 import Layout from "../../components/Layout";
+import Modal from "../../components/Modal";
+import TableSkeleton from "../../components/TableSkeleton";
 import api from "../../api";
 import { ADMIN_DEPARTMENTS, RNSIT_EMAIL_REGEX } from "../../constants/branches";
 
@@ -95,7 +97,7 @@ export default function ManageAdmins() {
       <div className="inst-card overflow-hidden">
         <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-8 text-center text-[14px] text-[#95938A]">Loading admin accounts...</div>
+            <TableSkeleton rows={4} cols={4} />
           ) : admins.length === 0 ? (
             <div className="p-8 text-center text-[14px] text-[#95938A]">No admin accounts found.</div>
           ) : (
@@ -128,82 +130,78 @@ export default function ManageAdmins() {
         </div>
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
-          <div className="inst-card w-full max-w-[460px] p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#2E2E2B] mb-4">
-              <h3 className="font-serif-display text-[22px] font-medium leading-[1.25] text-[#F5F4EF]">Provision New Admin</h3>
-              <button type="button" onClick={() => setModalOpen(false)}>
-                <X className="w-4 h-4 text-[#95938A]" strokeWidth={1.75} />
-              </button>
-            </div>
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-[#B4B2A8] mb-1">
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="Dr. Faculty Name"
-                  className="inst-input"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-[#B4B2A8] mb-1">
-                  RNSIT Email *
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  placeholder="name@rnsit.ac.in"
-                  className="inst-input"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-[#B4B2A8] mb-1">
-                  Department *
-                </label>
-                <select
-                  value={form.department}
-                  onChange={(e) => setForm({ ...form, department: e.target.value })}
-                  className="inst-input"
-                >
-                  {ADMIN_DEPARTMENTS.map((d) => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-[#B4B2A8] mb-1">
-                  Temporary Password *
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder="Minimum 6 characters"
-                  className="inst-input"
-                />
-              </div>
-              <div className="pt-2 flex justify-end gap-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="inst-btn-secondary">
-                  Cancel
-                </button>
-                <button type="submit" disabled={saving} className="inst-btn-primary">
-                  {saving ? "Provisioning..." : "Create Admin"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Provision New Admin"
+        maxWidth="max-w-[460px]"
+        busy={saving}
+      >
+        <form onSubmit={handleCreate} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+              Full Name *
+            </label>
+            <input
+              type="text"
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="Dr. Faculty Name"
+              className="inst-input"
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+              RNSIT Email *
+            </label>
+            <input
+              type="email"
+              required
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              placeholder="name@rnsit.ac.in"
+              className="inst-input"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+              Department *
+            </label>
+            <select
+              value={form.department}
+              onChange={(e) => setForm({ ...form, department: e.target.value })}
+              className="inst-input"
+            >
+              {ADMIN_DEPARTMENTS.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-[0.03em] text-[#B4B2A8] mb-1">
+              Temporary Password *
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder="Minimum 6 characters"
+              className="inst-input"
+            />
+          </div>
+          <div className="pt-2 flex justify-end gap-2">
+            <button type="button" disabled={saving} onClick={() => setModalOpen(false)} className="inst-btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" disabled={saving} className="inst-btn-primary">
+              {saving ? "Provisioning..." : "Create Admin"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </Layout>
   );
 }
