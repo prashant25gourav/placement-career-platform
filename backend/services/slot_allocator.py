@@ -51,14 +51,15 @@ def _parse_end_datetime(end_time_str, base_start):
 
 def _find_slot_for_panel(panel, base_start, panel_cursor_time, duration, panel_busy, student_busy, student_id, window_end):
     """Return `(start, end)` for the earliest conflict-free slot on `panel`, or `None` if it exceeds `window_end`."""
-    candidate_start = max(base_start, panel_cursor_time.get(panel, base_start))
+    panel_key = str(panel).strip().lower()
+    candidate_start = max(base_start, panel_cursor_time.get(panel_key, base_start))
     for _ in range(500):
         candidate_end = candidate_start + duration
         if window_end is not None and candidate_end > window_end:
             return None
         panel_conflict = any(
             _overlaps(candidate_start, candidate_end, b_start, b_end)
-            for b_start, b_end in panel_busy.get(panel, [])
+            for b_start, b_end in panel_busy.get(panel_key, [])
         )
         student_conflict = any(
             _overlaps(candidate_start, candidate_end, b_start, b_end)
@@ -95,7 +96,16 @@ def allocate_interview_slots(
     if duration_min < 10 or duration_min > 180:
         raise ValueError("slot_duration_minutes must be between 10 and 180")
 
-    panel_list = [p.strip() for p in (panels or ["Panel A", "Panel B"]) if p.strip()]
+    seen_panel_keys = set()
+    panel_list = []
+    for raw_p in (panels or ["Panel A", "Panel B"]):
+        cleaned_p = str(raw_p).strip()
+        if not cleaned_p:
+            continue
+        key = cleaned_p.lower()
+        if key not in seen_panel_keys:
+            seen_panel_keys.add(key)
+            panel_list.append(cleaned_p)
     if not panel_list:
         panel_list = ["Panel A"]
 
@@ -169,10 +179,10 @@ def allocate_interview_slots(
     student_busy = {}
     for s in existing_slots:
         st, et = s["Start_Time"], s["End_Time"]
-        panel_busy.setdefault(s["Panel_Name"], []).append((st, et))
+        panel_busy.setdefault(str(s["Panel_Name"] or "").strip().lower(), []).append((st, et))
         student_busy.setdefault(s["Student_ID"], []).append((st, et))
 
-    panel_cursor_time = {panel: base_start for panel in panel_list}
+    panel_cursor_time = {panel.lower(): base_start for panel in panel_list}
 
     allocated_slots = []
     unallocated_overflow = []
@@ -261,9 +271,10 @@ def allocate_interview_slots(
         except Exception:
             pass
 
-        panel_busy.setdefault(chosen_panel, []).append((candidate_start, candidate_end))
+        chosen_key = chosen_panel.lower()
+        panel_busy.setdefault(chosen_key, []).append((candidate_start, candidate_end))
         student_busy.setdefault(student_id, []).append((candidate_start, candidate_end))
-        panel_cursor_time[chosen_panel] = candidate_end
+        panel_cursor_time[chosen_key] = candidate_end
 
         allocated_slots.append({
             "slot_id": slot_id,

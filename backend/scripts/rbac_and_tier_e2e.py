@@ -1,0 +1,490 @@
+"""Comprehensive E2E, RBAC, Concurrency Race-Condition & Edge-Case Verification Suite.
+
+Tests every requirement across live Flask HTTP endpoints backed by real MySQL + MongoDB:
+  1. Auth & Normalization (mixed-case @rnsit.ac.in email, lowercase USN auto-uppercase,
+     invalid domains, invalid USN format, disabled public /register-faculty)
+  2. Two-Tier Admin RBAC & Scoped Routing (SUPER_ADMIN creates COORDINATOR for CY,CSE;
+     COORDINATOR blocked from ECE/MECH students, verifications, applications, offers,
+     and SUPER_ADMIN-only routes like /admin/admins and override=True)
+  3. Atomic Decision Locking / Concurrency Race Condition (two simultaneous threads
+     firing approve/reject on the exact same PENDING academic request, resume, offer,
+     and application -> exactly ONE wins 200, the other receives 409 Conflict with
+     reviewedBy, reviewedAt, currentStatus!)
+  4. Mandatory rejection remarks & SUPER_ADMIN Override + Immutable MongoDB Audit Log
+  5. Offer Tier Standardization (TIER_1 / TIER_2 / TIER_3) & Eligibility Boundaries
+     (exact CGPA 7.50 vs 7.49, backlogs 0 vs 1, unverified resume blocked, TIER_3 holder
+     upgrading to TIER_2 / TIER_1 vs blocked from another TIER_3)
+  6. Input & File Edge Cases (corrupted/fake PDF rejected 400, duplicate USN/email,
+     whitespace-padded inputs, deactivated coordinator token immediately returns 401)
+  7. Clean automatic teardown restoring seeded MySQL state!
+"""
+
+import concurrent.futures
+import io
+import os
+import sys
+import time
+import requests
+from dotenv import load_dotenv
+from reportlab.pdfgen import canvas
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(BASE_DIR, "backend"))
+load_dotenv(os.path.join(BASE_DIR, "backend", ".env"))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+
+import db_config  # noqa: E402
+from mongo_config import activity_collection  # noqa: E402
+
+BASE = os.getenv("TEST_API_BASE_URL", "http://127.0.0.1:5000")
+
+results = []
+created_student_ids = []
+created_faculty_ids = []
+created_drive_ids = []
+created_app_ids = []
+created_req_ids = []
+created_resume_ids = []
+created_offer_ids = []
+
+
+def make_valid_pdf(text="Python Flask SQL React Docker Resume"):
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.drawString(72, 720, text)
+    c.save()
+    return buf.getvalue()
+
+
+def check(name, cond, detail=""):
+    status = "PASS" if cond else "FAIL"
+    results.append((name, cond, detail))
+    print(f"[{status}] {name}" + (f" -- {detail}" if detail else ""))
+    if not cond:
+        raise AssertionError(f"FAILED: {name} -- {detail}")
+
+
+def login_admin(email, password):
+    r = requests.post(f"{BASE}/login-faculty", json={"email": email, "password": password}, timeout=30)
+    return r
+
+
+def login_student(identifier, password):
+    r = requests.post(f"{BASE}/login-student", json={"email": identifier, "password": password}, timeout=30)
+    return r
+
+
+def cleanup():
+    conn = db_config._connect()
+    cur = conn.cursor(dictionary=True)
+    try:
+        for aid in created_app_ids:
+            cur.execute("DELETE FROM APPLICATION WHERE App_ID = %s", (aid,))
+        for rid in created_req_ids:
+            cur.execute("DELETE FROM ACADEMIC_VERIFICATION_REQUEST WHERE Request_ID = %s", (rid,))
+        for oid in created_offer_ids:
+            cur.execute("DELETE FROM DIRECT_OFFER WHERE Offer_ID = %s", (oid,))
+        for rsid in created_resume_ids:
+            cur.execute("DELETE FROM STUDENT_RESUME WHERE Resume_ID = %s", (rsid,))
+        for did in created_drive_ids:
+            cur.execute("DELETE FROM DRIVE_ELIGIBILITY WHERE Internship_ID = %s", (did,))
+            cur.execute("DELETE FROM APPLICATION WHERE Internship_ID = %s", (did,))
+            cur.execute("DELETE FROM INTERNSHIP WHERE Internship_ID = %s", (did,))
+        for sid in created_student_ids:
+            cur.execute("DELETE FROM NOTIFICATION WHERE Target_Student_ID = %s", (sid,))
+            cur.execute("DELETE FROM DRIVE_ELIGIBILITY WHERE Student_ID = %s", (sid,))
+            cur.execute("DELETE FROM ACADEMIC_VERIFICATION_REQUEST WHERE Student_ID = %s", (sid,))
+            cur.execute("DELETE FROM STUDENT_RESUME WHERE Student_ID = %s", (sid,))
+            cur.execute("DELETE FROM DIRECT_OFFER WHERE Student_ID = %s", (sid,))
+            cur.execute("DELETE FROM APPLICATION WHERE Student_ID = %s", (sid,))
+            cur.execute("DELETE FROM STUDENT WHERE Student_ID = %s", (sid,))
+        for fid in created_faculty_ids:
+            cur.execute("DELETE FROM FACULTY WHERE Faculty_ID = %s", (fid,))
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
+
+
+def run_suite():
+    print(f"=== Running RBAC + Tier + Concurrency E2E Suite against {BASE} ===")
+
+    # Generate collision-free run-specific test identities (never delete pre-existing rows)
+    from datetime import datetime, timezone
+    run_start_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    suffix = str(int(time.time()) % 900 + 100)  # 3-digit numeric suffix in 100..999
+    # Verify none of these USNs already exist
+    test_usns = [f"1RN99CY{suffix}", f"1RN99EC{suffix}", f"1RN99CS{suffix}"]
+    conn = db_config._connect()
+    cur = conn.cursor()
+    for u in test_usns:
+        cur.execute("SELECT 1 FROM STUDENT WHERE USN = %s", (u,))
+        if cur.fetchone():
+            cur.close()
+            conn.close()
+            raise RuntimeError(f"Refusing to run: generated test USN {u} already exists")
+    cur.close()
+    conn.close()
+    cy_usn_lower = f"1rn99cy{suffix}"
+    cy_usn_upper = f"1RN99CY{suffix}"
+    ece_usn_upper = f"1RN99EC{suffix}"
+    cs_usn_upper = f"1RN99CS{suffix}"
+    cy_email = f"e2e.cy{suffix}@rnsit.ac.in"
+    ece_email = f"e2e.ece{suffix}@rnsit.ac.in"
+    cs_email = f"e2e.bl{suffix}@rnsit.ac.in"
+
+    # 0. Health check
+    h = requests.get(f"{BASE}/health", timeout=30)
+    check("0. Health check connected", h.status_code == 200 and h.json()["data"]["db_status"] == "connected")
+
+    # 1. Auth & Normalization
+    r_pub = requests.post(f"{BASE}/register-faculty", json={"name": "Bad", "email": "bad@rnsit.ac.in", "password": "password123"}, timeout=30)
+    check("1a. Public /register-faculty blocked (403)", r_pub.status_code == 403)
+
+    r_sa = login_admin("  RaMeSh.KuMaR@RNSIT.AC.IN  ", "admin123")
+    check("1b. SUPER_ADMIN mixed-case email login succeeds", r_sa.status_code == 200 and r_sa.json()["data"]["faculty"]["Admin_Role"] == "SUPER_ADMIN")
+    sa_token = r_sa.json()["data"]["token"]
+    sa_hdr = {"Authorization": f"Bearer {sa_token}"}
+
+    r_bad_domain = requests.post(f"{BASE}/register-student", json={
+        "usn": "1RN24CY099", "name": "Bad Domain", "email": "test@gmail.com", "branch": "CY", "password": "password123"
+    }, timeout=30)
+    check("1c. Non-rnsit.ac.in registration rejected (400)", r_bad_domain.status_code == 400)
+
+    r_bad_usn = requests.post(f"{BASE}/register-student", json={
+        "usn": "INVALID123", "name": "Bad USN", "email": "bad.usn@rnsit.ac.in", "branch": "CY", "password": "password123"
+    }, timeout=30)
+    check("1d. Invalid USN rejected (400)", r_bad_usn.status_code == 400)
+
+    # Register two students: one CY (7.50, 0 BL) and one ECE (7.49, 0 BL) + one whitespace/lowercase USN
+    r_st_cy = requests.post(f"{BASE}/register-student", json={
+        "usn": f"  {cy_usn_lower}  ", "name": "  E2E CY Student  ", "email": f"  {cy_email.upper()} ",
+        "branch": "CY", "password": "password123", "cgpa": 7.50, "active_backlogs": 0
+    }, timeout=30)
+    check("1e. Student CY registered with lowercase USN & mixed-case email", r_st_cy.status_code == 201)
+    st_cy_id = r_st_cy.json()["data"]["student_id"]
+    created_student_ids.append(st_cy_id)
+
+    r_dup_reg = requests.post(f"{BASE}/register-student", json={
+        "usn": cy_usn_upper, "name": "Dup", "email": f"dup.{suffix}@rnsit.ac.in", "branch": "CY", "password": "password123"
+    }, timeout=30)
+    check("1g. Duplicate USN registration rejected", r_dup_reg.status_code in (400, 409))
+
+    r_st_cy_login = login_student(cy_usn_lower, "password123")
+    check("1h. Student login via lowercase USN succeeds", r_st_cy_login.status_code == 200)
+    stu_obj = r_st_cy_login.json()["data"]["student"]
+    check("1f. USN normalized uppercase & email lowercase", stu_obj["USN"] == cy_usn_upper and stu_obj["Email"] == cy_email)
+    st_cy_hdr = {"Authorization": f"Bearer {r_st_cy_login.json()['data']['token']}"}
+
+    r_st_ece = requests.post(f"{BASE}/register-student", json={
+        "usn": ece_usn_upper, "name": "E2E ECE Student", "email": ece_email,
+        "branch": "ECE", "password": "password123", "cgpa": 7.49, "active_backlogs": 0
+    }, timeout=30)
+    check("1i. Student ECE registered (CGPA 7.49)", r_st_ece.status_code == 201)
+    st_ece_id = r_st_ece.json()["data"]["student_id"]
+    created_student_ids.append(st_ece_id)
+    st_ece_hdr = {"Authorization": f"Bearer {login_student(ece_email, 'password123').json()['data']['token']}"}
+
+    r_st_bl = requests.post(f"{BASE}/register-student", json={
+        "usn": cs_usn_upper, "name": "E2E Backlog Student", "email": cs_email,
+        "branch": "CSE", "password": "password123", "cgpa": 8.50, "active_backlogs": 1
+    }, timeout=30)
+    check("1j. Student CSE (1 backlog) registered", r_st_bl.status_code == 201)
+    st_bl_id = r_st_bl.json()["data"]["student_id"]
+    created_student_ids.append(st_bl_id)
+    st_bl_hdr = {"Authorization": f"Bearer {login_student(cs_usn_upper.lower(), 'password123').json()['data']['token']}"}
+
+    # 2. SUPER_ADMIN provisions COORDINATORs for CY,CSE
+    coord_email = f"coord.e2e.{int(time.time())}@rnsit.ac.in"
+    r_coord1 = requests.post(f"{BASE}/admin/admins", headers=sa_hdr, json={
+        "name": "Coord Alpha", "email": coord_email, "department": "CY",
+        "admin_role": "COORDINATOR", "assigned_branches": ["CY", "CSE"], "password": "password123"
+    }, timeout=30)
+    check("2a. SUPER_ADMIN provisions CY,CSE Coordinator", r_coord1.status_code == 201)
+    coord1_id = r_coord1.json()["data"]["Faculty_ID"]
+    created_faculty_ids.append(coord1_id)
+
+    coord2_email = f"coord2.e2e.{int(time.time())}@rnsit.ac.in"
+    r_coord2 = requests.post(f"{BASE}/admin/admins", headers=sa_hdr, json={
+        "name": "Coord Beta", "email": coord2_email, "department": "CSE",
+        "admin_role": "COORDINATOR", "assigned_branches": ["CY", "CSE"], "password": "password123"
+    }, timeout=30)
+    check("2b. SUPER_ADMIN provisions second CY,CSE Coordinator", r_coord2.status_code == 201)
+    coord2_id = r_coord2.json()["data"]["Faculty_ID"]
+    created_faculty_ids.append(coord2_id)
+
+    c1_token = login_admin(coord_email, "password123").json()["data"]["token"]
+    c2_token = login_admin(coord2_email, "password123").json()["data"]["token"]
+    c1_hdr = {"Authorization": f"Bearer {c1_token}"}
+    c2_hdr = {"Authorization": f"Bearer {c2_token}"}
+
+    # Privilege Escalation checks
+    check("2c. Coordinator blocked from POST /admin/admins (403)",
+          requests.post(f"{BASE}/admin/admins", headers=c1_hdr, json={"name": "X", "email": "x@rnsit.ac.in", "password": "password123"}, timeout=30).status_code == 403)
+    check("2d. Coordinator blocked from GET /admin/admins (403)",
+          requests.get(f"{BASE}/admin/admins", headers=c1_hdr, timeout=30).status_code == 403)
+    check("2e. Coordinator blocked from viewing ECE students (403)",
+          requests.get(f"{BASE}/students?branch=ECE", headers=c1_hdr, timeout=30).status_code == 403)
+    scoped_list = requests.get(f"{BASE}/students", headers=c1_hdr, timeout=30).json()["data"]
+    check("2f. Coordinator GET /students returns only CY/CSE",
+          all(s["Dept"] in ("CY", "CSE") for s in scoped_list) and len(scoped_list) > 0)
+
+    # 3. File Edge Cases: Corrupted PDF rejected (400), Valid PDF parsed
+    r_bad_pdf = requests.post(
+        f"{BASE}/students/{st_cy_id}/resumes",
+        headers=st_cy_hdr,
+        files={"resume_pdf": ("fake.pdf", b"not a real pdf binary", "application/pdf")},
+        data={"label": "Fake"},
+        timeout=30,
+    )
+    check("3a. Corrupted/fake PDF rejected (400)", r_bad_pdf.status_code == 400)
+
+    valid_pdf = make_valid_pdf("Skills: Python, Flask, React, SQL, Docker, Git")
+    r_res_cy = requests.post(
+        f"{BASE}/students/{st_cy_id}/resumes",
+        headers=st_cy_hdr,
+        files={"resume_pdf": ("cy_resume.pdf", valid_pdf, "application/pdf")},
+        data={"label": "CY Backend V1", "set_default": "true"},
+        timeout=30,
+    )
+    check("3b. Valid PDF resume uploaded & parsed", r_res_cy.status_code == 201 and "Python" in r_res_cy.json()["data"]["extracted_skills"])
+    cy_resume_id = r_res_cy.json()["data"]["resume_id"]
+    created_resume_ids.append(cy_resume_id)
+
+    # Also upload an ECE resume and verify CY/CSE coordinator gets 403 reviewing it
+    r_res_ece = requests.post(
+        f"{BASE}/students/{st_ece_id}/resumes",
+        headers=st_ece_hdr,
+        files={"resume_pdf": ("ece_resume.pdf", valid_pdf, "application/pdf")},
+        data={"label": "ECE V1", "set_default": "true"},
+        timeout=30,
+    )
+    ece_resume_id = r_res_ece.json()["data"]["resume_id"]
+    created_resume_ids.append(ece_resume_id)
+    check("3c. CY/CSE Coordinator blocked from approving ECE resume (403)",
+          requests.patch(f"{BASE}/admin/verifications/resumes/{ece_resume_id}", headers=c1_hdr, json={"status": "Verified"}, timeout=30).status_code == 403)
+
+    # Create drives covering TIER_3 (4.5 LPA), TIER_2 (9.0 LPA), TIER_1 (18.0 LPA), all min CGPA 7.50, max BL 0
+    def make_drive(role, lpa):
+        r = requests.post(f"{BASE}/add-internship", headers=sa_hdr, json={
+            "company_id": 1, "role": role, "job_type": "Full-Time",
+            "package_lpa": lpa, "min_cgpa": 7.50, "max_backlogs": 0,
+            "allowed_branches": "ALL", "required_skills": "Python, SQL, Flask", "status": "Open"
+        }, timeout=30)
+        assert r.status_code == 201, f"Drive create failed: {r.text}"
+        did = r.json()["data"]["internship_id"]
+        created_drive_ids.append(did)
+        return did, r.json()["data"]["placement_tier"]
+
+    d_t3, t3_code = make_drive("E2E Entry Role", 4.5)
+    d_t3_b, _ = make_drive("E2E Entry Role 2", 5.0)
+    d_t2, t2_code = make_drive("E2E Standard Role", 9.0)
+    d_t1, t1_code = make_drive("E2E Premier Role", 18.0)
+    check("4a. Automated Tier Classification (TIER_3 / TIER_2 / TIER_1)",
+          (t3_code, t2_code, t1_code) == ("TIER_3", "TIER_2", "TIER_1"))
+
+    # Unverified resume blocked from applying (403)
+    r_unver = requests.post(f"{BASE}/apply", headers=st_cy_hdr, json={
+        "student_id": st_cy_id, "internship_id": d_t3, "resume_id": cy_resume_id
+    }, timeout=30)
+    check("4b. Unverified resume blocked from applying (403)", r_unver.status_code == 403)
+
+    # Rejection requires mandatory remarks (400)
+    r_no_rem = requests.patch(f"{BASE}/admin/verifications/resumes/{cy_resume_id}", headers=c1_hdr, json={"status": "Rejected"}, timeout=30)
+    check("4c. Rejection without remarks rejected (400)", r_no_rem.status_code == 400)
+
+    # 5. CONCURRENCY RACE CONDITION TESTS (Promise.all equivalent via ThreadPoolExecutor!)
+    # 5a. Two coordinators simultaneously approve/reject the SAME Pending Resume
+    def hit_resume(hdr, status_val, remarks=""):
+        return requests.patch(
+            f"{BASE}/admin/verifications/resumes/{cy_resume_id}",
+            headers=hdr,
+            json={"status": status_val, "remarks": remarks},
+            timeout=30,
+        )
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(hit_resume, c1_hdr, "Verified", "Approved by Coord Alpha")
+        f2 = pool.submit(hit_resume, c2_hdr, "Rejected", "Rejected by Coord Beta")
+        res_pair = [f1.result(), f2.result()]
+
+    codes = sorted([r.status_code for r in res_pair])
+    check("5a. Concurrent Resume race: exactly [200, 409]", codes == [200, 409], f"codes={codes}")
+    loser = next(r for r in res_pair if r.status_code == 409).json()
+    check("5b. 409 Conflict payload contains reviewedBy, reviewedAt, currentStatus",
+          all(k in loser for k in ("message", "reviewedBy", "reviewedAt", "currentStatus")), str(loser))
+
+    # Ensure resume ends Verified (if Beta won the race, SUPER_ADMIN overrides with remarks!)
+    if loser["currentStatus"] != "Verified":
+        r_ov = requests.patch(
+            f"{BASE}/admin/verifications/resumes/{cy_resume_id}",
+            headers=sa_hdr,
+            json={"status": "Verified", "override": True, "remarks": "Super Admin verified for E2E flow"},
+            timeout=30,
+        )
+        check("5c. SUPER_ADMIN override succeeded (200)", r_ov.status_code == 200)
+    else:
+        # Still test Coordinator blocked from override & Super Admin override works
+        r_cov = requests.patch(
+            f"{BASE}/admin/verifications/resumes/{cy_resume_id}",
+            headers=c1_hdr,
+            json={"status": "Rejected", "override": True, "remarks": "Unauthorized"},
+            timeout=30,
+        )
+        check("5c. Coordinator blocked from override (403)", r_cov.status_code == 403)
+        r_sov = requests.patch(
+            f"{BASE}/admin/verifications/resumes/{cy_resume_id}",
+            headers=sa_hdr,
+            json={"status": "Verified", "override": True, "remarks": "Audit-logged Super Admin confirmation"},
+            timeout=30,
+        )
+        check("5d. SUPER_ADMIN override logged (200)", r_sov.status_code == 200)
+
+    # 5e. Concurrent Academic Verification race
+    r_acad = requests.post(
+        f"{BASE}/students/{st_cy_id}/academic-verification",
+        headers=st_cy_hdr,
+        files={"proof_pdf": ("marksheet.pdf", valid_pdf, "application/pdf")},
+        data={"proposed_cgpa": "7.80", "proposed_backlogs": "0"},
+        timeout=30,
+    )
+    acad_req_id = r_acad.json()["data"]["request_id"]
+    created_req_ids.append(acad_req_id)
+
+    def hit_acad(hdr, status_val, remarks):
+        return requests.patch(
+            f"{BASE}/admin/verifications/academics/{acad_req_id}",
+            headers=hdr,
+            json={"status": status_val, "remarks": remarks},
+            timeout=30,
+        )
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        fa = pool.submit(hit_acad, c1_hdr, "Approved", "Checked marksheet")
+        fb = pool.submit(hit_acad, c2_hdr, "Rejected", "Mismatch found")
+        acad_pair = [fa.result(), fb.result()]
+    acad_codes = sorted([r.status_code for r in acad_pair])
+    check("5e. Concurrent Academic Verification race: exactly [200, 409]", acad_codes == [200, 409], f"codes={acad_codes}")
+
+    # Verify student back to 7.50 for exact boundary test
+    conn = db_config._connect()
+    cur = conn.cursor()
+    cur.execute("UPDATE STUDENT SET CGPA = 7.50, Active_Backlogs = 0 WHERE Student_ID = %s", (st_cy_id,))
+    conn.commit()
+    cur.close()
+    conn.close()
+
+    # 6. Eligibility & Tier-Upgrade Boundary Tests
+    # Exact CGPA cutoff: CY (7.50) eligible for 7.50 drive; ECE (7.49) blocked!
+    r_app_cy = requests.post(f"{BASE}/apply", headers=st_cy_hdr, json={
+        "student_id": st_cy_id, "internship_id": d_t3, "resume_id": cy_resume_id
+    }, timeout=30)
+    check("6a. Exact CGPA 7.50 meets 7.50 cutoff (201)", r_app_cy.status_code == 201)
+    cy_app_id = r_app_cy.json()["data"]["app_id"]
+    created_app_ids.append(cy_app_id)
+
+    # Approve ECE resume so only CGPA blocks ECE
+    requests.patch(f"{BASE}/admin/verifications/resumes/{ece_resume_id}", headers=sa_hdr, json={"status": "Verified"}, timeout=30)
+    r_app_ece = requests.post(f"{BASE}/apply", headers=st_ece_hdr, json={
+        "student_id": st_ece_id, "internship_id": d_t3, "resume_id": ece_resume_id
+    }, timeout=30)
+    check("6b. Exact CGPA 7.49 blocked below 7.50 cutoff (403)", r_app_ece.status_code == 403)
+
+    # Active backlog (1) blocked from max_backlogs=0 drive
+    r_res_bl = requests.post(
+        f"{BASE}/students/{st_bl_id}/resumes",
+        headers=st_bl_hdr,
+        files={"resume_pdf": ("bl_resume.pdf", valid_pdf, "application/pdf")},
+        data={"label": "BL V1", "set_default": "true"},
+        timeout=30,
+    )
+    bl_resume_id = r_res_bl.json()["data"]["resume_id"]
+    created_resume_ids.append(bl_resume_id)
+    requests.patch(f"{BASE}/admin/verifications/resumes/{bl_resume_id}", headers=sa_hdr, json={"status": "Verified"}, timeout=30)
+    r_app_bl = requests.post(f"{BASE}/apply", headers=st_bl_hdr, json={
+        "student_id": st_bl_id, "internship_id": d_t3, "resume_id": bl_resume_id
+    }, timeout=30)
+    check("6c. Active backlog (1) blocked on 0-backlog drive (403)", r_app_bl.status_code == 403)
+
+    # Select CY student for TIER_3 via concurrent application status race!
+    def hit_app(hdr, st_val, rem):
+        return requests.put(
+            f"{BASE}/update-status",
+            headers=hdr,
+            json={"app_id": cy_app_id, "status": st_val, "remarks": rem},
+            timeout=30,
+        )
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        fa = pool.submit(hit_app, c1_hdr, "Selected", "Selected in interview")
+        fb = pool.submit(hit_app, c2_hdr, "Rejected", "Rejected in interview")
+        app_pair = [fa.result(), fb.result()]
+    app_codes = sorted([r.status_code for r in app_pair])
+    check("6d. Concurrent Application Status race: exactly [200, 409]", app_codes == [200, 409], f"codes={app_codes}")
+
+    # Ensure Selected on TIER_3 via SUPER_ADMIN override if needed
+    winner_status = requests.get(f"{BASE}/student-applications/{st_cy_id}", headers=st_cy_hdr, timeout=30).json()["data"][0]["Status"]
+    if winner_status != "Selected":
+        requests.put(f"{BASE}/update-status", headers=sa_hdr, json={"app_id": cy_app_id, "status": "Selected", "override": True, "remarks": "Set TIER_3 for upgrade test"}, timeout=30)
+
+    # TIER_3 holder blocked from another TIER_3 drive, ALLOWED for TIER_2 and TIER_1!
+    r_blk_t3 = requests.post(f"{BASE}/apply", headers=st_cy_hdr, json={"student_id": st_cy_id, "internship_id": d_t3_b, "resume_id": cy_resume_id}, timeout=30)
+    check("6e. TIER_3 holder blocked from another TIER_3 drive (403)", r_blk_t3.status_code == 403)
+
+    r_ok_t2 = requests.post(f"{BASE}/apply", headers=st_cy_hdr, json={"student_id": st_cy_id, "internship_id": d_t2, "resume_id": cy_resume_id}, timeout=30)
+    check("6f. TIER_3 holder allowed to upgrade to TIER_2 (201)", r_ok_t2.status_code == 201)
+    created_app_ids.append(r_ok_t2.json()["data"]["app_id"])
+
+    r_ok_t1 = requests.post(f"{BASE}/apply", headers=st_cy_hdr, json={"student_id": st_cy_id, "internship_id": d_t1, "resume_id": cy_resume_id}, timeout=30)
+    check("6g. TIER_3 holder allowed to upgrade to TIER_1 (201)", r_ok_t1.status_code == 201)
+    created_app_ids.append(r_ok_t1.json()["data"]["app_id"])
+
+    # 6h. CWE-863 regression test: Coordinator cannot bypass terminal-status lock with expected_status="Selected"
+    r_bypass = requests.put(
+        f"{BASE}/update-status",
+        headers=c1_hdr,
+        json={"app_id": r_ok_t2.json()["data"]["app_id"], "status": "Rejected", "expected_status": "Selected", "remarks": "Attempted bypass"},
+        timeout=30,
+    )
+    check("6h. Coordinator expected_status='Selected' bypass blocked (403)", r_bypass.status_code == 403)
+
+    # 7. Deactivated Coordinator token invalidation
+    r_deact = requests.patch(f"{BASE}/admin/admins/{coord1_id}", headers=sa_hdr, json={"is_active": False}, timeout=30)
+    check("7a. SUPER_ADMIN deactivates Coordinator (200)", r_deact.status_code == 200)
+    r_stale = requests.get(f"{BASE}/students", headers=c1_hdr, timeout=30)
+    check("7b. Deactivated Coordinator JWT immediately rejected (401)", r_stale.status_code == 401)
+    r_relogin = login_admin(coord_email, "password123")
+    check("7c. Deactivated Coordinator cannot re-login (403)", r_relogin.status_code == 403)
+
+    # 8. Immutable Audit Log verification (scoped strictly to THIS run's resume override)
+    if activity_collection is not None:
+        override_doc = activity_collection.find_one(
+            {
+                "activity_type": "DECISION_OVERRIDE",
+                "entity_type": "resume",
+                "entity_id": cy_resume_id,
+                "timestamp": {"$gte": run_start_iso},
+            },
+            sort=[("timestamp", -1)],
+        )
+        meta = (override_doc or {}).get("metadata") or {}
+        check(
+            "8. Immutable DECISION_OVERRIDE audit log recorded for this run",
+            override_doc is not None
+            and meta.get("action") == "OVERRIDE_RESUME_VERIFICATION"
+            and meta.get("newStatus") == "Verified"
+            and meta.get("previousStatus") in ("Verified", "Rejected")
+            and bool(meta.get("reviewedBy"))
+            and bool(meta.get("remarks")),
+            str(override_doc.get("summary") if override_doc else "missing"),
+        )
+
+    passed = sum(1 for _, ok, _ in results if ok)
+    print(f"\n=== ALL {passed}/{len(results)} CHECKS PASSED ===")
+
+
+if __name__ == "__main__":
+    try:
+        run_suite()
+    finally:
+        cleanup()

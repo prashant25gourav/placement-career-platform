@@ -4,18 +4,22 @@ import {
   BarChart3,
   Bell,
   Briefcase,
+  Building2,
   CalendarClock,
   Check,
   ChevronDown,
+  ClipboardCheck,
   ClipboardList,
   FileText,
   LayoutGrid,
   LogOut,
+  Megaphone,
   Menu,
   Moon,
   ShieldCheck,
   Sun,
   User,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -33,17 +37,17 @@ const STUDENT_NAV = [
 const ADMIN_PRIMARY_NAV = [
   { to: "/admin/dashboard", label: "Analytics", icon: BarChart3 },
   { to: "/admin/drives", label: "Drives", icon: Briefcase },
+  { to: "/admin/applications", label: "Applications", icon: ClipboardCheck },
   { to: "/admin/verifications", label: "Verifications", icon: ShieldCheck },
   { to: "/admin/interviews", label: "Interviews", icon: CalendarClock },
-  { to: "/admin/students", label: "Students", icon: Users },
 ];
 
 const ADMIN_MORE_NAV = [
-  { to: "/admin/companies", label: "Companies" },
-  { to: "/admin/applications", label: "Applications" },
-  { to: "/admin/reports", label: "Reports" },
-  { to: "/admin/broadcasts", label: "Broadcasts" },
-  { to: "/admin/admins", label: "Manage Admins" },
+  { to: "/admin/students", label: "Students", icon: Users },
+  { to: "/admin/companies", label: "Companies", icon: Building2 },
+  { to: "/admin/reports", label: "Reports", icon: ClipboardList },
+  { to: "/admin/broadcasts", label: "Broadcasts", icon: Megaphone },
+  { to: "/admin/admins", label: "Manage Admins", icon: UserCog },
 ];
 
 function getInitials(name) {
@@ -147,16 +151,31 @@ export default function Layout({
   };
 
   const isAdmin = requiredRole === "admin" || role === "admin";
+  const adminRole = String((user && user.Admin_Role) || "COORDINATOR").toUpperCase();
+  const isSuperAdmin = isAdmin && adminRole === "SUPER_ADMIN";
+  const assignedBranches = Array.isArray(user && user.assigned_branches)
+    ? user.assigned_branches
+    : String((user && user.Assigned_Branches) || (user && user.Dept) || "")
+        .split(",")
+        .map((b) => b.trim())
+        .filter(Boolean);
+  const roleBadgeLabel = isSuperAdmin
+    ? "Super Admin"
+    : `Coordinator · ${assignedBranches.length > 0 ? assignedBranches.join(", ") : "Scoped"}`;
+
+  const moreNavItems = isAdmin
+    ? ADMIN_MORE_NAV.filter((item) => (item.to === "/admin/admins" ? isSuperAdmin : true))
+    : [];
   const primaryItems = isAdmin ? ADMIN_PRIMARY_NAV : STUDENT_NAV;
-  const allMobileItems = isAdmin ? [...ADMIN_PRIMARY_NAV, ...ADMIN_MORE_NAV] : STUDENT_NAV;
+  const allMobileItems = isAdmin ? [...ADMIN_PRIMARY_NAV, ...moreNavItems] : STUDENT_NAV;
   const isMoreActive =
-    isAdmin && ADMIN_MORE_NAV.some((item) => location.pathname.startsWith(item.to));
+    isAdmin && moreNavItems.some((item) => location.pathname.startsWith(item.to));
 
   const displayName = (user && user.Name) || (isAdmin ? "Admin" : "Student");
   const displayMeta =
     role === "student"
       ? (user && (user.USN || user.Dept)) || "Student"
-      : (user && user.Dept) || "Admin";
+      : roleBadgeLabel;
 
   const pillClass = (isActive) =>
     `inline-flex items-center gap-2 whitespace-nowrap rounded-full px-3.5 xl:px-5 py-2.5 text-[14.5px] xl:text-[15.5px] font-medium transition-colors ${
@@ -184,8 +203,22 @@ export default function Layout({
             <div className="font-serif-display text-[21px] font-medium tracking-[-0.015em] text-[var(--text-primary)] leading-tight whitespace-nowrap">
               RNS Institute of Technology
             </div>
-            <div className="text-[13px] text-[var(--text-muted)] leading-tight tracking-[0.015em]">
-              Placement Portal
+            <div className="flex items-center gap-2 mt-0.5">
+              <span className="text-[13px] text-[var(--text-muted)] leading-tight tracking-[0.015em]">
+                Placement Portal
+              </span>
+              {isAdmin && (
+                <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[12px] font-medium text-[var(--text-secondary)] leading-none whitespace-nowrap">
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: isSuperAdmin ? "var(--brand-terracotta)" : "var(--dot-sage)",
+                    }}
+                  />
+                  {roleBadgeLabel}
+                </span>
+              )}
             </div>
           </button>
 
@@ -231,24 +264,30 @@ export default function Layout({
                 {moreOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 mt-2.5 w-[200px] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl p-1.5 z-40"
+                    className="absolute right-0 mt-2.5 w-[210px] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl p-1.5 z-40"
                   >
-                    {ADMIN_MORE_NAV.map((item) => (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        role="menuitem"
-                        className={({ isActive }) =>
-                          `block px-3 py-2 text-[14px] rounded-lg transition-colors ${
-                            isActive
-                              ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] font-medium"
-                              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
-                          }`
-                        }
-                      >
-                        {item.label}
-                      </NavLink>
-                    ))}
+                    {moreNavItems.map((item) => {
+                      const MoreIcon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          role="menuitem"
+                          className={({ isActive }) =>
+                            `flex items-center gap-2.5 px-3 py-2 text-[14px] rounded-lg transition-colors ${
+                              isActive
+                                ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] font-medium"
+                                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+                            }`
+                          }
+                        >
+                          {MoreIcon && (
+                            <MoreIcon className="w-[15px] h-[15px] shrink-0" strokeWidth={1.75} />
+                          )}
+                          <span>{item.label}</span>
+                        </NavLink>
+                      );
+                    })}
                   </div>
                 )}
               </div>

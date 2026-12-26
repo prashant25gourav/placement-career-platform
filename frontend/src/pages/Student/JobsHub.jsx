@@ -29,6 +29,10 @@ import Layout from "../../components/Layout";
 import Modal from "../../components/Modal";
 import { CardSkeleton } from "../../components/TableSkeleton";
 import api, { getStoredUser } from "../../api";
+import {
+  classifyPreviewTier as sharedClassifyTier,
+  formatTierLabel,
+} from "../../constants/branches";
 
 function getMonogram(name) {
   return (name || "C")
@@ -134,11 +138,11 @@ function computeDriveMatchScore(drive, studentSkillSet, cachedGaps) {
 
 function tierBadgeClass(tier) {
   switch (tier) {
-    case "Super Dream":
+    case "TIER_1":
       return "tier-super-dream";
-    case "Dream":
+    case "TIER_2":
       return "tier-dream";
-    case "Standard":
+    case "TIER_3":
       return "tier-standard";
     default:
       return "tier-internship";
@@ -146,12 +150,7 @@ function tierBadgeClass(tier) {
 }
 
 function classifyPreviewTier(offerType, lpa) {
-  if (offerType === "Internship") return "Internship";
-  const val = Number(lpa);
-  if (!Number.isFinite(val) || lpa === "") return "Standard";
-  if (val < 6) return "Standard";
-  if (val <= 12) return "Dream";
-  return "Super Dream";
+  return sharedClassifyTier(offerType, lpa);
 }
 
 function MatchRing({ score }) {
@@ -722,8 +721,8 @@ export default function JobsHub() {
                             <h3 className="font-serif-display text-[22px] font-medium leading-[1.2] text-[var(--text-primary)]">
                               {drive.Role}
                             </h3>
-                            <span className={`badge-base ${tierBadgeClass(drive.Placement_Tier)}`}>
-                              {drive.Placement_Tier || drive.Job_Type}
+                            <span title={formatTierLabel(drive.Placement_Tier || drive.Job_Type)} className={`badge-base ${tierBadgeClass(drive.Placement_Tier)}`}>
+                              {formatTierLabel(drive.Placement_Tier || drive.Job_Type, true)}
                             </span>
                             <StatusDotPill
                               status={drive.Is_Eligible ? "Eligible" : "Ineligible"}
@@ -972,8 +971,8 @@ export default function JobsHub() {
                         <h3 className="font-serif-display text-[22px] font-medium leading-[1.2] text-[var(--text-primary)]">
                           {app.Role}
                         </h3>
-                        <span className={`badge-base ${tierBadgeClass(app.Placement_Tier)}`}>
-                          {app.Placement_Tier || app.Job_Type}
+                        <span title={formatTierLabel(app.Placement_Tier || app.Job_Type)} className={`badge-base ${tierBadgeClass(app.Placement_Tier)}`}>
+                          {formatTierLabel(app.Placement_Tier || app.Job_Type, true)}
                         </span>
                       </div>
                       <div className="text-[15px] text-[var(--text-secondary)] mt-0.5">
@@ -1126,8 +1125,8 @@ export default function JobsHub() {
                             <h3 className="font-serif-display text-[22px] font-medium leading-[1.2] text-[var(--text-primary)]">
                               {o.Role}
                             </h3>
-                            <span className={`badge-base ${tierBadgeClass(o.Placement_Tier)}`}>
-                              {o.Placement_Tier}
+                            <span title={formatTierLabel(o.Placement_Tier)} className={`badge-base ${tierBadgeClass(o.Placement_Tier)}`}>
+                              {formatTierLabel(o.Placement_Tier, true)}
                             </span>
                             <StatusDotPill status="Selected" />
                           </div>
@@ -1192,8 +1191,8 @@ export default function JobsHub() {
                             <h3 className="font-serif-display text-[22px] font-medium leading-[1.2] text-[var(--text-primary)]">
                               {off.Role}
                             </h3>
-                            <span className={`badge-base ${tierBadgeClass(off.Placement_Tier)}`}>
-                              {off.Placement_Tier}
+                            <span title={formatTierLabel(off.Placement_Tier)} className={`badge-base ${tierBadgeClass(off.Placement_Tier)}`}>
+                              {formatTierLabel(off.Placement_Tier, true)}
                             </span>
                             <StatusDotPill
                               status={off.Status}

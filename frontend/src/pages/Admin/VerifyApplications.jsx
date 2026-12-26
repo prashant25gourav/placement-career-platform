@@ -1,31 +1,98 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Download } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  Award,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  FileDown,
+  GraduationCap,
+  Hash,
+  Search,
+  Target,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
 import Layout from "../../components/Layout";
-import TableSkeleton from "../../components/TableSkeleton";
+import Modal from "../../components/Modal";
+import { CardSkeleton } from "../../components/TableSkeleton";
 import api from "../../api";
+import { formatTierLabel, isPremierTier } from "../../constants/branches";
 
-function statusBadge(status) {
-  if (status === "Selected") return "badge-verified";
-  if (status === "Rejected") return "badge-danger";
-  if (status === "Interview") return "badge-warning";
-  return "badge-neutral";
+function getInitials(name) {
+  if (!name) return "ST";
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join("");
 }
 
-function tierBadge(tier) {
-  if (tier === "Super Dream") return "tier-super-dream";
-  if (tier === "Dream") return "tier-dream";
-  if (tier === "Standard") return "tier-standard";
-  return "tier-internship";
+function formatMissingSkills(raw) {
+  if (!raw) return "";
+  const parts = String(raw)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length <= 2) return parts.join(", ");
+  return `${parts.slice(0, 2).join(", ")} +${parts.length - 2}`;
+}
+
+function TierPill({ tier }) {
+  const label = formatTierLabel(tier || "TIER_3", true);
+  if (isPremierTier(tier)) {
+    return (
+      <span
+        title={formatTierLabel(tier)}
+        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)] whitespace-nowrap"
+      >
+        {label}
+      </span>
+    );
+  }
+  return (
+    <span
+      title={formatTierLabel(tier || "TIER_3")}
+      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border bg-[var(--bg-elevated)] border-[var(--border-strong)] text-[var(--text-secondary)] whitespace-nowrap"
+    >
+      {label}
+    </span>
+  );
+}
+
+function StageDotPill({ status }) {
+  const label = status === "Interview" ? "Shortlisted" : status;
+  let dotColor = "var(--text-muted)";
+  if (status === "Selected") dotColor = "var(--dot-sage)";
+  else if (status === "Interview") dotColor = "var(--dot-ochre)";
+  else if (status === "Rejected") dotColor = "var(--dot-rose)";
+
+  return (
+    <span className="status-pill text-[12.5px]">
+      <span
+        aria-hidden="true"
+        className="w-1.5 h-1.5 rounded-full shrink-0"
+        style={{ backgroundColor: dotColor }}
+      />
+      <span>{label}</span>
+    </span>
+  );
 }
 
 export default function VerifyApplications() {
   const [applications, setApplications] = useState([]);
   const [drives, setDrives] = useState([]);
   const [driveFilter, setDriveFilter] = useState("");
-  const [stageFilter, setStageFilter] = useState("ALL");
+  const [stageFilter, setStageFilter] = useState("ALL"); // ALL | Applied | Interview | Selected | Rejected
+  const [sortBy, setSortBy] = useState("match_cgpa"); // match_cgpa | cgpa_desc | newest
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [banner, setBanner] = useState(null);
+  const [rejectModal, setRejectModal] = useState(null); // { appId, label }
+  const [rejectRemarks, setRejectRemarks] = useState("");
 
   const loadAll = async () => {
     setLoading(true);
@@ -34,7 +101,18 @@ export default function VerifyApplications() {
       setApplications(appRes.data || []);
       setDrives(drRes.data || []);
     } catch (err) {
-      setBanner({ type: "error", message: err.message });
+      if (err.status === 409) {
+        const whenStr = err.reviewedAt
+          ? ` on ${new Date(err.reviewedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}`
+          : "";
+        setBanner({
+          type: "error",
+          message: `Decision already recorded${err.currentStatus ? ` (${err.currentStatus})` : ""}${err.reviewedBy ? ` by ${err.reviewedBy}` : ""}${whenStr}. Queue refreshed.`,
+        });
+        await loadAll();
+      } else {
+        setBanner({ type: "error", message: err.message });
+      }
     } finally {
       setLoading(false);
     }
@@ -44,138 +122,324 @@ export default function VerifyApplications() {
     loadAll();
   }, []);
 
+  const stageCounts = useMemo(() => {
+    const counts = { total: applications.length, Applied: 0, Interview: 0, Selected: 0, Rejected: 0 };
+    for (const a of applications) {
+      if (counts[a.Status] !== undefined) counts[a.Status] += 1;
+    }
+    return counts;
+  }, [applications]);
+
   const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return applications
       .filter((a) => {
         if (driveFilter && String(a.Internship_ID) !== String(driveFilter)) return false;
         if (stageFilter !== "ALL" && a.Status !== stageFilter) return false;
+        if (q) {
+          const hay = `${a.Student_Name || ""} ${a.USN || ""} ${a.Company_Name || ""} ${a.Role || ""} ${a.Branch || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         return true;
       })
       .sort((a, b) => {
+        if (sortBy === "cgpa_desc") {
+          const cg = Number(b.CGPA || 0) - Number(a.CGPA || 0);
+          if (cg !== 0) return cg;
+          return Number(b.Resume_Match_Score || 0) - Number(a.Resume_Match_Score || 0);
+        }
+        if (sortBy === "newest") {
+          return Number(b.App_ID || 0) - Number(a.App_ID || 0);
+        }
         const diff = Number(b.Resume_Match_Score || 0) - Number(a.Resume_Match_Score || 0);
         if (diff !== 0) return diff;
         return Number(b.CGPA || 0) - Number(a.CGPA || 0);
       });
-  }, [applications, driveFilter, stageFilter]);
+  }, [applications, driveFilter, stageFilter, sortBy, searchQuery]);
 
-  const handleStageChange = async (appId, newStatus) => {
+  const handleStageChange = async (appId, newStatus, remarks = "") => {
     setUpdatingId(appId);
     setBanner(null);
     try {
-      await api.updateApplicationStatus({ app_id: appId, status: newStatus });
+      await api.updateApplicationStatus({
+        app_id: appId,
+        status: newStatus,
+        remarks: remarks || undefined,
+      });
+      setRejectModal((prev) => (prev && prev.appId === appId ? null : prev));
+      setRejectRemarks((prev) => (rejectModal && rejectModal.appId === appId ? "" : prev));
       setBanner({
         type: "success",
         message: `Application status updated to '${newStatus === "Interview" ? "Shortlisted" : newStatus}'.`,
       });
       await loadAll();
     } catch (err) {
-      setBanner({ type: "error", message: err.message });
+      if (err.status === 409) {
+        const whenStr = err.reviewedAt
+          ? ` on ${new Date(err.reviewedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}`
+          : "";
+        setRejectModal((prev) => (prev && prev.appId === appId ? null : prev));
+        setRejectRemarks((prev) => (rejectModal && rejectModal.appId === appId ? "" : prev));
+        setBanner({
+          type: "error",
+          message: `Decision already recorded${err.currentStatus ? ` (${err.currentStatus})` : ""}${err.reviewedBy ? ` by ${err.reviewedBy}` : ""}${whenStr}. Queue refreshed.`,
+        });
+        await loadAll();
+      } else {
+        setBanner({ type: "error", message: err.message });
+      }
     } finally {
       setUpdatingId(null);
     }
   };
 
+  const kpiCards = [
+    {
+      id: "ALL",
+      label: "Total Applications",
+      icon: ClipboardList,
+      count: loading ? "—" : stageCounts.total,
+    },
+    {
+      id: "Applied",
+      label: "Applied",
+      icon: Clock,
+      count: loading ? "—" : stageCounts.Applied,
+    },
+    {
+      id: "Interview",
+      label: "Shortlisted",
+      icon: UserCheck,
+      count: loading ? "—" : stageCounts.Interview,
+    },
+    {
+      id: "Selected",
+      label: "Selected",
+      icon: Award,
+      count: loading ? "—" : stageCounts.Selected,
+    },
+  ];
+
+  const stageTabs = [
+    { id: "ALL", label: "All" },
+    { id: "Applied", label: "Applied" },
+    { id: "Interview", label: "Shortlisted" },
+    { id: "Selected", label: "Selected" },
+    { id: "Rejected", label: "Rejected" },
+  ];
+
   return (
     <Layout
       title="Application Review"
-      subtitle="Applications sorted by Resume Match Score and CGPA with stage transitions"
       requiredRole="admin"
+      headerActions={
+        <span className="inline-flex items-center font-mono-data text-[13.5px] text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-4 py-2 whitespace-nowrap">
+          {filtered.length} {filtered.length === 1 ? "Application" : "Applications"}
+        </span>
+      }
     >
+      {/* Calm Feedback Banner */}
       {banner && (
         <div
-          className={`mb-4 px-3.5 py-2.5 rounded-[6px] border text-[14px] flex items-center gap-2 ${
+          className={`px-4 py-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)] border-l-2 text-[14.5px] text-[var(--text-primary)] flex items-center justify-between gap-3 ${
             banner.type === "error"
-              ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]"
-              : "border-[var(--verified-border)] bg-[var(--verified-bg)] text-[var(--verified-text)]"
+              ? "border-l-[var(--dot-rose)]"
+              : "border-l-[var(--dot-sage)]"
           }`}
         >
-          {banner.type === "error" ? (
-            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-          ) : (
-            <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-          )}
-          <span>{banner.message}</span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            {banner.type === "error" ? (
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--dot-rose)]" strokeWidth={1.75} />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--dot-sage)]" strokeWidth={1.75} />
+            )}
+            <span>{banner.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Dismiss"
+            className="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1 shrink-0"
+          >
+            <X className="w-4 h-4" strokeWidth={1.75} />
+          </button>
         </div>
       )}
 
-      {/* Filters */}
-      <div className="inst-card p-3 mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={driveFilter}
-            onChange={(e) => setDriveFilter(e.target.value)}
-            className="inst-input w-auto py-1.5 text-[14px]"
-          >
-            <option value="">All Drives</option>
-            {drives.map((d) => (
-              <option key={d.Internship_ID} value={d.Internship_ID}>
-                {d.Company_Name} — {d.Role}
-              </option>
-            ))}
-          </select>
+      {/* Compact 4-Column Monochrome KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          const active = stageFilter === card.id;
+          return (
+            <button
+              key={card.id}
+              type="button"
+              onClick={() => setStageFilter(card.id)}
+              className={`bg-[var(--bg-surface)] border rounded-[20px] p-5 text-left transition-colors ${
+                active
+                  ? "border-[var(--border-strong)]"
+                  : "border-[var(--border-default)] hover:border-[var(--border-strong)]"
+              }`}
+            >
+              <div className="flex items-center gap-2 text-[14.5px] font-medium text-[var(--text-secondary)]">
+                <Icon className="w-[15px] h-[15px] text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                <span className="truncate">{card.label}</span>
+              </div>
+              <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
+                {card.count}
+              </div>
+            </button>
+          );
+        })}
+      </div>
 
-          <select
-            value={stageFilter}
-            onChange={(e) => setStageFilter(e.target.value)}
-            className="inst-input w-auto py-1.5 text-[14px]"
-          >
-            <option value="ALL">All Stages</option>
-            <option value="Applied">Applied</option>
-            <option value="Interview">Shortlisted (Interview)</option>
-            <option value="Selected">Selected</option>
-            <option value="Rejected">Rejected</option>
-          </select>
+      {/* Unified Filter, Sort & Search Bar */}
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl p-2.5 flex flex-wrap items-center gap-3">
+        <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)]">
+          {stageTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStageFilter(tab.id)}
+              className={`px-3.5 py-1.5 rounded-lg text-[13.5px] font-medium transition-colors whitespace-nowrap ${
+                stageFilter === tab.id
+                  ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        <div className="text-[13px] text-[var(--text-muted)]">
-          Sorted by Match % &amp; CGPA &middot;{" "}
-          <strong className="font-mono-data text-[var(--text-primary)]">{filtered.length}</strong> record(s)
+        <select
+          aria-label="Filter by drive"
+          value={driveFilter}
+          onChange={(e) => setDriveFilter(e.target.value)}
+          className="inst-input w-auto max-w-[260px] py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+        >
+          <option value="">All Drives</option>
+          {drives.map((d) => (
+            <option key={d.Internship_ID} value={d.Internship_ID}>
+              {d.Company_Name} — {d.Role}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Sort applications"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+        >
+          <option value="match_cgpa">Match % &amp; CGPA</option>
+          <option value="cgpa_desc">CGPA: High → Low</option>
+          <option value="newest">Newest</option>
+        </select>
+
+        <div className="relative flex-1 min-w-[220px]">
+          <Search
+            className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            strokeWidth={1.75}
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search student, USN, company, role..."
+            className="inst-input py-2 pl-10 pr-3.5 text-[14px] rounded-xl"
+          />
         </div>
       </div>
 
-      {/* Table */}
-      <div className="inst-card overflow-hidden">
-        <div className="overflow-x-auto">
-          {loading ? (
-            <TableSkeleton rows={6} cols={6} />
-          ) : filtered.length === 0 ? (
-            <div className="p-8 text-center text-[14px] text-[var(--text-muted)]">No applications match your filters.</div>
-          ) : (
-            <table className="w-full text-left border-collapse text-[14px]">
-              <thead>
-                <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-default)]">
-                  <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Candidate</th>
-                  <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Company / Drive</th>
-                  <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] text-right">Match %</th>
-                  <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Resume / Missing</th>
-                  <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">Stage</th>
-                  <th className="px-4 py-2.5 text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-default)]">
-                {filtered.map((app) => (
-                  <tr key={app.App_ID} className="hover:bg-[var(--bg-elevated)]">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-[var(--text-primary)]">{app.Student_Name}</div>
-                      <div className="font-mono-data text-[13px] text-[var(--text-muted)] tracking-[0.03em]">
-                        {app.USN} &middot; {app.Branch} &middot; CGPA {app.CGPA != null ? Number(app.CGPA).toFixed(2) : "—"}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-[var(--text-primary)]">{app.Company_Name}</div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-[13px] text-[var(--text-secondary)]">{app.Role}</span>
-                        <span className={`badge-base text-[13px] ${tierBadge(app.Placement_Tier)} tracking-[0.03em]`}>
-                          {app.Placement_Tier}
+      {/* Application Review Cards (Contained Desktop Scroll) */}
+      <div className="lg:max-h-[62vh] lg:overflow-y-auto overscroll-y-contain pr-2 space-y-3">
+        {loading ? (
+          <CardSkeleton count={4} />
+        ) : filtered.length === 0 ? (
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] px-6 py-12 text-center text-[14.5px] text-[var(--text-muted)]">
+            No applications match your filters.
+          </div>
+        ) : (
+          filtered.map((app) => {
+            const matchScore =
+              app.Resume_Match_Score != null
+                ? Math.max(0, Math.min(100, Math.round(Number(app.Resume_Match_Score))))
+                : null;
+            const isBusy = updatingId === app.App_ID;
+            const canSelect = app.Status === "Applied" || app.Status === "Interview";
+            const shortlistDisabled =
+              isBusy || app.Status === "Interview" || app.Status === "Selected";
+            const selectDisabled = isBusy || !canSelect;
+            const rejectDisabled = isBusy || app.Status === "Rejected";
+
+            return (
+              <article
+                key={app.App_ID}
+                className="bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-[var(--border-strong)] rounded-[20px] px-6 py-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 transition-colors"
+              >
+                {/* Left: Candidate & Drive Info */}
+                <div className="flex items-start gap-4 min-w-0 flex-1">
+                  <div className="w-11 h-11 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-serif-display text-[16px] font-medium text-[var(--text-primary)] flex items-center justify-center shrink-0">
+                    {getInitials(app.Student_Name)}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)]">
+                        {app.Student_Name}
+                      </h3>
+                      <StageDotPill status={app.Status} />
+                      <TierPill tier={app.Placement_Tier} />
+                    </div>
+
+                    <div className="mt-1 text-[14.5px] text-[var(--text-secondary)]">
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {app.Company_Name}
+                      </span>
+                      <span className="mx-1.5 text-[var(--text-muted)]">·</span>
+                      <span>{app.Role}</span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13.5px] text-[var(--text-secondary)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Hash className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                        <span className="font-mono-data">{app.USN}</span>
+                      </span>
+
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                        <span>{app.Branch}</span>
+                      </span>
+
+                      <span className="inline-flex items-center gap-1.5">
+                        <GraduationCap className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                        <span className="font-mono-data font-medium text-[var(--text-primary)]">
+                          {app.CGPA != null ? Number(app.CGPA).toFixed(2) : "—"}
                         </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono-data font-semibold text-[var(--brand-terracotta)]">
-                      {app.Resume_Match_Score != null
-                        ? `${Math.round(Number(app.Resume_Match_Score))}%`
-                        : "—"}
-                    </td>
-                    <td className="px-4 py-3 max-w-[240px]">
+                        <span className="text-[var(--text-muted)]">CGPA</span>
+                      </span>
+
+                      {matchScore !== null && (
+                        <span className="inline-flex items-center gap-2">
+                          <Target className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                          <span className="font-mono-data font-medium text-[var(--text-primary)]">
+                            {matchScore}%
+                          </span>
+                          <span className="w-10 h-1.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden shrink-0">
+                            <span
+                              className="block h-full rounded-full"
+                              style={{
+                                width: `${matchScore}%`,
+                                backgroundColor:
+                                  matchScore >= 70 ? "var(--dot-sage)" : "var(--brand-terracotta)",
+                              }}
+                            />
+                          </span>
+                        </span>
+                      )}
+
                       {app.Resume_ID ? (
                         <button
                           type="button"
@@ -188,60 +452,128 @@ export default function VerifyApplications() {
                               )
                               .catch((err) => setBanner({ type: "error", message: err.message }))
                           }
-                          className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--brand-terracotta)] hover:underline"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13px] text-[var(--text-primary)] transition-colors"
                         >
-                          <Download className="w-3 h-3" strokeWidth={1.75} />
-                          {app.Resume_Label || "Uploaded Resume"}
+                          <FileDown className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" strokeWidth={1.75} />
+                          <span className="truncate max-w-[180px]" title={app.Resume_Label || "Uploaded Resume"}>
+                            {app.Resume_Label || "Uploaded Resume"}
+                          </span>
                         </button>
                       ) : (
-                        <span className="text-[13px] text-[var(--text-muted)]">No vault PDF</span>
+                        <span className="text-[13px] text-[var(--text-muted)]">No resume PDF</span>
                       )}
+
                       {app.Missing_Skills && (
-                        <div className="text-[13px] text-[var(--warning-text)] mt-0.5 truncate tracking-[0.03em]" title={app.Missing_Skills}>
-                          Missing: {app.Missing_Skills}
-                        </div>
+                        <span
+                          className="text-[13px] text-[var(--text-muted)] truncate max-w-[220px]"
+                          title={`Missing: ${app.Missing_Skills}`}
+                        >
+                          Missing: {formatMissingSkills(app.Missing_Skills)}
+                        </span>
                       )}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <span className={`badge-base ${statusBadge(app.Status)}`}>
-                        {app.Status === "Interview" ? "Shortlisted" : app.Status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={updatingId === app.App_ID || app.Status === "Interview"}
-                          onClick={() => handleStageChange(app.App_ID, "Interview")}
-                          className="inst-btn-secondary py-1 px-2 text-[13px] disabled:opacity-40 tracking-[0.03em]"
-                        >
-                          Shortlist
-                        </button>
-                        <button
-                          type="button"
-                          disabled={updatingId === app.App_ID || app.Status === "Selected"}
-                          onClick={() => handleStageChange(app.App_ID, "Selected")}
-                          className="inst-btn-primary py-1 px-2 text-[13px] disabled:opacity-40 tracking-[0.03em]"
-                        >
-                          Select
-                        </button>
-                        <button
-                          type="button"
-                          disabled={updatingId === app.App_ID || app.Status === "Rejected"}
-                          onClick={() => handleStageChange(app.App_ID, "Rejected")}
-                          className="inst-btn-danger py-1 px-2 text-[13px] disabled:opacity-40 tracking-[0.03em]"
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: Restrained Stage Transition Controls */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={shortlistDisabled}
+                    onClick={() => handleStageChange(app.App_ID, "Interview")}
+                    className="px-3.5 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[var(--text-primary)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-[var(--border-default)]"
+                  >
+                    Shortlist
+                  </button>
+
+                  {canSelect ? (
+                    <button
+                      type="button"
+                      disabled={selectDisabled}
+                      onClick={() => handleStageChange(app.App_ID, "Selected")}
+                      className="px-4 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Select
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="px-4 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] opacity-45 cursor-not-allowed"
+                    >
+                      Select
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={rejectDisabled}
+                    onClick={() => {
+                      setRejectRemarks("");
+                      setRejectModal({
+                        appId: app.App_ID,
+                        label: `${app.Student_Name} (${app.Company_Name})`,
+                      });
+                    }}
+                    className="px-3.5 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[var(--text-muted)] disabled:hover:border-[var(--border-default)]"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </article>
+            );
+          })
+        )}
       </div>
+
+      {/* Reject Application Remarks Modal */}
+      <Modal
+        open={Boolean(rejectModal)}
+        onClose={() => setRejectModal(null)}
+        title={rejectModal ? `Reject Application — ${rejectModal.label}` : "Reject Application"}
+        maxWidth="max-w-[440px]"
+        busy={Boolean(updatingId)}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!rejectRemarks.trim() || !rejectModal) return;
+            handleStageChange(rejectModal.appId, "Rejected", rejectRemarks.trim());
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+              Rejection Remarks
+            </label>
+            <textarea
+              rows={3}
+              required
+              value={rejectRemarks}
+              onChange={(e) => setRejectRemarks(e.target.value)}
+              placeholder="Provide a reason visible to the candidate..."
+              className="inst-input bg-[var(--bg-elevated)] resize-y"
+            />
+          </div>
+          <div className="flex justify-end gap-2.5 pt-2 border-t border-[var(--border-default)]">
+            <button
+              type="button"
+              disabled={Boolean(updatingId)}
+              onClick={() => setRejectModal(null)}
+              className="inst-btn-secondary px-5 py-2 text-[14px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={Boolean(updatingId)}
+              className="inst-btn-danger rounded-full px-5 py-2 text-[14px]"
+            >
+              {updatingId ? "Submitting..." : "Confirm Rejection"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </Layout>
   );
 }

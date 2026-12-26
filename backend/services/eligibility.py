@@ -1,13 +1,20 @@
-"""Automated Eligibility & Placement Tier Policy Engine (services/eligibility.py).
+"""Automated Eligibility & Offer Tier Policy Engine (services/eligibility.py).
+
+Single source of truth for:
+  - ALLOWED_BRANCHES: ('CSE', 'CY', 'AIML', 'DS', 'ECE', 'EEE', 'MECH', 'CIVIL')
+  - Standardized Offer Tiers:
+      * TIER_1 — Premier Offer   (> 12 LPA)
+      * TIER_2 — Standard Offer  (6 - 12 LPA)
+      * TIER_3 — Entry Offer     (< 6 LPA)
+      * Internship               (does not block Full-Time drives)
+      * None                     (Unplaced)
 
 Evaluates 4 deterministic gates for every student × drive pair:
   1. Verified CGPA (`CGPA >= Min_CGPA`)
   2. Verified Active Backlogs (`Active_Backlogs <= Max_Backlogs`)
   3. Allowed Branches (`Dept` in `Allowed_Branches`, or `ALL` / empty)
-  4. Placement Tier & One-Offer Policy:
-       - `Internship` drives do not block Full-Time drives.
-       - Full-Time drives are tiered: Standard (<6 LPA), Dream (6-12 LPA), Super Dream (>12 LPA).
-       - Tier rank order: None (0) < Standard (1) < Dream (2) < Super Dream (3).
+  4. Offer Tier & One-Offer Upgrade Policy:
+       - Tier rank order: None (0) < TIER_3 (1) < TIER_2 (2) < TIER_1 (3).
        - A student holding an approved offer at Tier T is blocked from Full-Time drives
          with Tier <= T and remains eligible only for strictly higher tiers.
 """
@@ -18,53 +25,60 @@ from mongo_config import log_automation_event
 
 ALLOWED_BRANCHES = ("CSE", "CY", "AIML", "DS", "ECE", "EEE", "MECH", "CIVIL")
 
+FULL_TIME_TIERS = ("TIER_3", "TIER_2", "TIER_1")
+
+TIER_LABELS = {
+    "TIER_1": "Tier 1 — Premier Offer",
+    "TIER_2": "Tier 2 — Standard Offer",
+    "TIER_3": "Tier 3 — Entry Offer",
+    "Internship": "Internship",
+    "None": "Unplaced",
+}
+
 TIER_RANK = {
     "None": 0,
     "Internship": 0,
-    "Standard": 1,
-    "Dream": 2,
-    "Super Dream": 3,
+    "TIER_3": 1,
+    "TIER_2": 2,
+    "TIER_1": 3,
 }
 
 
-def validate_allowed_branches(allowed_branches_str):
-    """Validate and normalize a comma-separated branch string or 'ALL'.
+def format_tier_label(tier):
+    """Return human-readable label for a standardized tier code."""
+    return TIER_LABELS.get(tier or "None", str(tier or "Unplaced"))
 
-    Returns:
-        tuple[str, list[str]]: (normalized_csv, invalid_tokens)
-    """
+
+def validate_allowed_branches(allowed_branches_str):
+    """Validate and normalize a comma-separated branch string or 'ALL'."""
     if not allowed_branches_str or not str(allowed_branches_str).strip():
         return ("ALL", [])
     tokens = [b.strip().upper() for b in str(allowed_branches_str).split(",") if b.strip()]
     if not tokens or "ALL" in tokens:
         return ("ALL", [])
-    # Deduplicate preserving order
     unique_tokens = list(dict.fromkeys(tokens))
     invalid = [t for t in unique_tokens if t not in ALLOWED_BRANCHES]
     return (",".join(unique_tokens), invalid)
 
 
 def classify_placement_tier(job_type, package_lpa=None):
-    """Deterministically classify a drive or offer into a placement tier."""
+    """Deterministically classify a drive or offer into a standardized tier code."""
     if not job_type or str(job_type).strip() == "Internship":
         return "Internship"
 
     if package_lpa is None or package_lpa == "":
-        return "Standard"
+        return "TIER_3"
 
     lpa = float(package_lpa)
     if lpa < 6.0:
-        return "Standard"
+        return "TIER_3"
     if lpa <= 12.0:
-        return "Dream"
-    return "Super Dream"
+        return "TIER_2"
+    return "TIER_1"
 
 
 def parse_allowed_branches(allowed_branches_str):
-    """Parse comma-separated branch names into an uppercase set.
-
-    Returns an empty set when all branches are allowed (`None`, `""`, or `"ALL"`).
-    """
+    """Parse comma-separated branch names into an uppercase set (empty = ALL)."""
     if not allowed_branches_str:
         return set()
     cleaned = [b.strip().upper() for b in str(allowed_branches_str).split(",") if b.strip()]
@@ -74,11 +88,7 @@ def parse_allowed_branches(allowed_branches_str):
 
 
 def evaluate_student_for_drive(student, drive):
-    """Pure 4-gate rule evaluation comparing one student against one drive.
-
-    Returns:
-        tuple[bool, list[str], bool]: (is_eligible, reasons, blocked_by_tier_policy)
-    """
+    """Pure 4-gate rule evaluation comparing one student against one drive."""
     reasons = []
     blocked_by_tier = False
 
@@ -110,19 +120,19 @@ def evaluate_student_for_drive(student, drive):
             f"Branch '{student_branch or 'Unknown'}' is not in allowed branches ({allowed_display})"
         )
 
-    # Gate 4: Placement Tier & One-Offer Policy (Full-Time drives only)
+    # Gate 4: Offer Tier & One-Offer Upgrade Policy (Full-Time drives only)
     drive_tier = drive.get("Placement_Tier")
     if not drive_tier:
         drive_tier = classify_placement_tier(drive.get("Job_Type"), drive.get("Package_LPA"))
 
     highest_offer_tier = (student.get("Highest_Offer_Tier") or "None").strip()
-    is_full_time_drive = drive_tier in ("Standard", "Dream", "Super Dream")
+    is_full_time_drive = drive_tier in FULL_TIME_TIERS
 
-    if is_full_time_drive and highest_offer_tier in ("Standard", "Dream", "Super Dream"):
+    if is_full_time_drive and highest_offer_tier in FULL_TIME_TIERS:
         if TIER_RANK.get(highest_offer_tier, 0) >= TIER_RANK.get(drive_tier, 0):
             blocked_by_tier = True
             reasons.append(
-                f"Already placed in {highest_offer_tier} tier — eligible only for higher-tier drives"
+                f"Already placed in {format_tier_label(highest_offer_tier)} — eligible only for higher-tier drives"
             )
 
     return (len(reasons) == 0, reasons, blocked_by_tier)
@@ -199,10 +209,12 @@ def recompute_drive_eligibility(cursor, db, internship_id, actor_role="admin", a
     return summary
 
 
-def sync_student_eligibility_all_drives(student_id, cursor=None, db=None, actor_role="system", actor_id=0):
+def sync_student_eligibility_all_drives(
+    student_id, cursor=None, db=None, actor_role="system", actor_id=0, commit=True
+):
     """Re-evaluate ONE student against every drive in the database.
 
-    Called after registration, academic verification approval, or offer tier upgrade.
+    Pass `commit=False` when calling inside a larger ACID transaction.
     """
     if db is None:
         db = db_config.get_db()
@@ -241,7 +253,8 @@ def sync_student_eligibility_all_drives(student_id, cursor=None, db=None, actor_
         else:
             ineligible_count += 1
 
-    db.commit()
+    if commit:
+        db.commit()
 
     summary = {
         "student_id": student_id,
@@ -264,7 +277,6 @@ def sync_student_eligibility_all_drives(student_id, cursor=None, db=None, actor_
     return summary
 
 
-# Backward-compatible alias for Phase 1 callers
 def recompute_student_eligibility(cursor, db, student_id):
     return sync_student_eligibility_all_drives(student_id, cursor=cursor, db=db)
 

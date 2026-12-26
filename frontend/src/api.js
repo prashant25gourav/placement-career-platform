@@ -60,6 +60,9 @@ function buildError(res, json) {
   error.status = res.status;
   error.code = errObj.code || null;
   error.reasons = Array.isArray(errObj.reasons) ? errObj.reasons : [];
+  error.reviewedBy = (json && json.reviewedBy) || errObj.reviewedBy || null;
+  error.reviewedAt = (json && json.reviewedAt) || errObj.reviewedAt || null;
+  error.currentStatus = (json && json.currentStatus) || errObj.currentStatus || null;
   error.payload = json;
   return error;
 }
@@ -322,10 +325,12 @@ export const deleteInterviewSlot = (slotId) =>
 export const sendBroadcast = (payload) =>
   apiFetch("/admin/notifications/broadcast", { method: "POST", body: JSON.stringify(payload) });
 
-// Multi-Admin Provisioning (Admin-only)
+// Multi-Admin Provisioning (SUPER_ADMIN only)
 export const listAdmins = () => apiFetch("/admin/admins");
 export const createAdmin = (payload) =>
   apiFetch("/admin/admins", { method: "POST", body: JSON.stringify(payload) });
+export const updateAdmin = (facultyId, payload) =>
+  apiFetch(`/admin/admins/${facultyId}`, { method: "PATCH", body: JSON.stringify(payload) });
 
 // Report file download (authenticated)
 export const downloadReportFile = (reportId, filename = `report_${reportId}.pdf`) =>
@@ -397,5 +402,6 @@ export default {
   sendBroadcast,
   listAdmins,
   createAdmin,
+  updateAdmin,
   downloadReportFile,
 };

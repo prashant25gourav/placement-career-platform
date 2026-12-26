@@ -1,0 +1,11 @@
+reviews:
+  profile: "chill"
+  path_filters:
+    - "!frontend/dist/**"
+    - "!**/package-lock.json"
+    - "!**/*.log"
+  path_instructions:
+    - path: "backend/**"
+      instructions: "Focus on RBAC authorization gaps, coordinator branch-scoping leaks, SQL injection, threading.local() MySQL connection/cursor leaks, PDF upload validation, and atomic 409 race conditions."
+    - path: "frontend/src/**"
+      instructions: "Focus on broken state logic, 409 conflict handling, unhandled API errors, and security bugs. Ignore minor styling or Tailwind preferences."

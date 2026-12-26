@@ -18,14 +18,15 @@ import {
 import Layout from "../../components/Layout";
 import TableSkeleton from "../../components/TableSkeleton";
 import api, { getStoredUser } from "../../api";
+import { formatTierLabel } from "../../constants/branches";
 
 function tierBadgeClass(tier) {
   switch (tier) {
-    case "Super Dream":
+    case "TIER_1":
       return "tier-super-dream";
-    case "Dream":
+    case "TIER_2":
       return "tier-dream";
-    case "Standard":
+    case "TIER_3":
       return "tier-standard";
     default:
       return "tier-internship";
@@ -198,7 +199,7 @@ export default function StudentDashboard() {
   const score = readiness ? readiness.score : 0;
   const placementLabel =
     student && student.Highest_Offer_Tier && student.Highest_Offer_Tier !== "None"
-      ? student.Highest_Offer_Tier
+      ? formatTierLabel(student.Highest_Offer_Tier, true)
       : "Unplaced";
 
   const unreadCount = notifications.filter((n) => !n.Is_Read).length;

@@ -23,7 +23,7 @@ VALUES
 ('1RN22CY002', 'Ananya Singh', 'CY', 7, 2026, 'ananya.singh@rnsit.ac.in', '9876543211',
  'https://github.com/ananya-singh-rnsit', 'https://linkedin.com/in/ananya-singh-rnsit',
  'Java & Spring Boot developer interested in distributed SaaS platforms.',
- 'Java, SQL, Spring Boot, REST API', 8.90, 0, 'Standard',
+ 'Java, SQL, Spring Boot, REST API', 8.90, 0, 'TIER_3',
  'pbkdf2:sha256:1000000$HEGEDxlbnT6dTwlS$d279e9f7b505404ee4127eb0ec22f37cfcd79c41036e6c9ec9e07322a72a16df'),
 ('1RN22EC003', 'Arjun Verma', 'ECE', 7, 2026, 'arjun.verma@rnsit.ac.in', '9876543212',
  NULL, NULL,
@@ -33,7 +33,7 @@ VALUES
 ('1RN22CS004', 'Priya Nair', 'CSE', 7, 2026, 'priya.nair@rnsit.ac.in', '9876543213',
  'https://github.com/priya-nair-rnsit', 'https://linkedin.com/in/priya-nair-rnsit',
  'Systems and backend engineer specializing in Python microservices and Docker.',
- 'Flask, MySQL, REST API, Python, Docker', 9.00, 0, 'Dream',
+ 'Flask, MySQL, REST API, Python, Docker', 9.00, 0, 'TIER_2',
  'pbkdf2:sha256:1000000$HEGEDxlbnT6dTwlS$d279e9f7b505404ee4127eb0ec22f37cfcd79c41036e6c9ec9e07322a72a16df'),
 ('1RN22AI005', 'Karan Mehta', 'AIML', 7, 2026, 'karan.mehta@rnsit.ac.in', '9876543214',
  'https://github.com/karan-mehta-rnsit', 'https://linkedin.com/in/karan-mehta-rnsit',
@@ -68,7 +68,7 @@ VALUES
 ('1RN22CS011', 'Aditya Kulkarni', 'CSE', 7, 2026, 'aditya.k@rnsit.ac.in', '9876543220',
  'https://github.com/aditya-k-rnsit', 'https://linkedin.com/in/aditya-k-rnsit',
  'Full-stack engineer building React and Node.js web apps.',
- 'React, Node.js, MongoDB, Express, TypeScript', 8.90, 0, 'Dream',
+ 'React, Node.js, MongoDB, Express, TypeScript', 8.90, 0, 'TIER_2',
  'pbkdf2:sha256:1000000$HEGEDxlbnT6dTwlS$d279e9f7b505404ee4127eb0ec22f37cfcd79c41036e6c9ec9e07322a72a16df'),
 ('1RN22DS012', 'Pooja Iyer', 'DS', 7, 2026, 'pooja.iyer@rnsit.ac.in', '9876543221',
  NULL, NULL,
@@ -83,7 +83,7 @@ VALUES
 ('1RN22CS014', 'Aarav Shetty', 'CSE', 7, 2026, 'aarav.s@rnsit.ac.in', '9876543223',
  'https://github.com/aarav-shetty-rnsit', 'https://linkedin.com/in/aarav-shetty-rnsit',
  'Systems programmer building scalable PostgreSQL and Flask applications.',
- 'Flask, React, PostgreSQL, Python, Docker', 9.10, 0, 'Super Dream',
+ 'Flask, React, PostgreSQL, Python, Docker', 9.10, 0, 'TIER_1',
  'pbkdf2:sha256:1000000$HEGEDxlbnT6dTwlS$d279e9f7b505404ee4127eb0ec22f37cfcd79c41036e6c9ec9e07322a72a16df'),
 ('1RN22AI015', 'Diya Patel', 'AIML', 7, 2026, 'diya.p@rnsit.ac.in', '9876543224',
  'https://github.com/diya-patel-rnsit', 'https://linkedin.com/in/diya-patel-rnsit',
@@ -111,17 +111,17 @@ VALUES
 ('TCS', 'IT Services', 'Hyderabad', 'https://www.tcs.com/careers', 'careers@tcs.com');
 
 -- =========================================================
--- FACULTY / PLACEMENT COORDINATORS
+-- FACULTY / TWO-TIER PLACEMENT ADMINISTRATORS
 -- =========================================================
-INSERT INTO FACULTY (Name, Dept, Email, Password)
+INSERT INTO FACULTY (Name, Dept, Email, Password, Admin_Role, Assigned_Branches, Is_Active)
 VALUES
-('Dr. Ramesh Kumar', 'CSE', 'ramesh.kumar@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09'),
-('Dr. Kavitha Rao', 'CY', 'kavitha.rao@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09'),
-('Dr. Srinivas Murthy', 'ECE', 'srinivas.murthy@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09'),
-('Dr. Meena Iyer', 'AIML', 'meena.iyer@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09');
+('Dr. Ramesh Kumar', 'TPO', 'ramesh.kumar@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09', 'SUPER_ADMIN', 'ALL', TRUE),
+('Dr. Kavitha Rao', 'CY', 'kavitha.rao@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09', 'COORDINATOR', 'CY,CSE', TRUE),
+('Dr. Srinivas Murthy', 'ECE', 'srinivas.murthy@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09', 'COORDINATOR', 'ECE,EEE', TRUE),
+('Dr. Meena Iyer', 'AIML', 'meena.iyer@rnsit.ac.in', 'pbkdf2:sha256:1000000$ulMVHxfrnMOn1TBV$7cc25e501cede20300b5448af7f7dd883f9bb2f869263b28ca89809ddde3cf09', 'COORDINATOR', 'AIML,DS', TRUE);
 
 -- =========================================================
--- RECRUITMENT DRIVES (Internship + Standard / Dream / Super Dream)
+-- RECRUITMENT DRIVES (Internship + TIER_3 / TIER_2 / TIER_1)
 -- =========================================================
 INSERT INTO INTERNSHIP (
     Company_ID, Role, Job_Type, Description, Required_Skills,
@@ -130,20 +130,20 @@ INSERT INTO INTERNSHIP (
     Drive_Date, Deadline, Status
 )
 VALUES
-(1, 'Software Engineer - New Grad', 'Full-Time', 'Build scalable APIs and backend services with Python, SQL, and cloud infrastructure.', 'Python, Flask, SQL, REST API, Docker, Kubernetes', NULL, NULL, 18.50, 'Super Dream', 8.00, 0, 'CSE,CY,AIML', '2026-06-10', '2026-06-05', 'Open'),
+(1, 'Software Engineer - New Grad', 'Full-Time', 'Build scalable APIs and backend services with Python, SQL, and cloud infrastructure.', 'Python, Flask, SQL, REST API, Docker, Kubernetes', NULL, NULL, 18.50, 'TIER_1', 8.00, 0, 'CSE,CY,AIML', '2026-06-10', '2026-06-05', 'Open'),
 (1, 'Frontend Developer Intern', 'Internship', 'Develop accessible modern React user interfaces.', 'React, JavaScript, HTML, CSS, TypeScript', '3 Months', 30000, NULL, 'Internship', 7.50, 0, 'CSE,CY', '2026-06-12', '2026-06-08', 'Open'),
-(2, 'Cloud Platform Engineer', 'Full-Time', 'Automate cloud infrastructure, container orchestration, and CI/CD pipelines.', 'Docker, Kubernetes, AWS, Azure, Linux, Python, CI/CD', NULL, NULL, 16.00, 'Super Dream', 8.00, 0, 'CSE,CY,AIML,ECE', '2026-06-15', '2026-06-10', 'Open'),
+(2, 'Cloud Platform Engineer', 'Full-Time', 'Automate cloud infrastructure, container orchestration, and CI/CD pipelines.', 'Docker, Kubernetes, AWS, Azure, Linux, Python, CI/CD', NULL, NULL, 16.00, 'TIER_1', 8.00, 0, 'CSE,CY,AIML,ECE', '2026-06-15', '2026-06-10', 'Open'),
 (2, 'Data Analyst Intern', 'Internship', 'Analyze product metrics and build executive dashboards.', 'SQL, Python, Pandas, Power BI', '4 Months', 35000, NULL, 'Internship', 7.00, 0, 'CSE,CY,DS,AIML,CIVIL', '2026-06-18', '2026-06-14', 'Open'),
-(3, 'Software Development Engineer I', 'Full-Time', 'Design distributed microservices and core backend features.', 'Java, Python, SQL, Data Structures, Algorithms, Git, AWS', NULL, NULL, 15.00, 'Super Dream', 7.50, 0, 'ALL', '2026-06-20', '2026-06-16', 'Open'),
+(3, 'Software Development Engineer I', 'Full-Time', 'Design distributed microservices and core backend features.', 'Java, Python, SQL, Data Structures, Algorithms, Git, AWS', NULL, NULL, 15.00, 'TIER_1', 7.50, 0, 'ALL', '2026-06-20', '2026-06-16', 'Open'),
 (3, 'DevOps Intern', 'Internship', 'Maintain containerized services and deployment pipelines.', 'Docker, Kubernetes, AWS, Linux, CI/CD', '5 Months', 42000, NULL, 'Internship', 7.00, 1, 'CSE,CY,ECE,EEE,MECH', '2026-06-22', '2026-06-18', 'Open'),
-(4, 'Full Stack Engineer', 'Full-Time', 'Ship end-to-end payment dashboard features in React, Python, and SQL.', 'React, Node.js, Python, SQL, MongoDB, REST API, Docker', NULL, NULL, 10.50, 'Dream', 7.50, 0, 'CSE,CY,AIML,DS', '2026-06-25', '2026-06-20', 'Open'),
+(4, 'Full Stack Engineer', 'Full-Time', 'Ship end-to-end payment dashboard features in React, Python, and SQL.', 'React, Node.js, Python, SQL, MongoDB, REST API, Docker', NULL, NULL, 10.50, 'TIER_2', 7.50, 0, 'CSE,CY,AIML,DS', '2026-06-25', '2026-06-20', 'Open'),
 (4, 'AI/ML Intern', 'Internship', 'Train and evaluate fraud detection and NLP models.', 'Python, Machine Learning, TensorFlow, PyTorch, Pandas, SQL', '4 Months', 45000, NULL, 'Internship', 8.00, 0, 'AIML,DS,CSE', '2026-06-28', '2026-06-24', 'Open'),
 (5, 'Frontend Engineer Intern', 'Internship', 'Optimize responsive web experiences for high traffic.', 'React, JavaScript, TypeScript, CSS', '3 Months', 28000, NULL, 'Internship', 7.00, 1, 'CSE,CY,AIML,DS', '2026-07-02', '2026-06-27', 'Open'),
-(5, 'Backend Engineer', 'Full-Time', 'Build low-latency order routing and dispatch APIs.', 'Java, Spring Boot, SQL, Microservices, Docker, AWS', NULL, NULL, 9.50, 'Dream', 7.50, 0, 'CSE,CY', '2026-07-05', '2026-06-30', 'Open'),
-(6, 'Member Technical Staff', 'Full-Time', 'Develop enterprise SaaS modules using Java and SQL.', 'Java, Spring Boot, SQL, REST API, Git', NULL, NULL, 7.20, 'Dream', 6.50, 1, 'ALL', '2026-07-08', '2026-07-04', 'Open'),
+(5, 'Backend Engineer', 'Full-Time', 'Build low-latency order routing and dispatch APIs.', 'Java, Spring Boot, SQL, Microservices, Docker, AWS', NULL, NULL, 9.50, 'TIER_2', 7.50, 0, 'CSE,CY', '2026-07-05', '2026-06-30', 'Open'),
+(6, 'Member Technical Staff', 'Full-Time', 'Develop enterprise SaaS modules using Java and SQL.', 'Java, Spring Boot, SQL, REST API, Git', NULL, NULL, 7.20, 'TIER_2', 6.50, 1, 'ALL', '2026-07-08', '2026-07-04', 'Open'),
 (6, 'UI/UX Developer Intern', 'Internship', 'Translate product prototypes into clean frontend code.', 'HTML, CSS, JavaScript, React', '3 Months', 25000, NULL, 'Internship', 6.50, 1, 'ALL', '2026-07-10', '2026-07-06', 'Open'),
-(7, 'Systems Engineer', 'Full-Time', 'Build enterprise automation workflows, APIs, and analytics pipelines.', 'Python, SQL, REST API, Git, Docker', NULL, NULL, 4.50, 'Standard', 6.50, 1, 'ALL', '2026-07-12', '2026-07-08', 'Open'),
-(8, 'Associate Software Engineer', 'Full-Time', 'Develop and test enterprise web applications and SQL modules.', 'Python, SQL, Selenium, Git, REST API', NULL, NULL, 3.80, 'Standard', 6.00, 2, 'ALL', '2026-07-15', '2026-07-10', 'Open');
+(7, 'Systems Engineer', 'Full-Time', 'Build enterprise automation workflows, APIs, and analytics pipelines.', 'Python, SQL, REST API, Git, Docker', NULL, NULL, 4.50, 'TIER_3', 6.50, 1, 'ALL', '2026-07-12', '2026-07-08', 'Open'),
+(8, 'Associate Software Engineer', 'Full-Time', 'Develop and test enterprise web applications and SQL modules.', 'Python, SQL, Selenium, Git, REST API', NULL, NULL, 3.80, 'TIER_3', 6.00, 2, 'ALL', '2026-07-15', '2026-07-10', 'Open');
 
 -- =========================================================
 -- STUDENT RESUMES (mix of Verified & Pending for demo)
@@ -230,7 +230,7 @@ INSERT INTO DIRECT_OFFER (
     Placement_Tier, Offer_Letter_Path, Status, Admin_Remarks, Reviewed_By, Reviewed_At
 )
 VALUES
-(2, 'Infosys', 'Systems Engineer', 'Full-Time', 4.50, NULL, 'Standard', 'uploads/seed_offer_ananya_infosys.pdf', 'Approved', 'Verified against offer letter PDF.', 1, NOW()),
+(2, 'Infosys', 'Systems Engineer', 'Full-Time', 4.50, NULL, 'TIER_3', 'uploads/seed_offer_ananya_infosys.pdf', 'Approved', 'Verified against offer letter PDF.', 1, NOW()),
 (8, 'Atlassian', 'Frontend Engineering Intern', 'Internship', NULL, 60000, 'Internship', 'uploads/seed_offer_neha_atlassian.pdf', 'Pending', NULL, NULL, NULL);
 
 -- =========================================================
@@ -238,8 +238,8 @@ VALUES
 -- =========================================================
 INSERT INTO NOTIFICATION (Target_Student_ID, Target_Branch, Category, Title, Message, Is_Read)
 VALUES
-(NULL, NULL, 'Drive', 'Super Dream Drive Open: Google', 'Google Software Engineer (18.50 LPA) is open for CSE, CY, and AIML. Ensure a verified resume is uploaded before applying.', FALSE),
+(NULL, NULL, 'Drive', 'Tier 1 Drive Open: Google', 'Google Software Engineer (₹18.50 LPA) is open for CSE, CY, and AIML. Ensure a verified resume is uploaded before applying.', FALSE),
 (NULL, 'CSE', 'Broadcast', 'Pre-Placement Briefing — CSE Batch', 'Placement orientation for Batch 2026 CSE students will be held on Friday at 10:00 AM in the Auditorium.', FALSE),
 (1, NULL, 'Verification', 'Academic Request Submitted', 'Your proposed CGPA update (8.50 to 8.85) is queued for TPO review.', FALSE),
-(2, NULL, 'Offer', 'Offer Approved: Standard Tier', 'Your Standard tier offer from Infosys (4.50 LPA) is verified. You remain eligible for Dream and Super Dream drives.', TRUE),
+(2, NULL, 'Offer', 'Offer Approved: Tier 3 — Entry Offer', 'Your Tier 3 — Entry Offer from Infosys (₹4.50 LPA) is verified. You remain eligible for Tier 2 and Tier 1 drives.', TRUE),
 (4, NULL, 'Interview', 'Interview Slot Pending', 'You are shortlisted for Swiggy Backend Engineer. Check the Interview Schedule once slots are published.', FALSE);

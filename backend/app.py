@@ -24,11 +24,21 @@ from decimal import Decimal
 from flask import Flask, Response, jsonify, request, send_file, send_from_directory
 from flask_cors import CORS
 from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.local import LocalProxy
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 import db_config
-from auth import admin_required, create_token, jwt_required
+from auth import (
+    admin_required,
+    can_access_branch,
+    create_token,
+    get_admin_context,
+    jwt_required,
+    parse_assigned_branches,
+    set_admin_status_checker,
+    super_admin_required,
+)
 from mongo_config import (
     get_activity_count,
     get_file_from_mongo,
@@ -41,9 +51,12 @@ from mongo_config import (
 from services.duplicate_check import check_duplicate_application
 from services.eligibility import (
     ALLOWED_BRANCHES,
+    FULL_TIME_TIERS,
+    TIER_LABELS,
     TIER_RANK,
     check_student_drive_eligibility,
     classify_placement_tier,
+    format_tier_label,
     recompute_drive_eligibility,
     sync_student_eligibility_all_drives,
     validate_allowed_branches,
@@ -81,20 +94,167 @@ VALID_APP_STATUSES = ("Applied", "Interview", "Selected", "Rejected")
 USN_REGEX = re.compile(r"^1RN\d{2}[A-Z]{2}\d{3}$")
 RNSIT_EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9._%+-]+@rnsit\.ac\.in$", re.IGNORECASE)
 
-db = db_config.db
-cursor = db_config.cursor
+# Thread-local MySQL proxies make every route safe under concurrent HTTP requests.
+db = LocalProxy(db_config.get_db)
+cursor = LocalProxy(db_config.get_cursor)
+
+
+def _lookup_admin_live_status(faculty_id):
+    """Fetch live Admin_Role, Assigned_Branches, and Is_Active from FACULTY."""
+    try:
+        if not faculty_id:
+            return None
+        cur = db_config.get_cursor()
+        cur.execute(
+            """
+            SELECT Faculty_ID, Name, Dept, Email, Admin_Role, Assigned_Branches, Is_Active
+            FROM FACULTY
+            WHERE Faculty_ID = %s
+            """,
+            (faculty_id,),
+        )
+        return cur.fetchone()
+    except Exception:
+        return None
+
+
+set_admin_status_checker(_lookup_admin_live_status)
 
 
 @app.before_request
 def _ensure_db():
-    """Reconnect MySQL if an idle cloud connection dropped."""
-    global db, cursor
+    """Ensure the current thread has a live MySQL connection."""
     try:
         db_config.get_db()
     except Exception:
         pass
-    db = db_config.db
-    cursor = db_config.cursor
+
+
+def _lookup_faculty_label(faculty_id):
+    """Resolve a FACULTY ID into a human-readable reviewer name/email."""
+    if not faculty_id:
+        return "System"
+    try:
+        cursor.execute(
+            "SELECT Name, Email FROM FACULTY WHERE Faculty_ID = %s",
+            (faculty_id,),
+        )
+        row = cursor.fetchone()
+        if row:
+            return row.get("Name") or row.get("Email") or f"Admin #{faculty_id}"
+    except Exception:
+        pass
+    return f"Admin #{faculty_id}"
+
+
+def _conflict_response(reviewed_by_id, reviewed_at, current_status):
+    """Return standardized HTTP 409 Conflict payload for atomic decision locking."""
+    reviewer_label = _lookup_faculty_label(reviewed_by_id)
+    ts_str = (
+        reviewed_at.isoformat() if isinstance(reviewed_at, (datetime, date)) else (str(reviewed_at) if reviewed_at else None)
+    )
+    payload = {
+        "success": False,
+        "message": "Decision already recorded",
+        "reviewedBy": reviewer_label,
+        "reviewedAt": ts_str,
+        "currentStatus": current_status,
+        "error": {
+            "code": "DECISION_ALREADY_RECORDED",
+            "message": f"Decision already recorded ({current_status}) by {reviewer_label}",
+            "reviewedBy": reviewer_label,
+            "reviewedAt": ts_str,
+            "currentStatus": current_status,
+        },
+    }
+    return jsonify(_json_safe(payload)), 409
+
+
+def _log_decision_audit(
+    activity_type,
+    action,
+    previous_status,
+    new_status,
+    reviewed_by_ctx,
+    remarks,
+    entity_type,
+    entity_id,
+    summary,
+    extra_metadata=None,
+):
+    """Write an immutable audit event containing exact decision tracking fields."""
+    metadata = {
+        "action": action,
+        "previousStatus": previous_status,
+        "newStatus": new_status,
+        "reviewedBy": reviewed_by_ctx.get("name") or reviewed_by_ctx.get("email") or f"Admin #{reviewed_by_ctx.get('user_id')}",
+        "reviewedById": reviewed_by_ctx.get("user_id") or 0,
+        "reviewerRole": reviewed_by_ctx.get("admin_role") or "COORDINATOR",
+        "remarks": remarks,
+        **(extra_metadata or {}),
+    }
+    return log_automation_event(
+        activity_type=activity_type,
+        actor_role="admin",
+        actor_id=reviewed_by_ctx.get("user_id") or 0,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        summary=summary,
+        metadata=metadata,
+    )
+
+
+def _validate_pdf_bytes(file_bytes):
+    """Validate PDF magic header and ensure pypdf can parse the document structure."""
+    if not file_bytes or len(file_bytes) < 5 or not file_bytes[:5].startswith(b"%PDF-"):
+        return "Uploaded file is not a valid PDF document"
+    try:
+        from pypdf import PdfReader
+        reader = PdfReader(io.BytesIO(file_bytes))
+        _ = len(reader.pages)
+    except Exception:
+        return "Uploaded PDF appears corrupted or unreadable"
+    return None
+
+
+def _branch_scope_clause(column_sql, requested_branch=None):
+    """Build SQL condition & params enforcing coordinator branch scoping.
+
+    Returns (clause_sql_or_None, params_list, error_message_or_None).
+    """
+    ctx = get_admin_context()
+    req_b = (requested_branch or "").strip().upper()
+
+    if ctx["is_super_admin"]:
+        if req_b and req_b != "ALL":
+            return (f"UPPER({column_sql}) = %s", [req_b], None)
+        return (None, [], None)
+
+    assigned = ctx["assigned_branches"]
+    if not assigned:
+        return ("1 = 0", [], None)
+
+    if req_b and req_b != "ALL":
+        if req_b not in assigned:
+            return (None, [], f"Access denied for branch '{req_b}'. Assigned branches: {', '.join(assigned)}")
+        return (f"UPPER({column_sql}) = %s", [req_b], None)
+
+    placeholders = ", ".join(["%s"] * len(assigned))
+    return (f"UPPER({column_sql}) IN ({placeholders})", list(assigned), None)
+
+
+@app.teardown_appcontext
+def _cleanup_db(exc=None):
+    """Rollback any uncommitted work and close the thread-local MySQL connection cleanly."""
+    try:
+        conn = getattr(db_config._thread_state, "conn", None)
+        if conn is not None:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+    finally:
+        db_config.close_thread_connection()
 
 
 def _allowed_file(filename, extensions=ALLOWED_EXTENSIONS):
@@ -178,7 +338,14 @@ def _combined_student_skills(student_row, extra_skills=None):
 def _can_access_student(student_id):
     payload = getattr(request, "jwt_payload", {}) or {}
     if payload.get("role") == "admin":
-        return True
+        ctx = get_admin_context()
+        if ctx["is_super_admin"]:
+            return True
+        cursor.execute("SELECT Dept FROM STUDENT WHERE Student_ID = %s", (student_id,))
+        row = cursor.fetchone()
+        if not row:
+            return False
+        return can_access_branch(row.get("Dept"))
     token_user_id = payload.get("user_id")
     return token_user_id is not None and int(token_user_id) == int(student_id)
 
@@ -418,40 +585,109 @@ def login_faculty():
         if not faculty:
             return api_response(success=False, error={"message": "Admin account not found"}, status=404)
 
+        if not faculty.get("Is_Active", 1):
+            return api_response(
+                success=False,
+                error={
+                    "code": "ACCOUNT_DEACTIVATED",
+                    "message": "Your coordinator account has been deactivated. Contact the Placement Head.",
+                },
+                status=403,
+            )
+
         stored_password = faculty.get("Password")
         if not stored_password or not check_password_hash(stored_password, password):
             return api_response(success=False, error={"message": "Invalid password"}, status=401)
 
+        admin_role = str(faculty.get("Admin_Role") or "COORDINATOR").upper()
+        assigned_branches = (
+            ["ALL"]
+            if admin_role == "SUPER_ADMIN"
+            else parse_assigned_branches(faculty.get("Assigned_Branches") or faculty.get("Dept"))
+        )
         faculty.pop("Password", None)
-        token = create_token(role="admin", user_id=faculty.get("Faculty_ID"), email=faculty.get("Email"))
+        faculty["Admin_Role"] = admin_role
+        faculty["Assigned_Branches"] = ",".join(assigned_branches)
+        faculty["assigned_branches"] = assigned_branches
+        faculty["Is_Active"] = bool(faculty.get("Is_Active", 1))
+
+        token = create_token(
+            role="admin",
+            user_id=faculty.get("Faculty_ID"),
+            email=faculty.get("Email"),
+            admin_role=admin_role,
+            assigned_branches=assigned_branches,
+        )
         return api_response(success=True, data={"token": token, "faculty": faculty}, message="Login successful")
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
 
 
 @app.route("/admin/admins", methods=["GET"])
-@admin_required
+@super_admin_required
 def list_admins():
-    """List all provisioned Admin accounts (excludes password hashes)."""
+    """List all provisioned Admin accounts (SUPER_ADMIN only)."""
     try:
         cursor.execute(
-            "SELECT Faculty_ID, Name, Dept, Email FROM FACULTY ORDER BY Faculty_ID ASC"
+            """
+            SELECT Faculty_ID, Name, Dept, Email, Admin_Role, Assigned_Branches, Is_Active
+            FROM FACULTY
+            ORDER BY FIELD(Admin_Role, 'SUPER_ADMIN', 'COORDINATOR'), Faculty_ID ASC
+            """
         )
-        return api_response(success=True, data=cursor.fetchall())
+        rows = cursor.fetchall()
+        for r in rows:
+            r["Is_Active"] = bool(r.get("Is_Active", 1))
+            r["assigned_branches"] = (
+                ["ALL"]
+                if r.get("Admin_Role") == "SUPER_ADMIN"
+                else parse_assigned_branches(r.get("Assigned_Branches") or r.get("Dept"))
+            )
+        return api_response(success=True, data=rows)
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
 
 
 @app.route("/admin/admins", methods=["POST"])
-@admin_required
+@super_admin_required
 def create_admin():
-    """Provision a new Admin account internally (Admin-only, no public signup)."""
+    """Provision a new branch-scoped COORDINATOR account (SUPER_ADMIN only)."""
     try:
         data = request.get_json() or {}
         name = (data.get("name") or "").strip()
         email = (data.get("email") or "").strip().lower()
         department = (data.get("department") or data.get("dept") or "").strip().upper() or "CSE"
         password = data.get("password") or ""
+        requested_role = str(data.get("admin_role") or "COORDINATOR").strip().upper()
+        if requested_role not in ("COORDINATOR", "SUPER_ADMIN"):
+            return api_response(
+                success=False,
+                error={"message": "admin_role must be 'COORDINATOR' or 'SUPER_ADMIN'"},
+                status=400,
+            )
+
+        raw_branches = data.get("assigned_branches")
+        if requested_role == "SUPER_ADMIN":
+            assigned_list = ["ALL"]
+        else:
+            parsed_branches = parse_assigned_branches(raw_branches or department)
+            if not parsed_branches or "ALL" in parsed_branches:
+                assigned_list = [department] if department in ALLOWED_BRANCHES else []
+            else:
+                invalid_b = [b for b in parsed_branches if b not in ALLOWED_BRANCHES]
+                if invalid_b:
+                    return api_response(
+                        success=False,
+                        error={"message": f"Invalid assigned branch(es): {', '.join(invalid_b)}"},
+                        status=400,
+                    )
+                assigned_list = parsed_branches
+            if not assigned_list:
+                return api_response(
+                    success=False,
+                    error={"message": "At least one valid branch must be assigned to a Coordinator"},
+                    status=400,
+                )
 
         if not name or not email or not password:
             return api_response(
@@ -489,31 +725,137 @@ def create_admin():
                 status=409,
             )
 
+        assigned_csv = ",".join(assigned_list)
         hashed_password = generate_password_hash(password, method="pbkdf2:sha256")
         cursor.execute(
-            "INSERT INTO FACULTY (Name, Dept, Email, Password) VALUES (%s, %s, %s, %s)",
-            (name, department, email, hashed_password),
+            """
+            INSERT INTO FACULTY (Name, Dept, Email, Password, Admin_Role, Assigned_Branches, Is_Active)
+            VALUES (%s, %s, %s, %s, %s, %s, TRUE)
+            """,
+            (name, department, email, hashed_password, requested_role, assigned_csv),
         )
         db.commit()
         new_id = cursor.lastrowid
 
-        actor_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id") or 0
+        ctx = get_admin_context()
         log_automation_event(
             activity_type="ADMIN_PROVISIONED",
             actor_role="admin",
-            actor_id=actor_id,
+            actor_id=ctx["user_id"],
             entity_type="admin",
             entity_id=new_id,
-            summary=f"Provisioned new Admin account: {name} ({email}, {department})",
-            metadata={"faculty_id": new_id, "email": email, "department": department},
+            summary=f"Provisioned {requested_role}: {name} ({email}, branches: {assigned_csv})",
+            metadata={
+                "faculty_id": new_id,
+                "email": email,
+                "department": department,
+                "admin_role": requested_role,
+                "assigned_branches": assigned_list,
+                "reviewedBy": ctx["name"],
+            },
         )
 
         return api_response(
             success=True,
             message="Admin account provisioned successfully",
-            data={"Faculty_ID": new_id, "Name": name, "Email": email, "Dept": department},
+            data={
+                "Faculty_ID": new_id,
+                "Name": name,
+                "Email": email,
+                "Dept": department,
+                "Admin_Role": requested_role,
+                "Assigned_Branches": assigned_csv,
+                "assigned_branches": assigned_list,
+                "Is_Active": True,
+            },
             status=201,
         )
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/admin/admins/<int:faculty_id>", methods=["PATCH"])
+@super_admin_required
+def update_admin(faculty_id):
+    """Edit assigned branches, department, name, or active status (SUPER_ADMIN only)."""
+    try:
+        data = request.get_json() or {}
+        cursor.execute("SELECT * FROM FACULTY WHERE Faculty_ID = %s", (faculty_id,))
+        target = cursor.fetchone()
+        if not target:
+            return api_response(success=False, error={"message": "Admin account not found"}, status=404)
+
+        ctx = get_admin_context()
+        updates = []
+        params = []
+
+        if "name" in data and str(data["name"]).strip():
+            updates.append("Name = %s")
+            params.append(str(data["name"]).strip())
+
+        if "department" in data or "dept" in data:
+            dept = str(data.get("department") or data.get("dept") or "").strip().upper()
+            if dept not in ALLOWED_BRANCHES and dept != "TPO":
+                return api_response(success=False, error={"message": f"Invalid department '{dept}'"}, status=400)
+            updates.append("Dept = %s")
+            params.append(dept)
+
+        if "assigned_branches" in data:
+            if target.get("Admin_Role") == "SUPER_ADMIN":
+                updates.append("Assigned_Branches = 'ALL'")
+            else:
+                parsed_b = parse_assigned_branches(data["assigned_branches"])
+                invalid_b = [b for b in parsed_b if b not in ALLOWED_BRANCHES]
+                if not parsed_b or "ALL" in parsed_b or invalid_b:
+                    return api_response(
+                        success=False,
+                        error={"message": f"Provide valid branch codes ({', '.join(ALLOWED_BRANCHES)})"},
+                        status=400,
+                    )
+                updates.append("Assigned_Branches = %s")
+                params.append(",".join(parsed_b))
+
+        if "is_active" in data:
+            new_active = bool(data["is_active"])
+            if not new_active and faculty_id == ctx["user_id"]:
+                return api_response(
+                    success=False,
+                    error={"message": "You cannot deactivate your own Super Admin account"},
+                    status=400,
+                )
+            updates.append("Is_Active = %s")
+            params.append(int(new_active))
+
+        if not updates:
+            return api_response(success=False, error={"message": "No valid fields provided to update"}, status=400)
+
+        params.append(faculty_id)
+        cursor.execute(f"UPDATE FACULTY SET {', '.join(updates)} WHERE Faculty_ID = %s", tuple(params))
+        db.commit()
+
+        cursor.execute(
+            "SELECT Faculty_ID, Name, Dept, Email, Admin_Role, Assigned_Branches, Is_Active FROM FACULTY WHERE Faculty_ID = %s",
+            (faculty_id,),
+        )
+        updated = cursor.fetchone()
+        updated["Is_Active"] = bool(updated.get("Is_Active", 1))
+        updated["assigned_branches"] = (
+            ["ALL"]
+            if updated.get("Admin_Role") == "SUPER_ADMIN"
+            else parse_assigned_branches(updated.get("Assigned_Branches"))
+        )
+
+        log_automation_event(
+            activity_type="ADMIN_UPDATED",
+            actor_role="admin",
+            actor_id=ctx["user_id"],
+            entity_type="admin",
+            entity_id=faculty_id,
+            summary=f"Updated admin #{faculty_id} ({updated['Name']}): active={updated['Is_Active']}, branches={updated.get('Assigned_Branches')}",
+            metadata={"faculty_id": faculty_id, "reviewedBy": ctx["name"], "updates": data},
+        )
+        return api_response(success=True, message="Admin account updated", data=updated)
     except Exception as e:
         db.rollback()
         return api_response(success=False, error={"message": str(e)}, status=500)
@@ -529,7 +871,13 @@ def get_auth_token():
             return api_response(success=False, error={"message": "Invalid request or ADMIN_PASSWORD not configured"}, status=400)
         if password != admin_password:
             return api_response(success=False, error={"message": "Invalid credentials"}, status=401)
-        token = create_token(role="admin", user_id=0, email="admin")
+        token = create_token(
+            role="admin",
+            user_id=0,
+            email="admin",
+            admin_role="SUPER_ADMIN",
+            assigned_branches=["ALL"],
+        )
         return api_response(success=True, data={"token": token}, message="Token issued")
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
@@ -593,10 +941,12 @@ def get_students():
             conditions.append("(Name LIKE %s OR USN LIKE %s OR Email LIKE %s OR Skills LIKE %s)")
             params.extend([like, like, like, like])
 
-        branch = (request.args.get("branch") or "").strip().upper()
-        if branch and branch != "ALL":
-            conditions.append("UPPER(Dept) = %s")
-            params.append(branch)
+        branch_clause, branch_params, scope_err = _branch_scope_clause("Dept", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        if branch_clause:
+            conditions.append(branch_clause)
+            params.extend(branch_params)
 
         if request.args.get("batch_year"):
             conditions.append("Batch_Year = %s")
@@ -896,26 +1246,32 @@ def list_student_academic_verifications(student_id):
 def admin_list_academic_verifications():
     try:
         status_filter = request.args.get("status")
+        conditions = []
+        params = []
         if status_filter and status_filter != "All":
-            cursor.execute(
-                """
-                SELECT r.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.Email
-                FROM ACADEMIC_VERIFICATION_REQUEST r
-                JOIN STUDENT s ON r.Student_ID = s.Student_ID
-                WHERE r.Status = %s
-                ORDER BY r.Created_At DESC, r.Request_ID DESC
-                """,
-                (status_filter,),
-            )
-        else:
-            cursor.execute(
-                """
-                SELECT r.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.Email
-                FROM ACADEMIC_VERIFICATION_REQUEST r
-                JOIN STUDENT s ON r.Student_ID = s.Student_ID
-                ORDER BY r.Created_At DESC, r.Request_ID DESC
-                """
-            )
+            conditions.append("r.Status = %s")
+            params.append(status_filter)
+
+        scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        if scope_clause:
+            conditions.append(scope_clause)
+            params.extend(scope_params)
+
+        where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        cursor.execute(
+            f"""
+            SELECT r.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.Email,
+                   f.Name AS Reviewed_By_Name
+            FROM ACADEMIC_VERIFICATION_REQUEST r
+            JOIN STUDENT s ON r.Student_ID = s.Student_ID
+            LEFT JOIN FACULTY f ON r.Reviewed_By = f.Faculty_ID
+            {where_sql}
+            ORDER BY r.Created_At DESC, r.Request_ID DESC
+            """,
+            tuple(params),
+        )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
@@ -924,35 +1280,82 @@ def admin_list_academic_verifications():
 @app.route("/admin/verifications/academics/<int:req_id>", methods=["PATCH"])
 @admin_required
 def admin_review_academic_verification(req_id):
-    """Approve/Reject academic change. On Approved, atomically updates STUDENT,
-    flags stale resumes automatically via snapshot comparison, re-syncs eligibility,
-    logs ACADEMIC_VERIFIED to MongoDB, and sends a Verification notification.
-    """
+    """Approve/Reject academic change with atomic conditional lock & branch scoping."""
     try:
         data = request.get_json() or {}
         decision = data.get("status")
         remarks = (data.get("remarks") or "").strip() or None
+        is_override = bool(data.get("override", False))
+        ctx = get_admin_context()
+
         if decision not in ("Approved", "Rejected"):
             return api_response(success=False, error={"message": "status must be 'Approved' or 'Rejected'"}, status=400)
         if decision == "Rejected" and not remarks:
             return api_response(success=False, error={"message": "Remarks are required when rejecting a request"}, status=400)
+        if is_override and not ctx["is_super_admin"]:
+            return api_response(success=False, error={"code": "SUPER_ADMIN_REQUIRED", "message": "Only Super Admin can override a recorded decision"}, status=403)
+        if is_override and not remarks:
+            return api_response(success=False, error={"message": "Remarks are required when overriding a decision"}, status=400)
 
-        cursor.execute("SELECT * FROM ACADEMIC_VERIFICATION_REQUEST WHERE Request_ID = %s", (req_id,))
+        cursor.execute(
+            """
+            SELECT r.*, s.Dept AS Branch, s.USN, s.Name AS Student_Name
+            FROM ACADEMIC_VERIFICATION_REQUEST r
+            JOIN STUDENT s ON r.Student_ID = s.Student_ID
+            WHERE r.Request_ID = %s
+            """,
+            (req_id,),
+        )
         req_row = cursor.fetchone()
         if not req_row:
             return api_response(success=False, error={"message": "Verification request not found"}, status=404)
 
-        admin_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id") or 0
-        student_id = req_row["Student_ID"]
+        if not can_access_branch(req_row.get("Branch")):
+            return api_response(
+                success=False,
+                error={"message": f"Forbidden: branch '{req_row.get('Branch')}' is outside your assigned branches"},
+                status=403,
+            )
 
-        cursor.execute(
-            """
-            UPDATE ACADEMIC_VERIFICATION_REQUEST
-            SET Status = %s, Admin_Remarks = %s, Reviewed_By = %s, Reviewed_At = NOW()
-            WHERE Request_ID = %s
-            """,
-            (decision, remarks, admin_id, req_id),
-        )
+        admin_id = ctx["user_id"]
+        student_id = req_row["Student_ID"]
+        previous_status = req_row["Status"]
+
+        if is_override:
+            cursor.execute(
+                "SELECT Status FROM ACADEMIC_VERIFICATION_REQUEST WHERE Request_ID = %s FOR UPDATE",
+                (req_id,),
+            )
+            locked = cursor.fetchone()
+            if not locked:
+                db.rollback()
+                return api_response(success=False, error={"message": "Verification request not found"}, status=404)
+            previous_status = locked["Status"]
+            cursor.execute(
+                """
+                UPDATE ACADEMIC_VERIFICATION_REQUEST
+                SET Status = %s, Admin_Remarks = %s, Reviewed_By = %s, Reviewed_At = NOW()
+                WHERE Request_ID = %s
+                """,
+                (decision, remarks, admin_id, req_id),
+            )
+        else:
+            cursor.execute(
+                """
+                UPDATE ACADEMIC_VERIFICATION_REQUEST
+                SET Status = %s, Admin_Remarks = %s, Reviewed_By = %s, Reviewed_At = NOW()
+                WHERE Request_ID = %s AND Status = 'Pending'
+                """,
+                (decision, remarks, admin_id, req_id),
+            )
+            if cursor.rowcount == 0:
+                db.rollback()
+                cursor.execute(
+                    "SELECT Status, Reviewed_By, Reviewed_At FROM ACADEMIC_VERIFICATION_REQUEST WHERE Request_ID = %s",
+                    (req_id,),
+                )
+                latest = cursor.fetchone() or req_row
+                return _conflict_response(latest.get("Reviewed_By"), latest.get("Reviewed_At"), latest.get("Status"))
 
         elig_summary = None
         if decision == "Approved":
@@ -960,33 +1363,11 @@ def admin_review_academic_verification(req_id):
                 "UPDATE STUDENT SET CGPA = %s, Active_Backlogs = %s WHERE Student_ID = %s",
                 (req_row["Proposed_CGPA"], req_row["Proposed_Backlogs"], student_id),
             )
-            db.commit()
-
-            # Re-sync eligibility across all drives
+            # Atomic commit: student academic update + eligibility re-sync commit together
             elig_summary = sync_student_eligibility_all_drives(
-                student_id, cursor=cursor, db=db, actor_role="admin", actor_id=admin_id
+                student_id, cursor=cursor, db=db, actor_role="admin", actor_id=admin_id, commit=False
             )
-
-            log_automation_event(
-                activity_type="ACADEMIC_VERIFIED",
-                actor_role="admin",
-                actor_id=admin_id,
-                entity_type="student",
-                entity_id=student_id,
-                summary=(
-                    f"Academic update approved for student #{student_id}: "
-                    f"CGPA {req_row['Current_CGPA']} -> {req_row['Proposed_CGPA']}, "
-                    f"Backlogs {req_row['Current_Backlogs']} -> {req_row['Proposed_Backlogs']}"
-                ),
-                metadata={
-                    "request_id": req_id,
-                    "old_cgpa": float(req_row["Current_CGPA"]),
-                    "new_cgpa": float(req_row["Proposed_CGPA"]),
-                    "old_backlogs": int(req_row["Current_Backlogs"]),
-                    "new_backlogs": int(req_row["Proposed_Backlogs"]),
-                    "eligibility_summary": elig_summary,
-                },
-            )
+            db.commit()
             create_notification(
                 cursor,
                 db,
@@ -1010,10 +1391,43 @@ def admin_review_academic_verification(req_id):
                 target_student_id=student_id,
             )
 
+        action_name = "OVERRIDE_ACADEMIC_VERIFICATION" if is_override else f"ACADEMIC_{decision.upper()}"
+        _log_decision_audit(
+            activity_type="DECISION_OVERRIDE" if is_override else "ACADEMIC_VERIFIED",
+            action=action_name,
+            previous_status=previous_status,
+            new_status=decision,
+            reviewed_by_ctx=ctx,
+            remarks=remarks,
+            entity_type="student",
+            entity_id=student_id,
+            summary=(
+                f"{'Override: ' if is_override else ''}Academic request {decision.lower()} for "
+                f"{req_row.get('USN') or student_id} "
+                f"(CGPA {req_row['Current_CGPA']} -> {req_row['Proposed_CGPA']})"
+            ),
+            extra_metadata={
+                "request_id": req_id,
+                "branch": req_row.get("Branch"),
+                "old_cgpa": float(req_row["Current_CGPA"]),
+                "new_cgpa": float(req_row["Proposed_CGPA"]),
+                "old_backlogs": int(req_row["Current_Backlogs"]),
+                "new_backlogs": int(req_row["Proposed_Backlogs"]),
+                "eligibility_summary": elig_summary,
+            },
+        )
+
         return api_response(
             success=True,
             message=f"Academic verification request {decision.lower()}",
-            data={"request_id": req_id, "status": decision, "eligibility_summary": elig_summary},
+            data={
+                "request_id": req_id,
+                "status": decision,
+                "previous_status": previous_status,
+                "reviewedBy": ctx["name"],
+                "override": is_override,
+                "eligibility_summary": elig_summary,
+            },
         )
     except Exception as e:
         db.rollback()
@@ -1115,6 +1529,10 @@ def upload_resume_version(student_id):
         file_bytes = file.read()
         if not file_bytes:
             return api_response(success=False, error={"message": "Uploaded file is empty"}, status=400)
+
+        pdf_err = _validate_pdf_bytes(file_bytes)
+        if pdf_err:
+            return api_response(success=False, error={"message": pdf_err}, status=400)
 
         cursor.execute("SELECT CGPA, Active_Backlogs FROM STUDENT WHERE Student_ID = %s", (student_id,))
         student = cursor.fetchone()
@@ -1324,28 +1742,33 @@ def delete_vault_resume(student_id, resume_id):
 def admin_list_resumes():
     try:
         status_filter = request.args.get("status")
+        conditions = []
+        params = []
         if status_filter and status_filter != "All":
-            cursor.execute(
-                """
-                SELECT r.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch,
-                       s.CGPA AS Current_CGPA, s.Active_Backlogs AS Current_Backlogs
-                FROM STUDENT_RESUME r
-                JOIN STUDENT s ON r.Student_ID = s.Student_ID
-                WHERE r.Verification_Status = %s
-                ORDER BY r.Uploaded_At DESC, r.Resume_ID DESC
-                """,
-                (status_filter,),
-            )
-        else:
-            cursor.execute(
-                """
-                SELECT r.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch,
-                       s.CGPA AS Current_CGPA, s.Active_Backlogs AS Current_Backlogs
-                FROM STUDENT_RESUME r
-                JOIN STUDENT s ON r.Student_ID = s.Student_ID
-                ORDER BY r.Uploaded_At DESC, r.Resume_ID DESC
-                """
-            )
+            conditions.append("r.Verification_Status = %s")
+            params.append(status_filter)
+
+        scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        if scope_clause:
+            conditions.append(scope_clause)
+            params.extend(scope_params)
+
+        where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        cursor.execute(
+            f"""
+            SELECT r.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch,
+                   s.CGPA AS Current_CGPA, s.Active_Backlogs AS Current_Backlogs,
+                   f.Name AS Reviewed_By_Name
+            FROM STUDENT_RESUME r
+            JOIN STUDENT s ON r.Student_ID = s.Student_ID
+            LEFT JOIN FACULTY f ON r.Reviewed_By = f.Faculty_ID
+            {where_sql}
+            ORDER BY r.Uploaded_At DESC, r.Resume_ID DESC
+            """,
+            tuple(params),
+        )
         rows = cursor.fetchall()
         for r in rows:
             r["Is_Default"] = bool(r["Is_Default"])
@@ -1366,36 +1789,92 @@ def admin_review_resume(resume_id):
         data = request.get_json() or {}
         decision = data.get("status")
         remarks = (data.get("remarks") or "").strip() or None
+        is_override = bool(data.get("override", False))
+        ctx = get_admin_context()
+
         if decision not in ("Verified", "Rejected"):
             return api_response(success=False, error={"message": "status must be 'Verified' or 'Rejected'"}, status=400)
         if decision == "Rejected" and not remarks:
             return api_response(success=False, error={"message": "Remarks are required when rejecting a resume"}, status=400)
+        if is_override and not ctx["is_super_admin"]:
+            return api_response(success=False, error={"code": "SUPER_ADMIN_REQUIRED", "message": "Only Super Admin can override a recorded decision"}, status=403)
+        if is_override and not remarks:
+            return api_response(success=False, error={"message": "Remarks are required when overriding a decision"}, status=400)
 
-        cursor.execute("SELECT * FROM STUDENT_RESUME WHERE Resume_ID = %s", (resume_id,))
+        cursor.execute(
+            """
+            SELECT r.*, s.Dept AS Branch, s.USN
+            FROM STUDENT_RESUME r
+            JOIN STUDENT s ON r.Student_ID = s.Student_ID
+            WHERE r.Resume_ID = %s
+            """,
+            (resume_id,),
+        )
         row = cursor.fetchone()
         if not row:
             return api_response(success=False, error={"message": "Resume not found"}, status=404)
 
-        admin_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id") or 0
-        cursor.execute(
-            """
-            UPDATE STUDENT_RESUME
-            SET Verification_Status = %s, Admin_Remarks = %s,
-                Verified_At = CASE WHEN %s = 'Verified' THEN NOW() ELSE NULL END
-            WHERE Resume_ID = %s
-            """,
-            (decision, remarks, decision, resume_id),
-        )
+        if not can_access_branch(row.get("Branch")):
+            return api_response(
+                success=False,
+                error={"message": f"Forbidden: branch '{row.get('Branch')}' is outside your assigned branches"},
+                status=403,
+            )
+
+        admin_id = ctx["user_id"]
+        previous_status = row["Verification_Status"]
+
+        if is_override:
+            cursor.execute(
+                "SELECT Verification_Status FROM STUDENT_RESUME WHERE Resume_ID = %s FOR UPDATE",
+                (resume_id,),
+            )
+            locked = cursor.fetchone()
+            if not locked:
+                db.rollback()
+                return api_response(success=False, error={"message": "Resume not found"}, status=404)
+            previous_status = locked["Verification_Status"]
+            cursor.execute(
+                """
+                UPDATE STUDENT_RESUME
+                SET Verification_Status = %s, Admin_Remarks = %s, Reviewed_By = %s,
+                    Verified_At = NOW()
+                WHERE Resume_ID = %s
+                """,
+                (decision, remarks, admin_id, resume_id),
+            )
+        else:
+            cursor.execute(
+                """
+                UPDATE STUDENT_RESUME
+                SET Verification_Status = %s, Admin_Remarks = %s, Reviewed_By = %s,
+                    Verified_At = NOW()
+                WHERE Resume_ID = %s AND Verification_Status = 'Pending'
+                """,
+                (decision, remarks, admin_id, resume_id),
+            )
+            if cursor.rowcount == 0:
+                db.rollback()
+                cursor.execute(
+                    "SELECT Verification_Status, Reviewed_By, Verified_At FROM STUDENT_RESUME WHERE Resume_ID = %s",
+                    (resume_id,),
+                )
+                latest = cursor.fetchone() or row
+                return _conflict_response(latest.get("Reviewed_By"), latest.get("Verified_At"), latest.get("Verification_Status"))
+
         db.commit()
 
-        log_automation_event(
-            activity_type="RESUME_VERIFIED",
-            actor_role="admin",
-            actor_id=admin_id,
+        _log_decision_audit(
+            activity_type="DECISION_OVERRIDE" if is_override else "RESUME_VERIFIED",
+            action="OVERRIDE_RESUME_VERIFICATION" if is_override else f"RESUME_{decision.upper()}",
+            previous_status=previous_status,
+            new_status=decision,
+            reviewed_by_ctx=ctx,
+            remarks=remarks,
             entity_type="resume",
             entity_id=resume_id,
-            summary=f"Resume '{row['Label']}' (#{resume_id}) marked {decision} for student #{row['Student_ID']}",
-            metadata={"resume_id": resume_id, "student_id": row["Student_ID"], "status": decision, "remarks": remarks},
+            summary=f"{'Override: ' if is_override else ''}Resume '{row['Label']}' marked {decision} for {row.get('USN') or row['Student_ID']}",
+            extra_metadata={"resume_id": resume_id, "student_id": row["Student_ID"], "branch": row.get("Branch")},
         )
         create_notification(
             cursor,
@@ -1409,7 +1888,11 @@ def admin_review_resume(resume_id):
             ),
             target_student_id=row["Student_ID"],
         )
-        return api_response(success=True, message=f"Resume marked as {decision}", data={"resume_id": resume_id, "status": decision})
+        return api_response(
+            success=True,
+            message=f"Resume marked as {decision}",
+            data={"resume_id": resume_id, "status": decision, "previous_status": previous_status, "reviewedBy": ctx["name"]},
+        )
     except Exception as e:
         db.rollback()
         return api_response(success=False, error={"message": str(e)}, status=500)
@@ -1802,21 +2285,28 @@ def get_drive_skill_gap(internship_id, student_id):
 @admin_required
 def get_applications():
     try:
+        scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        where_sql = f"WHERE {scope_clause}" if scope_clause else ""
         cursor.execute(
-            """
+            f"""
             SELECT
                 a.App_ID, a.Student_ID, s.USN, s.Name AS Student_Name, s.Dept AS Branch,
                 s.CGPA, s.Highest_Offer_Tier, i.Internship_ID, c.Company_Name, i.Role,
                 i.Job_Type, i.Package_LPA, i.Placement_Tier, a.Resume_ID,
                 r.Label AS Resume_Label, a.Status, a.Resume_Match_Score, a.Missing_Skills,
-                a.Apply_Date
+                a.Apply_Date, a.Notes, a.Reviewed_By, a.Reviewed_At, f.Name AS Reviewed_By_Name
             FROM APPLICATION a
             JOIN STUDENT s ON a.Student_ID = s.Student_ID
             JOIN INTERNSHIP i ON a.Internship_ID = i.Internship_ID
             JOIN COMPANY c ON i.Company_ID = c.Company_ID
             LEFT JOIN STUDENT_RESUME r ON a.Resume_ID = r.Resume_ID
+            LEFT JOIN FACULTY f ON a.Reviewed_By = f.Faculty_ID
+            {where_sql}
             ORDER BY a.Resume_Match_Score DESC, s.CGPA DESC, a.App_ID DESC
-            """
+            """,
+            tuple(scope_params),
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
@@ -1827,7 +2317,14 @@ def get_applications():
 @admin_required
 def get_applications_view():
     try:
-        cursor.execute("SELECT * FROM student_application_view ORDER BY App_ID DESC")
+        scope_clause, scope_params, scope_err = _branch_scope_clause("Branch", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        where_sql = f"WHERE {scope_clause}" if scope_clause else ""
+        cursor.execute(
+            f"SELECT * FROM student_application_view {where_sql} ORDER BY App_ID DESC",
+            tuple(scope_params),
+        )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
@@ -2024,14 +2521,24 @@ def update_application_status():
         data = request.get_json() or {}
         app_id = data.get("app_id")
         status_val = data.get("status")
-        notes = data.get("notes")
+        remarks = (data.get("remarks") or data.get("notes") or "").strip() or None
+        is_override = bool(data.get("override", False))
+        expected_status = data.get("expected_status")
+        ctx = get_admin_context()
 
         if not app_id or status_val not in VALID_APP_STATUSES:
             return api_response(success=False, error={"message": f"app_id and valid status ({', '.join(VALID_APP_STATUSES)}) required"}, status=400)
+        if status_val == "Rejected" and not remarks:
+            return api_response(success=False, error={"message": "Remarks are required when rejecting an application"}, status=400)
+        if is_override and not ctx["is_super_admin"]:
+            return api_response(success=False, error={"code": "SUPER_ADMIN_REQUIRED", "message": "Only Super Admin can override a recorded decision"}, status=403)
+        if is_override and not remarks:
+            return api_response(success=False, error={"message": "Remarks are required when overriding a decision"}, status=400)
 
         cursor.execute(
             """
-            SELECT a.Student_ID, a.Internship_ID, i.Placement_Tier, i.Role, c.Company_Name, s.Highest_Offer_Tier
+            SELECT a.Student_ID, a.Internship_ID, a.Status, a.Reviewed_By, a.Reviewed_At,
+                   i.Placement_Tier, i.Role, c.Company_Name, s.Highest_Offer_Tier, s.Dept AS Branch, s.USN
             FROM APPLICATION a
             JOIN INTERNSHIP i ON a.Internship_ID = i.Internship_ID
             JOIN COMPANY c ON i.Company_ID = c.Company_ID
@@ -2044,10 +2551,70 @@ def update_application_status():
         if not app_row:
             return api_response(success=False, error={"message": "Application not found"}, status=404)
 
-        cursor.execute("UPDATE APPLICATION SET Status = %s, Notes = COALESCE(%s, Notes) WHERE App_ID = %s", (status_val, notes, app_id))
+        if not can_access_branch(app_row.get("Branch")):
+            return api_response(
+                success=False,
+                error={"message": f"Forbidden: branch '{app_row.get('Branch')}' is outside your assigned branches"},
+                status=403,
+            )
 
-        # Upgrade student's Highest_Offer_Tier when selected on a Full-Time drive
-        if status_val == "Selected" and app_row.get("Placement_Tier") in ("Standard", "Dream", "Super Dream"):
+        previous_status = app_row["Status"]
+        if not is_override:
+            if previous_status in ("Selected", "Rejected"):
+                return _conflict_response(app_row.get("Reviewed_By"), app_row.get("Reviewed_At"), previous_status)
+            if expected_status is not None:
+                if expected_status in ("Selected", "Rejected"):
+                    return api_response(
+                        success=False,
+                        error={
+                            "code": "TERMINAL_STATUS_LOCKED",
+                            "message": "Cannot transition from a terminal status without Super Admin override",
+                        },
+                        status=403,
+                    )
+                if expected_status not in ("Applied", "Interview"):
+                    return api_response(
+                        success=False,
+                        error={"message": f"Invalid expected_status '{expected_status}'"},
+                        status=400,
+                    )
+            lock_status = expected_status or previous_status
+            if lock_status == status_val:
+                return _conflict_response(app_row.get("Reviewed_By"), app_row.get("Reviewed_At"), previous_status)
+            cursor.execute(
+                """
+                UPDATE APPLICATION
+                SET Status = %s, Notes = COALESCE(%s, Notes), Reviewed_By = %s, Reviewed_At = NOW()
+                WHERE App_ID = %s AND Status = %s AND Status NOT IN ('Selected', 'Rejected')
+                """,
+                (status_val, remarks, ctx["user_id"], app_id, lock_status),
+            )
+            if cursor.rowcount == 0:
+                db.rollback()
+                cursor.execute("SELECT Status, Reviewed_By, Reviewed_At FROM APPLICATION WHERE App_ID = %s", (app_id,))
+                latest = cursor.fetchone() or app_row
+                return _conflict_response(latest.get("Reviewed_By"), latest.get("Reviewed_At"), latest.get("Status"))
+        else:
+            cursor.execute(
+                "SELECT Status FROM APPLICATION WHERE App_ID = %s FOR UPDATE",
+                (app_id,),
+            )
+            locked = cursor.fetchone()
+            if not locked:
+                db.rollback()
+                return api_response(success=False, error={"message": "Application not found"}, status=404)
+            previous_status = locked["Status"]
+            cursor.execute(
+                """
+                UPDATE APPLICATION
+                SET Status = %s, Notes = COALESCE(%s, Notes), Reviewed_By = %s, Reviewed_At = NOW()
+                WHERE App_ID = %s
+                """,
+                (status_val, remarks, ctx["user_id"], app_id),
+            )
+
+        # Upgrade student's Highest_Offer_Tier + sync eligibility atomically before commit
+        if status_val == "Selected" and app_row.get("Placement_Tier") in FULL_TIME_TIERS:
             cur_rank = TIER_RANK.get(app_row.get("Highest_Offer_Tier") or "None", 0)
             new_rank = TIER_RANK.get(app_row["Placement_Tier"], 0)
             if new_rank > cur_rank:
@@ -2055,18 +2622,35 @@ def update_application_status():
                     "UPDATE STUDENT SET Highest_Offer_Tier = %s WHERE Student_ID = %s",
                     (app_row["Placement_Tier"], app_row["Student_ID"]),
                 )
+            sync_student_eligibility_all_drives(
+                app_row["Student_ID"], cursor=cursor, db=db, actor_role="admin", actor_id=ctx["user_id"], commit=False
+            )
         db.commit()
 
-        if status_val == "Selected" and app_row.get("Placement_Tier") in ("Standard", "Dream", "Super Dream"):
-            sync_student_eligibility_all_drives(app_row["Student_ID"], cursor=cursor, db=db, actor_role="admin")
+        _log_decision_audit(
+            activity_type="DECISION_OVERRIDE" if is_override else "APPLICATION_STATUS_UPDATED",
+            action="OVERRIDE_APPLICATION_STATUS" if is_override else f"APPLICATION_{status_val.upper()}",
+            previous_status=previous_status,
+            new_status=status_val,
+            reviewed_by_ctx=ctx,
+            remarks=remarks,
+            entity_type="application",
+            entity_id=app_id,
+            summary=f"{'Override: ' if is_override else ''}Application for {app_row.get('USN')} ({app_row['Company_Name']}) moved {previous_status} -> {status_val}",
+            extra_metadata={"app_id": app_id, "branch": app_row.get("Branch"), "placement_tier": app_row.get("Placement_Tier")},
+        )
 
         create_notification(
             cursor, db, category="Offer" if status_val == "Selected" else "Drive",
             title=f"Application Update: {app_row['Company_Name']}",
-            message=f"Your application for {app_row['Role']} is now '{status_val}'.",
+            message=f"Your application for {app_row['Role']} is now '{status_val}'." + (f" Remarks: {remarks}" if remarks else ""),
             target_student_id=app_row["Student_ID"],
         )
-        return api_response(success=True, message="Application status updated successfully")
+        return api_response(
+            success=True,
+            message="Application status updated successfully",
+            data={"app_id": app_id, "status": status_val, "previous_status": previous_status, "reviewedBy": ctx["name"]},
+        )
     except Exception as e:
         db.rollback()
         return api_response(success=False, error={"message": str(e)}, status=500)
@@ -2082,26 +2666,32 @@ def list_offers():
         payload = getattr(request, "jwt_payload", {}) or {}
         if payload.get("role") == "admin":
             status_filter = request.args.get("status")
+            conditions = []
+            params = []
             if status_filter and status_filter != "All":
-                cursor.execute(
-                    """
-                    SELECT o.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.Highest_Offer_Tier
-                    FROM DIRECT_OFFER o
-                    JOIN STUDENT s ON o.Student_ID = s.Student_ID
-                    WHERE o.Status = %s
-                    ORDER BY o.Created_At DESC, o.Offer_ID DESC
-                    """,
-                    (status_filter,),
-                )
-            else:
-                cursor.execute(
-                    """
-                    SELECT o.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.Highest_Offer_Tier
-                    FROM DIRECT_OFFER o
-                    JOIN STUDENT s ON o.Student_ID = s.Student_ID
-                    ORDER BY o.Created_At DESC, o.Offer_ID DESC
-                    """
-                )
+                conditions.append("o.Status = %s")
+                params.append(status_filter)
+
+            scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+            if scope_err:
+                return api_response(success=False, error={"message": scope_err}, status=403)
+            if scope_clause:
+                conditions.append(scope_clause)
+                params.extend(scope_params)
+
+            where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+            cursor.execute(
+                f"""
+                SELECT o.*, s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.Highest_Offer_Tier,
+                       f.Name AS Reviewed_By_Name
+                FROM DIRECT_OFFER o
+                JOIN STUDENT s ON o.Student_ID = s.Student_ID
+                LEFT JOIN FACULTY f ON o.Reviewed_By = f.Faculty_ID
+                {where_sql}
+                ORDER BY o.Created_At DESC, o.Offer_ID DESC
+                """,
+                tuple(params),
+            )
         else:
             cursor.execute(
                 """
@@ -2181,32 +2771,82 @@ def admin_review_offer(offer_id):
         data = request.get_json() or {}
         decision = data.get("status")
         remarks = (data.get("remarks") or "").strip() or None
+        is_override = bool(data.get("override", False))
+        ctx = get_admin_context()
+
         if decision not in ("Approved", "Rejected"):
             return api_response(success=False, error={"message": "status must be 'Approved' or 'Rejected'"}, status=400)
         if decision == "Rejected" and not remarks:
             return api_response(success=False, error={"message": "Remarks are required when rejecting an offer"}, status=400)
+        if is_override and not ctx["is_super_admin"]:
+            return api_response(success=False, error={"code": "SUPER_ADMIN_REQUIRED", "message": "Only Super Admin can override a recorded decision"}, status=403)
+        if is_override and not remarks:
+            return api_response(success=False, error={"message": "Remarks are required when overriding a decision"}, status=400)
 
-        cursor.execute("SELECT * FROM DIRECT_OFFER WHERE Offer_ID = %s", (offer_id,))
+        cursor.execute(
+            """
+            SELECT o.*, s.Dept AS Branch, s.USN
+            FROM DIRECT_OFFER o
+            JOIN STUDENT s ON o.Student_ID = s.Student_ID
+            WHERE o.Offer_ID = %s
+            """,
+            (offer_id,),
+        )
         offer = cursor.fetchone()
         if not offer:
             return api_response(success=False, error={"message": "Offer not found"}, status=404)
 
-        admin_id = (getattr(request, "jwt_payload", {}) or {}).get("user_id") or 0
-        student_id = offer["Student_ID"]
+        if not can_access_branch(offer.get("Branch")):
+            return api_response(
+                success=False,
+                error={"message": f"Forbidden: branch '{offer.get('Branch')}' is outside your assigned branches"},
+                status=403,
+            )
 
-        cursor.execute(
-            """
-            UPDATE DIRECT_OFFER
-            SET Status = %s, Admin_Remarks = %s, Reviewed_By = %s, Reviewed_At = NOW()
-            WHERE Offer_ID = %s
-            """,
-            (decision, remarks, admin_id, offer_id),
-        )
+        admin_id = ctx["user_id"]
+        student_id = offer["Student_ID"]
+        previous_status = offer["Status"]
+
+        if is_override:
+            cursor.execute(
+                "SELECT Status FROM DIRECT_OFFER WHERE Offer_ID = %s FOR UPDATE",
+                (offer_id,),
+            )
+            locked = cursor.fetchone()
+            if not locked:
+                db.rollback()
+                return api_response(success=False, error={"message": "Offer not found"}, status=404)
+            previous_status = locked["Status"]
+            cursor.execute(
+                """
+                UPDATE DIRECT_OFFER
+                SET Status = %s, Admin_Remarks = %s, Reviewed_By = %s, Reviewed_At = NOW()
+                WHERE Offer_ID = %s
+                """,
+                (decision, remarks, admin_id, offer_id),
+            )
+        else:
+            cursor.execute(
+                """
+                UPDATE DIRECT_OFFER
+                SET Status = %s, Admin_Remarks = %s, Reviewed_By = %s, Reviewed_At = NOW()
+                WHERE Offer_ID = %s AND Status = 'Pending'
+                """,
+                (decision, remarks, admin_id, offer_id),
+            )
+            if cursor.rowcount == 0:
+                db.rollback()
+                cursor.execute(
+                    "SELECT Status, Reviewed_By, Reviewed_At FROM DIRECT_OFFER WHERE Offer_ID = %s",
+                    (offer_id,),
+                )
+                latest = cursor.fetchone() or offer
+                return _conflict_response(latest.get("Reviewed_By"), latest.get("Reviewed_At"), latest.get("Status"))
 
         elig_summary = None
+        offer_tier = offer["Placement_Tier"]
         if decision == "Approved":
-            offer_tier = offer["Placement_Tier"]
-            if offer_tier in ("Standard", "Dream", "Super Dream"):
+            if offer_tier in FULL_TIME_TIERS:
                 cursor.execute("SELECT Highest_Offer_Tier FROM STUDENT WHERE Student_ID = %s", (student_id,))
                 cur_tier = (cursor.fetchone() or {}).get("Highest_Offer_Tier") or "None"
                 if TIER_RANK.get(offer_tier, 0) > TIER_RANK.get(cur_tier, 0):
@@ -2214,23 +2854,14 @@ def admin_review_offer(offer_id):
                         "UPDATE STUDENT SET Highest_Offer_Tier = %s WHERE Student_ID = %s",
                         (offer_tier, student_id),
                     )
-            db.commit()
             elig_summary = sync_student_eligibility_all_drives(
-                student_id, cursor=cursor, db=db, actor_role="admin", actor_id=admin_id
+                student_id, cursor=cursor, db=db, actor_role="admin", actor_id=admin_id, commit=False
             )
-            log_automation_event(
-                activity_type="OFFER_APPROVED",
-                actor_role="admin",
-                actor_id=admin_id,
-                entity_type="offer",
-                entity_id=offer_id,
-                summary=f"Approved {offer_tier} offer for student #{student_id}: {offer['Company_Name']} — {offer['Role']}",
-                metadata={"offer_id": offer_id, "student_id": student_id, "placement_tier": offer_tier, "company_name": offer["Company_Name"]},
-            )
+            db.commit()
             create_notification(
                 cursor, db, category="Offer",
                 title=f"Direct Offer Approved: {offer['Company_Name']}",
-                message=f"Your {offer_tier} offer ({offer['Role']}) has been verified. Drive eligibility has been updated.",
+                message=f"Your {format_tier_label(offer_tier)} offer ({offer['Role']}) has been verified. Drive eligibility has been updated.",
                 target_student_id=student_id,
             )
         else:
@@ -2242,10 +2873,23 @@ def admin_review_offer(offer_id):
                 target_student_id=student_id,
             )
 
+        _log_decision_audit(
+            activity_type="DECISION_OVERRIDE" if is_override else "OFFER_APPROVED",
+            action="OVERRIDE_DIRECT_OFFER" if is_override else f"OFFER_{decision.upper()}",
+            previous_status=previous_status,
+            new_status=decision,
+            reviewed_by_ctx=ctx,
+            remarks=remarks,
+            entity_type="offer",
+            entity_id=offer_id,
+            summary=f"{'Override: ' if is_override else ''}{format_tier_label(offer_tier)} offer {decision.lower()} for {offer.get('USN') or student_id}: {offer['Company_Name']} — {offer['Role']}",
+            extra_metadata={"offer_id": offer_id, "branch": offer.get("Branch"), "placement_tier": offer_tier, "company_name": offer["Company_Name"]},
+        )
+
         return api_response(
             success=True,
             message=f"Offer {decision.lower()}",
-            data={"offer_id": offer_id, "status": decision, "eligibility_summary": elig_summary},
+            data={"offer_id": offer_id, "status": decision, "previous_status": previous_status, "reviewedBy": ctx["name"], "eligibility_summary": elig_summary},
         )
     except Exception as e:
         db.rollback()

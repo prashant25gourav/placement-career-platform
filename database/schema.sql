@@ -28,7 +28,7 @@ CREATE TABLE STUDENT (
     Parsed_Skills TEXT NULL,
     CGPA DECIMAL(4,2),
     Active_Backlogs INT NOT NULL DEFAULT 0,
-    Highest_Offer_Tier ENUM('None', 'Standard', 'Dream', 'Super Dream') DEFAULT 'None',
+    Highest_Offer_Tier ENUM('None', 'TIER_3', 'TIER_2', 'TIER_1') DEFAULT 'None',
     Password VARCHAR(255),
     Updated_At TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
@@ -46,13 +46,16 @@ CREATE TABLE COMPANY (
     Created_At TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- 3. FACULTY: placement cell coordinators & administrators
+-- 3. FACULTY: two-tier placement administrators (SUPER_ADMIN & branch-scoped COORDINATOR)
 CREATE TABLE FACULTY (
     Faculty_ID INT PRIMARY KEY AUTO_INCREMENT,
     Name VARCHAR(100) NOT NULL,
     Dept VARCHAR(50),
     Email VARCHAR(100) UNIQUE,
-    Password VARCHAR(255)
+    Password VARCHAR(255),
+    Admin_Role ENUM('SUPER_ADMIN', 'COORDINATOR') NOT NULL DEFAULT 'COORDINATOR',
+    Assigned_Branches VARCHAR(255) NULL COMMENT 'Comma-separated branches e.g. CSE,CY, or ALL for SUPER_ADMIN',
+    Is_Active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 -- 4. INTERNSHIP: recruitment drives & job/internship postings
@@ -66,7 +69,7 @@ CREATE TABLE INTERNSHIP (
     Duration VARCHAR(50),
     Stipend DECIMAL(10,2),
     Package_LPA DECIMAL(6,2) NULL,
-    Placement_Tier ENUM('Internship', 'Standard', 'Dream', 'Super Dream') DEFAULT 'Internship',
+    Placement_Tier ENUM('Internship', 'TIER_3', 'TIER_2', 'TIER_1') DEFAULT 'Internship',
     Min_CGPA DECIMAL(3,2) NOT NULL DEFAULT 0.00,
     Max_Backlogs INT NOT NULL DEFAULT 0,
     Allowed_Branches VARCHAR(255) NULL COMMENT 'Comma-separated e.g. CSE,CY,AIML (NULL or ALL = all branches)',
@@ -88,6 +91,7 @@ CREATE TABLE STUDENT_RESUME (
     Is_Default BOOLEAN DEFAULT FALSE,
     Verification_Status ENUM('Pending', 'Verified', 'Rejected') DEFAULT 'Pending',
     Admin_Remarks VARCHAR(255) NULL,
+    Reviewed_By INT NULL,
     Snapshot_CGPA DECIMAL(4,2) NOT NULL,
     Snapshot_Backlogs INT NOT NULL DEFAULT 0,
     Uploaded_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -109,6 +113,8 @@ CREATE TABLE APPLICATION (
     Resume_Match_Score DECIMAL(5,2) NULL,
     Missing_Skills TEXT NULL,
     Notes VARCHAR(255) NULL,
+    Reviewed_By INT NULL,
+    Reviewed_At TIMESTAMP NULL,
 
     UNIQUE KEY uq_student_drive (Student_ID, Internship_ID),
 
@@ -192,7 +198,7 @@ CREATE TABLE DIRECT_OFFER (
     Offer_Type ENUM('Internship', 'Full-Time') NOT NULL,
     Package_LPA DECIMAL(6,2) NULL,
     Stipend_Monthly INT NULL,
-    Placement_Tier ENUM('Internship', 'Standard', 'Dream', 'Super Dream') NOT NULL,
+    Placement_Tier ENUM('Internship', 'TIER_3', 'TIER_2', 'TIER_1') NOT NULL,
     Offer_Letter_Path VARCHAR(255) NOT NULL,
     Status ENUM('Pending', 'Approved', 'Rejected') DEFAULT 'Pending',
     Admin_Remarks VARCHAR(255) NULL,
