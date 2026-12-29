@@ -491,6 +491,19 @@ def api_response(success=True, data=None, message=None, error=None, status=200, 
     return jsonify(payload), status
 
 
+def _internal_error_response(exc=None):
+    """Log the full exception server-side and return a safe generic 500 payload."""
+    if exc is not None:
+        app.logger.exception("Unhandled API error: %s", exc)
+    else:
+        app.logger.exception("Unhandled API error")
+    return api_response(
+        success=False,
+        error={"message": "Internal server error. Please try again."},
+        status=500,
+    )
+
+
 @app.errorhandler(RequestEntityTooLarge)
 def handle_request_entity_too_large(error):
     return api_response(success=False, error={"message": "File size exceeds 10MB limit"}, status=413)
@@ -518,7 +531,8 @@ def health():
         c.execute("SELECT 1")
     except Exception as e:
         db_status = "error"
-        db_error = str(e)
+        app.logger.exception("Health check database error: %s", e)
+        db_error = str(e) if app.debug else "Database unavailable"
 
     return api_response(
         success=(db_status == "connected"),
@@ -623,7 +637,7 @@ def register_student():
         return api_response(success=True, message="Student registered successfully", data={"student_id": new_student_id}, status=201)
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/login-student", methods=["POST"])
@@ -672,7 +686,7 @@ def login_student():
         token = create_token(role="student", user_id=student["Student_ID"], email=student["Email"], usn=student.get("USN"))
         return api_response(success=True, data={"student": student, "token": token}, message="Login successful")
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/register-faculty", methods=["POST"])
@@ -740,7 +754,7 @@ def login_faculty():
         )
         return api_response(success=True, data={"token": token, "faculty": faculty}, message="Login successful")
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/admin/admins", methods=["GET"])
@@ -765,7 +779,7 @@ def list_admins():
             )
         return api_response(success=True, data=rows)
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/admin/admins", methods=["POST"])
@@ -893,7 +907,7 @@ def create_admin():
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/admin/admins/<int:faculty_id>", methods=["PATCH"])
@@ -979,7 +993,7 @@ def update_admin(faculty_id):
         return api_response(success=True, message="Admin account updated", data=updated)
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/auth/token", methods=["POST"])
@@ -1001,7 +1015,7 @@ def get_auth_token():
         )
         return api_response(success=True, data={"token": token}, message="Token issued")
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/auth/change-password", methods=["POST"])
@@ -1043,7 +1057,7 @@ def change_password():
         return api_response(success=True, message="Password updated successfully")
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # ================================================================
@@ -1106,7 +1120,7 @@ def get_students():
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/students/<int:student_id>", methods=["GET"])
@@ -1130,7 +1144,7 @@ def get_student_profile(student_id):
             return api_response(success=False, error={"message": "Student not found"}, status=404)
         return api_response(success=True, data=student)
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/students/<int:student_id>", methods=["PUT"])
@@ -1211,7 +1225,7 @@ def update_student_profile(student_id):
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/students/<int:student_id>/readiness", methods=["GET"])
@@ -1275,7 +1289,7 @@ def get_student_readiness(student_id):
             },
         )
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # --- Academic Verification Requests ---
@@ -1371,7 +1385,7 @@ def submit_academic_verification(student_id):
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/students/<int:student_id>/academic-verification", methods=["GET"])
@@ -1392,7 +1406,7 @@ def list_student_academic_verifications(student_id):
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/admin/verifications/academics", methods=["GET"])
@@ -1428,7 +1442,7 @@ def admin_list_academic_verifications():
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/admin/verifications/academics/<int:req_id>", methods=["PATCH"])
@@ -1585,7 +1599,7 @@ def admin_review_academic_verification(req_id):
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/admin/verifications/academics/<int:req_id>/proof", methods=["GET"])
@@ -1600,7 +1614,7 @@ def download_academic_proof(req_id):
             return api_response(success=False, error={"message": "Forbidden"}, status=403)
         return _send_stored_file(row["Proof_File_Path"], f"academic_proof_{req_id}.pdf")
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # ================================================================
@@ -1660,7 +1674,7 @@ def list_student_resumes(student_id):
 
         return api_response(success=True, data=resumes)
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/students/<int:student_id>/resumes", methods=["POST"])
@@ -1737,7 +1751,7 @@ def upload_resume_version(student_id):
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/students/<int:student_id>/resumes/generate", methods=["POST"])
@@ -1816,7 +1830,7 @@ def generate_resume_version(student_id):
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/students/<int:student_id>/resumes/<int:resume_id>/download", methods=["GET"])
@@ -1834,7 +1848,7 @@ def download_vault_resume(student_id, resume_id):
             return api_response(success=False, error={"message": "Resume not found"}, status=404)
         return _send_stored_file(row["File_Path"], f"{secure_filename(row['Label']) or 'resume'}.pdf")
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/students/<int:student_id>/resumes/<int:resume_id>/default", methods=["PATCH"])
@@ -1856,7 +1870,7 @@ def set_default_resume(student_id, resume_id):
         return api_response(success=True, message="Default resume updated")
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/students/<int:student_id>/resumes/<int:resume_id>", methods=["DELETE"])
@@ -1883,7 +1897,7 @@ def delete_vault_resume(student_id, resume_id):
         return api_response(success=True, message="Resume deleted")
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/admin/verifications/resumes", methods=["GET"])
@@ -1928,7 +1942,7 @@ def admin_list_resumes():
             r["download_url"] = f"/students/{r['Student_ID']}/resumes/{r['Resume_ID']}/download"
         return api_response(success=True, data=rows)
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/admin/verifications/resumes/<int:resume_id>", methods=["PATCH"])
@@ -2044,7 +2058,7 @@ def admin_review_resume(resume_id):
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # Legacy Phase 1 single-resume endpoints kept for backward compatibility
@@ -2079,7 +2093,7 @@ def upload_student_resume_legacy(student_id):
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/students/<int:student_id>/resume/download", methods=["GET"])
@@ -2121,7 +2135,7 @@ def get_student_eligibility(student_id):
             r["Reasons"] = _parse_json_list(r.get("Reasons"))
         return api_response(success=True, data=rows)
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # ================================================================
@@ -2135,7 +2149,7 @@ def get_companies():
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/companies", methods=["POST"])
@@ -2160,7 +2174,7 @@ def add_company():
         return api_response(success=True, message="Company registered successfully", data={"company_id": cursor.lastrowid}, status=201)
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/companies/<int:company_id>", methods=["DELETE"])
@@ -2197,7 +2211,7 @@ def get_internships():
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/add-internship", methods=["POST"])
@@ -2269,7 +2283,7 @@ def add_internship():
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/internships/<int:internship_id>", methods=["PUT"])
@@ -2332,7 +2346,7 @@ def update_internship(internship_id):
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/drives/<int:drive_id>/status", methods=["PATCH"])
@@ -2395,7 +2409,7 @@ def update_drive_status(drive_id):
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/delete-internship/<int:internship_id>", methods=["DELETE"])
@@ -2455,7 +2469,7 @@ def get_drive_eligibility(internship_id):
             data={"internship_id": internship_id, "eligible_count": eligible_count, "ineligible_count": ineligible_count, "students": rows},
         )
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/drives/<int:internship_id>/skill-gap/<int:student_id>", methods=["GET"])
@@ -2495,7 +2509,7 @@ def get_drive_skill_gap(internship_id, student_id):
             data={"internship_id": internship_id, "role": drive.get("Role"), "student_id": student_id, "usn": student.get("USN"), **gap},
         )
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # ================================================================
@@ -2530,7 +2544,7 @@ def get_applications():
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/applications-view", methods=["GET"])
@@ -2547,7 +2561,7 @@ def get_applications_view():
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/student-applications/<int:student_id>", methods=["GET"])
@@ -2574,7 +2588,7 @@ def get_student_applications(student_id):
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/company-applications/<int:company_id>", methods=["GET"])
@@ -2595,7 +2609,7 @@ def get_company_applications(company_id):
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/apply", methods=["POST"])
@@ -2741,7 +2755,7 @@ def apply_internship():
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 def _recalculate_highest_offer_tier(cursor, student_id):
@@ -2936,7 +2950,7 @@ def update_application_status():
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # ================================================================
@@ -2991,7 +3005,7 @@ def list_offers():
             r["letter_url"] = f"/offers/{r['Offer_ID']}/letter"
         return api_response(success=True, data=rows)
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/offers", methods=["POST"])
@@ -3086,7 +3100,7 @@ def submit_direct_offer():
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/admin/offers/<int:offer_id>", methods=["PATCH"])
@@ -3237,7 +3251,7 @@ def admin_review_offer(offer_id):
         )
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/offers/<int:offer_id>/letter", methods=["GET"])
@@ -3269,7 +3283,7 @@ def download_offer_letter(offer_id):
             download_name=std_filename,
         )
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # ================================================================
@@ -3303,7 +3317,7 @@ def allocate_interviews():
         return api_response(success=False, error={"message": str(ve)}, status=400)
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/interviews", methods=["GET"])
@@ -3352,7 +3366,7 @@ def list_interviews():
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/interviews/<int:slot_id>", methods=["DELETE"])
@@ -3366,7 +3380,7 @@ def delete_interview_slot(slot_id):
         return api_response(success=True, message="Interview slot deleted")
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # ================================================================
@@ -3393,7 +3407,7 @@ def list_reports():
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/reports/<int:report_id>", methods=["GET"])
@@ -3409,11 +3423,14 @@ def get_report(report_id):
 
 
 @app.route("/reports/<int:report_id>/download", methods=["GET"])
+@jwt_required()
 def download_report(report_id):
-    cursor.execute("SELECT File_Path FROM REPORT WHERE Report_ID = %s", (report_id,))
+    cursor.execute("SELECT Student_ID, File_Path FROM REPORT WHERE Report_ID = %s", (report_id,))
     row = cursor.fetchone()
     if not row:
         return api_response(success=False, error={"message": "Report not found"}, status=404)
+    if not _can_access_student(row["Student_ID"]):
+        return api_response(success=False, error={"message": "Forbidden"}, status=403)
     return _send_stored_file(row["File_Path"], f"report_{report_id}.pdf")
 
 
@@ -3448,7 +3465,7 @@ def upload_report():
         return api_response(success=True, message="Report uploaded successfully", data={"report_id": cursor.lastrowid, "file_path": rel_path}, status=201)
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # ================================================================
@@ -3560,7 +3577,7 @@ def analytics_summary():
             },
         )
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/analytics/applications/status-breakdown", methods=["GET"])
@@ -3584,7 +3601,7 @@ def analytics_app_status_breakdown():
         breakdown = [{"status": r["Status"], "count": int(r["cnt"])} for r in cursor.fetchall()]
         return api_response(success=True, data={"breakdown": breakdown})
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/analytics/branch-breakdown", methods=["GET"])
@@ -3617,7 +3634,7 @@ def analytics_branch_breakdown():
             r["placement_rate"] = round((placed / total) * 100, 1) if total else 0.0
         return api_response(success=True, data={"breakdown": rows})
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/analytics/company-breakdown", methods=["GET"])
@@ -3655,7 +3672,7 @@ def analytics_company_breakdown():
         )
         return api_response(success=True, data={"breakdown": cursor.fetchall()})
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/analytics/skill-radar", methods=["GET"])
@@ -3666,7 +3683,7 @@ def analytics_skill_radar():
         limit = int(request.args.get("limit", 15))
         return api_response(success=True, data=get_campus_skill_radar(cursor, limit=limit))
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/analytics/funnel/<int:drive_id>", methods=["GET"])
@@ -3726,7 +3743,7 @@ def analytics_drive_funnel(drive_id):
 
         return api_response(success=True, data={"eligible": eligible, "applied": applied, "shortlisted": shortlisted, "selected": selected})
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/admin/audit-feed", methods=["GET"])
@@ -3739,7 +3756,7 @@ def admin_audit_feed():
         events = get_recent_activities(limit=limit, activity_type=activity_type)
         return api_response(success=True, data={"events": events, "mongo_connected": is_mongo_connected()})
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/analytics/recent-activities", methods=["GET"])
@@ -3750,7 +3767,7 @@ def analytics_recent_activities():
         activity_type = request.args.get("type") or None
         return api_response(success=True, data={"activities": get_recent_activities(limit=limit, activity_type=activity_type)})
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # --- Notifications & Broadcasts ---
@@ -3785,7 +3802,7 @@ def get_notifications():
                 unread_count += 1
         return api_response(success=True, data={"notifications": rows, "unread_count": unread_count})
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/notifications/<int:notification_id>/read", methods=["PATCH"])
@@ -3799,7 +3816,7 @@ def mark_notification_read(notification_id):
         return api_response(success=True, message="Notification marked as read")
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 @app.route("/admin/notifications/broadcast", methods=["POST"])
@@ -3838,7 +3855,7 @@ def send_broadcast_notification():
         return api_response(success=True, message="Broadcast sent", data={"notification_id": notif_id}, status=201)
     except Exception as e:
         db.rollback()
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 # --- CSV / PDF Analytics Export ---
@@ -3967,7 +3984,7 @@ def export_analytics_report():
         pdf_buf.seek(0)
         return send_file(pdf_buf, mimetype="application/pdf", as_attachment=True, download_name=f"{filename_base}.pdf")
     except Exception as e:
-        return api_response(success=False, error={"message": str(e)}, status=500)
+        return _internal_error_response(e)
 
 
 if __name__ == "__main__":

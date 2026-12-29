@@ -59,7 +59,7 @@ function TierPill({ tier }) {
     return (
       <span
         title={formatTierLabel(tier)}
-        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)] whitespace-nowrap"
+        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13.5px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)] whitespace-nowrap"
       >
         {label}
       </span>
@@ -68,7 +68,7 @@ function TierPill({ tier }) {
   return (
     <span
       title={formatTierLabel(tier || "TIER_3")}
-      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border bg-[var(--bg-elevated)] border-[var(--border-strong)] text-[var(--text-secondary)] whitespace-nowrap"
+      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13.5px] font-medium border bg-[var(--bg-elevated)] border-[var(--border-strong)] text-[var(--text-secondary)] whitespace-nowrap"
     >
       {label}
     </span>
@@ -80,7 +80,7 @@ function StatusDotPill({ status }) {
   if (status === "Approved" || status === "Verified") dotColor = "var(--dot-sage)";
   else if (status === "Rejected" || status === "Outdated") dotColor = "var(--dot-rose)";
   return (
-    <span className="status-pill text-[12.5px]">
+    <span className="status-pill text-[13.5px]">
       <span
         aria-hidden="true"
         className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -322,7 +322,7 @@ export default function VerificationQueue() {
       title="Verification Queue"
       requiredRole="admin"
       headerActions={
-        <span className="inline-flex items-center font-mono-data text-[13.5px] text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-4 py-2 whitespace-nowrap">
+        <span className="inline-flex items-center font-mono-data text-[14px] text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-4 py-2 whitespace-nowrap">
           {totalPending} Pending
         </span>
       }
@@ -400,7 +400,7 @@ export default function VerificationQueue() {
               >
                 <span>{t.label}</span>
                 <span
-                  className={`font-mono-data text-[12.5px] px-2 py-0.5 rounded-full ${
+                  className={`font-mono-data text-[13.5px] px-2 py-0.5 rounded-full ${
                     active
                       ? "bg-[var(--brand-primary-fg)]/15 text-[var(--brand-primary-fg)]"
                       : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"
@@ -422,7 +422,7 @@ export default function VerificationQueue() {
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`px-3.5 py-1.5 rounded-lg text-[13.5px] font-medium transition-colors whitespace-nowrap ${
+              className={`px-3.5 py-1.5 rounded-lg text-[14px] font-medium transition-colors whitespace-nowrap ${
                 statusFilter === st
                   ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -443,7 +443,7 @@ export default function VerificationQueue() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search student, USN, branch, company, skill..."
-            className="inst-input py-2 pl-10 pr-3.5 text-[14px] rounded-xl"
+            className="inst-input py-2 pl-10 pr-3.5 text-[14.5px] rounded-xl"
           />
         </div>
       </div>
@@ -470,17 +470,17 @@ export default function VerificationQueue() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)]">
+                      <h3 className="font-serif-display text-[21px] font-medium leading-[1.25] text-[var(--text-primary)]">
                         {r.Student_Name}
                       </h3>
                       <StatusDotPill status={r.Status} />
                     </div>
 
-                    <div className="mt-0.5 text-[13.5px] text-[var(--text-muted)] font-mono-data">
+                    <div className="mt-0.5 text-[14px] text-[var(--text-muted)] font-mono-data">
                       {r.USN} · {r.Branch}
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[14px] text-[var(--text-secondary)]">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[14.5px] text-[var(--text-secondary)]">
                       <span className="inline-flex items-center gap-1.5">
                         <GraduationCap className="w-4 h-4 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                         <span className="font-mono-data">
@@ -510,7 +510,7 @@ export default function VerificationQueue() {
                       {r.Created_At && (
                         <span className="inline-flex items-center gap-1.5">
                           <Calendar className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
-                          <span className="font-mono-data text-[13.5px]">
+                          <span className="font-mono-data text-[14px]">
                             {formatDisplayDate(r.Created_At)}
                           </span>
                         </span>
@@ -519,14 +519,14 @@ export default function VerificationQueue() {
 
                     {(r.Admin_Remarks || r.Reviewed_By_Name || r.Reviewed_At) && (
                       <div
-                        className={`mt-2.5 text-[13px] text-[var(--text-secondary)] space-y-1 ${
+                        className={`mt-2.5 text-[13.5px] text-[var(--text-secondary)] space-y-1 ${
                           r.Status === "Rejected"
                             ? "border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg"
                             : "inline-flex items-start gap-1.5"
                         }`}
                       >
                         {r.Status === "Rejected" && (r.Reviewed_By_Name || r.Reviewed_At) && (
-                          <div className="text-[12px] text-[var(--text-muted)] font-mono-data">
+                          <div className="text-[12.5px] text-[var(--text-muted)] font-mono-data">
                             {r.Reviewed_By_Name ? `Reviewed by ${r.Reviewed_By_Name}` : "Reviewed"}
                             {r.Reviewed_At ? ` · ${formatDisplayDate(r.Reviewed_At)}` : ""}
                           </div>
@@ -552,7 +552,7 @@ export default function VerificationQueue() {
                         .downloadAcademicProof(r.Request_ID, `proof_${r.Request_ID}.pdf`)
                         .catch((err) => setBanner({ type: "error", message: err.message }))
                     }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] transition-colors"
                   >
                     <FileDown className="w-3.5 h-3.5 text-[var(--text-secondary)]" strokeWidth={1.75} />
                     Proof
@@ -571,7 +571,7 @@ export default function VerificationQueue() {
                             "Verified against marksheet PDF."
                           )
                         }
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-[13.5px] font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-[14px] font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
                       >
                         <Check className="w-3.5 h-3.5" strokeWidth={2} />
                         Approve
@@ -582,7 +582,7 @@ export default function VerificationQueue() {
                         onClick={() =>
                           openRejectModal("academics", r.Request_ID, `${r.Student_Name} (${r.USN})`)
                         }
-                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
+                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
                       >
                         Reject
                       </button>
@@ -595,7 +595,7 @@ export default function VerificationQueue() {
                       onClick={() =>
                         openOverrideModal("academics", r.Request_ID, "Approved", `${r.Student_Name} (${r.USN})`)
                       }
-                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-50"
+                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-50"
                     >
                       Re-approve (Override)
                     </button>
@@ -607,7 +607,7 @@ export default function VerificationQueue() {
                       onClick={() =>
                         openOverrideModal("academics", r.Request_ID, "Rejected", `${r.Student_Name} (${r.USN})`)
                       }
-                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
+                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
                     >
                       Revert / Reject (Override)
                     </button>
@@ -640,17 +640,17 @@ export default function VerificationQueue() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)]">
+                        <h3 className="font-serif-display text-[21px] font-medium leading-[1.25] text-[var(--text-primary)]">
                           {r.Label}
                         </h3>
                         <StatusDotPill status={r.Verification_Status} />
                         {r.is_outdated && <StatusDotPill status="Outdated" />}
                       </div>
 
-                      <div className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
+                      <div className="mt-0.5 text-[14.5px] text-[var(--text-secondary)]">
                         <span>{r.Student_Name}</span>
                         <span className="mx-1.5 text-[var(--text-muted)]">·</span>
-                        <span className="font-mono-data text-[13.5px] text-[var(--text-muted)]">
+                        <span className="font-mono-data text-[14px] text-[var(--text-muted)]">
                           {r.USN} · {r.Branch}
                         </span>
                       </div>
@@ -660,13 +660,13 @@ export default function VerificationQueue() {
                           visibleSkills.map((skill, idx) => (
                             <span
                               key={`${skill}-${idx}`}
-                              className="px-2.5 py-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13px] text-[var(--text-primary)]"
+                              className="px-2.5 py-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] text-[var(--text-primary)]"
                             >
                               {skill}
                             </span>
                           ))
                         ) : (
-                          <span className="text-[13px] text-[var(--text-muted)]">
+                          <span className="text-[13.5px] text-[var(--text-muted)]">
                             No skills extracted
                           </span>
                         )}
@@ -679,7 +679,7 @@ export default function VerificationQueue() {
                                 [r.Resume_ID]: !prev[r.Resume_ID],
                               }))
                             }
-                            className="px-2.5 py-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                            className="px-2.5 py-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                           >
                             {isExpanded ? "Show less" : `+${extraCount} more`}
                           </button>
@@ -688,14 +688,14 @@ export default function VerificationQueue() {
 
                       {(r.Admin_Remarks || r.Reviewed_By_Name || r.Verified_At) && (
                         <div
-                          className={`mt-2.5 text-[13px] text-[var(--text-secondary)] space-y-1 ${
+                          className={`mt-2.5 text-[13.5px] text-[var(--text-secondary)] space-y-1 ${
                             r.Verification_Status === "Rejected"
                               ? "border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg"
                               : "inline-flex items-start gap-1.5"
                           }`}
                         >
                           {r.Verification_Status === "Rejected" && (r.Reviewed_By_Name || r.Verified_At) && (
-                            <div className="text-[12px] text-[var(--text-muted)] font-mono-data">
+                            <div className="text-[12.5px] text-[var(--text-muted)] font-mono-data">
                               {r.Reviewed_By_Name ? `Reviewed by ${r.Reviewed_By_Name}` : "Reviewed"}
                               {r.Verified_At ? ` · ${formatDisplayDate(r.Verified_At)}` : ""}
                             </div>
@@ -721,7 +721,7 @@ export default function VerificationQueue() {
                           .downloadVaultResume(r.Student_ID, r.Resume_ID, `${r.Label}.pdf`)
                           .catch((err) => setBanner({ type: "error", message: err.message }))
                       }
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] transition-colors"
                     >
                       <FileDown className="w-3.5 h-3.5 text-[var(--text-secondary)]" strokeWidth={1.75} />
                       PDF
@@ -735,7 +735,7 @@ export default function VerificationQueue() {
                           onClick={() =>
                             handleDecision("resumes", r.Resume_ID, "Verified", "Verified by TPO.")
                           }
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-[13.5px] font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-[14px] font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
                         >
                           <Check className="w-3.5 h-3.5" strokeWidth={2} />
                           Verify
@@ -746,7 +746,7 @@ export default function VerificationQueue() {
                           onClick={() =>
                             openRejectModal("resumes", r.Resume_ID, `${r.Label} (${r.USN})`)
                           }
-                          className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
+                          className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
                         >
                           Reject
                         </button>
@@ -759,7 +759,7 @@ export default function VerificationQueue() {
                         onClick={() =>
                           openOverrideModal("resumes", r.Resume_ID, "Verified", `${r.Label} (${r.USN})`)
                         }
-                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-50"
+                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-50"
                       >
                         Re-approve (Override)
                       </button>
@@ -771,7 +771,7 @@ export default function VerificationQueue() {
                         onClick={() =>
                           openOverrideModal("resumes", r.Resume_ID, "Rejected", `${r.Label} (${r.USN})`)
                         }
-                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
+                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
                       >
                         Revert / Reject (Override)
                       </button>
@@ -798,7 +798,7 @@ export default function VerificationQueue() {
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)]">
+                    <h3 className="font-serif-display text-[21px] font-medium leading-[1.25] text-[var(--text-primary)]">
                       {o.Role}
                     </h3>
                     <TierPill tier={o.Placement_Tier} />
@@ -811,12 +811,12 @@ export default function VerificationQueue() {
                     </span>
                     <span className="mx-1.5 text-[var(--text-muted)]">·</span>
                     <span>{o.Student_Name}</span>
-                    <span className="ml-1.5 font-mono-data text-[13px] text-[var(--text-muted)]">
+                    <span className="ml-1.5 font-mono-data text-[13.5px] text-[var(--text-muted)]">
                       ({o.USN} · {o.Branch})
                     </span>
                   </div>
 
-                  <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13.5px] text-[var(--text-secondary)]">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] text-[var(--text-secondary)]">
                     {o.Offer_Type && <span>{o.Offer_Type}</span>}
                     {o.Created_At && (
                       <span className="inline-flex items-center gap-1.5">
@@ -828,14 +828,14 @@ export default function VerificationQueue() {
 
                   {(o.Admin_Remarks || o.Reviewed_By_Name || o.Reviewed_At) && (
                     <div
-                      className={`mt-2.5 text-[13px] text-[var(--text-secondary)] space-y-1 ${
+                      className={`mt-2.5 text-[13.5px] text-[var(--text-secondary)] space-y-1 ${
                         o.Status === "Rejected"
                           ? "border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg"
                           : "inline-flex items-start gap-1.5"
                       }`}
                     >
                       {o.Status === "Rejected" && (o.Reviewed_By_Name || o.Reviewed_At) && (
-                        <div className="text-[12px] text-[var(--text-muted)] font-mono-data">
+                        <div className="text-[12.5px] text-[var(--text-muted)] font-mono-data">
                           {o.Reviewed_By_Name ? `Reviewed by ${o.Reviewed_By_Name}` : "Reviewed"}
                           {o.Reviewed_At ? ` · ${formatDisplayDate(o.Reviewed_At)}` : ""}
                         </div>
@@ -866,7 +866,7 @@ export default function VerificationQueue() {
                         .downloadOfferLetter(o.Offer_ID, `offer_${o.Offer_ID}.pdf`)
                         .catch((err) => setBanner({ type: "error", message: err.message }))
                     }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] transition-colors"
                   >
                     <FileDown className="w-3.5 h-3.5 text-[var(--text-secondary)]" strokeWidth={1.75} />
                     Letter
@@ -885,7 +885,7 @@ export default function VerificationQueue() {
                             "Verified against offer letter PDF."
                           )
                         }
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-[13.5px] font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-[14px] font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
                       >
                         <Check className="w-3.5 h-3.5" strokeWidth={2} />
                         Approve
@@ -896,7 +896,7 @@ export default function VerificationQueue() {
                         onClick={() =>
                           openRejectModal("offers", o.Offer_ID, `${o.Company_Name} (${o.USN})`)
                         }
-                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
+                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
                       >
                         Reject
                       </button>
@@ -909,7 +909,7 @@ export default function VerificationQueue() {
                       onClick={() =>
                         openOverrideModal("offers", o.Offer_ID, "Approved", `${o.Company_Name} (${o.USN})`)
                       }
-                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-50"
+                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-50"
                     >
                       Re-approve (Override)
                     </button>
@@ -921,7 +921,7 @@ export default function VerificationQueue() {
                       onClick={() =>
                         openOverrideModal("offers", o.Offer_ID, "Rejected", `${o.Company_Name} (${o.USN})`)
                       }
-                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
+                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
                     >
                       Revert / Reject (Override)
                     </button>
@@ -956,7 +956,7 @@ export default function VerificationQueue() {
           className="space-y-4"
         >
           <div>
-            <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
               {decisionModal && decisionModal.override ? "Override Remarks (Required)" : "Rejection Reason"}
             </label>
             <textarea
@@ -973,7 +973,7 @@ export default function VerificationQueue() {
               type="button"
               disabled={processing}
               onClick={() => setDecisionModal(null)}
-              className="inst-btn-secondary px-5 py-2 text-[14px]"
+              className="inst-btn-secondary px-5 py-2 text-[14.5px]"
             >
               Cancel
             </button>
@@ -982,8 +982,8 @@ export default function VerificationQueue() {
               disabled={processing}
               className={
                 decisionModal && !decisionModal.danger
-                  ? "inst-btn-primary px-5 py-2 text-[14px]"
-                  : "inst-btn-danger rounded-full px-5 py-2 text-[14px]"
+                  ? "inst-btn-primary px-5 py-2 text-[14.5px]"
+                  : "inst-btn-danger rounded-full px-5 py-2 text-[14.5px]"
               }
             >
               {processing ? "Submitting..." : decisionModal ? decisionModal.ctaLabel : "Confirm"}

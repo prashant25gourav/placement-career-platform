@@ -37,7 +37,7 @@ function getAdminInitials(name) {
 }
 
 const LABEL_CLS =
-  "block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
+  "block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
 
 export default function ManageAdmins() {
   const toast = useToast();
@@ -326,7 +326,7 @@ export default function ManageAdmins() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search name, email, role, or branch..."
-            className="inst-input py-2 pl-10 pr-3.5 text-[14px] rounded-xl"
+            className="inst-input py-2 pl-10 pr-3.5 text-[14.5px] rounded-xl"
           />
         </div>
 
@@ -334,7 +334,7 @@ export default function ManageAdmins() {
           aria-label="Filter by department"
           value={deptFilter}
           onChange={(e) => setDeptFilter(e.target.value)}
-          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
         >
           <option value="all">All Departments</option>
           {departments.map((d) => (
@@ -348,7 +348,7 @@ export default function ManageAdmins() {
           aria-label="Sort admins"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
         >
           <option value="name_asc">Name: A → Z</option>
           <option value="dept_asc">Department: A → Z</option>
@@ -373,7 +373,7 @@ export default function ManageAdmins() {
                   setSearchQuery("");
                   setDeptFilter("all");
                 }}
-                className="inst-btn-secondary py-1.5 px-4 text-[13.5px]"
+                className="inst-btn-secondary py-1.5 px-4 text-[14px]"
               >
                 Reset Filters
               </button>
@@ -413,18 +413,18 @@ export default function ManageAdmins() {
                         <div className="flex flex-wrap items-center gap-2">
                           <h3
                             title={adm.Name}
-                            className="font-serif-display text-[20px] font-medium leading-[1.2] text-[var(--text-primary)] truncate"
+                            className="font-serif-display text-[21px] font-medium leading-[1.2] text-[var(--text-primary)] truncate"
                           >
                             {adm.Name}
                           </h3>
                           {isSelf && (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)] whitespace-nowrap">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)] whitespace-nowrap">
                               You
                             </span>
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="status-pill text-[12px]">
+                          <span className="status-pill text-[12.5px]">
                             <span
                               aria-hidden="true"
                               className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -447,7 +447,7 @@ export default function ManageAdmins() {
                           {branchesList.map((b) => (
                             <span
                               key={b}
-                              className="px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[12px] text-[var(--text-secondary)]"
+                              className="px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[12.5px] text-[var(--text-secondary)]"
                             >
                               {b}
                             </span>
@@ -485,15 +485,15 @@ export default function ManageAdmins() {
                   </div>
 
                   {/* Footer / Metadata Row */}
-                  <div className="pt-3.5 border-t border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3 text-[13.5px] text-[var(--text-secondary)]">
+                  <div className="pt-3.5 border-t border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3 text-[14px] text-[var(--text-secondary)]">
                     <a
                       href={`mailto:${adm.Email}`}
-                      className="inline-flex items-center gap-1.5 font-mono-data text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline min-w-0"
+                      className="inline-flex items-center gap-1.5 font-mono-data text-[13.5px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline min-w-0"
                     >
                       <Mail className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                       <span className="truncate">{adm.Email}</span>
                     </a>
-                    <span className="text-[12.5px] text-[var(--text-muted)]">
+                    <span className="text-[13.5px] text-[var(--text-muted)]">
                       Dept: {adm.Dept || "TPO"}
                     </span>
                   </div>
@@ -514,7 +514,7 @@ export default function ManageAdmins() {
       >
         <form onSubmit={handleCreate} className="space-y-4">
           {formError && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] border-l-2 border-l-[var(--dot-rose)] text-[14px] text-[var(--text-primary)] flex items-center gap-2">
+            <div className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] border-l-2 border-l-[var(--dot-rose)] text-[14.5px] text-[var(--text-primary)] flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-[var(--dot-rose)]" strokeWidth={1.75} />
               <span>{formError}</span>
             </div>
@@ -560,7 +560,7 @@ export default function ManageAdmins() {
           </div>
 
           <div>
-            <span className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5">
+            <span className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5">
               Assigned Branches
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -571,7 +571,7 @@ export default function ManageAdmins() {
                     key={b}
                     type="button"
                     onClick={() => toggleCreateBranch(b)}
-                    className={`px-3 py-1 rounded-full text-[13px] font-medium border transition-colors ${
+                    className={`px-3 py-1 rounded-full text-[13.5px] font-medium border transition-colors ${
                       active
                         ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]"
                         : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)]"
@@ -597,7 +597,7 @@ export default function ManageAdmins() {
               placeholder="Minimum 8 characters"
               className="inst-input bg-[var(--bg-elevated)]"
             />
-            <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+            <p className="mt-1 text-[12.5px] text-[var(--text-muted)]">
               Use 8–128 characters.
             </p>
           </div>
@@ -606,14 +606,14 @@ export default function ManageAdmins() {
               type="button"
               disabled={saving}
               onClick={() => setModalOpen(false)}
-              className="inst-btn-secondary px-5 py-2 text-[14px]"
+              className="inst-btn-secondary px-5 py-2 text-[14.5px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inst-btn-primary px-5 py-2 text-[14px]"
+              className="inst-btn-primary px-5 py-2 text-[14.5px]"
             >
               {saving ? "Provisioning..." : "Provision Coordinator"}
             </button>
@@ -631,7 +631,7 @@ export default function ManageAdmins() {
       >
         <form onSubmit={handleSaveBranches} className="space-y-4">
           {formError && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] border-l-2 border-l-[var(--dot-rose)] text-[14px] text-[var(--text-primary)] flex items-center gap-2">
+            <div className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] border-l-2 border-l-[var(--dot-rose)] text-[14.5px] text-[var(--text-primary)] flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-[var(--dot-rose)]" strokeWidth={1.75} />
               <span>{formError}</span>
             </div>
@@ -645,7 +645,7 @@ export default function ManageAdmins() {
                   key={b}
                   type="button"
                   onClick={() => toggleEditBranch(b)}
-                  className={`px-3.5 py-1.5 rounded-full text-[13.5px] font-medium border transition-colors ${
+                  className={`px-3.5 py-1.5 rounded-full text-[14px] font-medium border transition-colors ${
                     active
                       ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]"
                       : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)]"
@@ -662,14 +662,14 @@ export default function ManageAdmins() {
               type="button"
               disabled={saving}
               onClick={() => setEditTarget(null)}
-              className="inst-btn-secondary px-5 py-2 text-[14px]"
+              className="inst-btn-secondary px-5 py-2 text-[14.5px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inst-btn-primary px-5 py-2 text-[14px]"
+              className="inst-btn-primary px-5 py-2 text-[14.5px]"
             >
               {saving ? "Saving..." : "Save Branches"}
             </button>

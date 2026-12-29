@@ -33,7 +33,7 @@ function formatWebsiteLabel(url) {
 }
 
 const LABEL_CLS =
-  "block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
+  "block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
 
 export default function CompanyDirectory() {
   const [companies, setCompanies] = useState([]);
@@ -261,7 +261,7 @@ export default function CompanyDirectory() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search company, industry, location, HR email..."
-            className="inst-input py-2 pl-10 pr-3.5 text-[14px] rounded-xl"
+            className="inst-input py-2 pl-10 pr-3.5 text-[14.5px] rounded-xl"
           />
         </div>
 
@@ -269,7 +269,7 @@ export default function CompanyDirectory() {
           aria-label="Filter by industry"
           value={industryFilter}
           onChange={(e) => setIndustryFilter(e.target.value)}
-          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
         >
           <option value="all">All Industries</option>
           {industries.map((ind) => (
@@ -283,7 +283,7 @@ export default function CompanyDirectory() {
           aria-label="Filter by location"
           value={locationFilter}
           onChange={(e) => setLocationFilter(e.target.value)}
-          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
         >
           <option value="all">All Locations</option>
           {locations.map((loc) => (
@@ -297,7 +297,7 @@ export default function CompanyDirectory() {
           aria-label="Sort companies"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
         >
           <option value="name_asc">Name: A → Z</option>
           <option value="name_desc">Name: Z → A</option>
@@ -321,7 +321,7 @@ export default function CompanyDirectory() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inst-btn-secondary py-1.5 px-4 text-[13.5px]"
+                className="inst-btn-secondary py-1.5 px-4 text-[14px]"
               >
                 Reset Filters
               </button>
@@ -350,7 +350,7 @@ export default function CompanyDirectory() {
                           {c.Company_Name}
                         </h3>
                         {c.Industry && (
-                          <span className="inline-flex items-center bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-full px-3 py-0.5 text-[12.5px] text-[var(--text-secondary)]">
+                          <span className="inline-flex items-center bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-full px-3 py-0.5 text-[13.5px] text-[var(--text-secondary)]">
                             {c.Industry}
                           </span>
                         )}
@@ -369,7 +369,7 @@ export default function CompanyDirectory() {
                   </div>
 
                   {/* Metadata Row */}
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13.5px] text-[var(--text-secondary)]">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] text-[var(--text-secondary)]">
                     <span className="inline-flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                       <span>{c.Location || "-"}</span>
@@ -378,7 +378,7 @@ export default function CompanyDirectory() {
                     {c.HR_Email ? (
                       <a
                         href={`mailto:${c.HR_Email}`}
-                        className="inline-flex items-center gap-1.5 font-mono-data text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline min-w-0"
+                        className="inline-flex items-center gap-1.5 font-mono-data text-[13.5px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline min-w-0"
                       >
                         <Mail className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                         <span className="truncate">{c.HR_Email}</span>
@@ -398,7 +398,7 @@ export default function CompanyDirectory() {
                         href={c.Website}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13px] text-[var(--text-primary)] transition-colors min-w-0 max-w-full"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13.5px] text-[var(--text-primary)] transition-colors min-w-0 max-w-full"
                       >
                         <Globe className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" strokeWidth={1.75} />
                         <span className="truncate" title={websiteLabel}>
@@ -407,7 +407,7 @@ export default function CompanyDirectory() {
                         <ExternalLink className="w-3 h-3 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                       </a>
                     ) : (
-                      <span className="text-[13px] text-[var(--text-muted)]">
+                      <span className="text-[13.5px] text-[var(--text-muted)]">
                         No website listed
                       </span>
                     )}
@@ -485,14 +485,14 @@ export default function CompanyDirectory() {
               type="button"
               disabled={saving}
               onClick={() => setModalOpen(false)}
-              className="inst-btn-secondary px-5 py-2 text-[14px]"
+              className="inst-btn-secondary px-5 py-2 text-[14.5px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inst-btn-primary px-5 py-2 text-[14px]"
+              className="inst-btn-primary px-5 py-2 text-[14.5px]"
             >
               {saving ? "Saving..." : "Register Company"}
             </button>

@@ -178,7 +178,7 @@ export default function Layout({
       : roleBadgeLabel;
 
   const pillClass = (isActive) =>
-    `inline-flex items-center gap-2 whitespace-nowrap rounded-full px-3.5 xl:px-5 py-2.5 text-[14.5px] xl:text-[15.5px] font-medium transition-colors ${
+    `inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-full px-3 xl:px-4 2xl:px-5 py-2.5 text-[14px] xl:text-[14.5px] 2xl:text-[15.5px] font-medium transition-colors ${
       isActive
         ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] shadow-sm"
         : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
@@ -204,11 +204,11 @@ export default function Layout({
               RNS Institute of Technology
             </div>
             <div className="flex items-center gap-2 mt-0.5">
-              <span className="text-[13px] text-[var(--text-muted)] leading-tight tracking-[0.015em]">
+              <span className="text-[13.5px] text-[var(--text-muted)] leading-tight tracking-[0.015em]">
                 Placement Portal
               </span>
               {isAdmin ? (
-                <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[12px] font-medium text-[var(--text-secondary)] leading-none whitespace-nowrap">
+                <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[12.5px] font-medium text-[var(--text-secondary)] leading-none whitespace-nowrap">
                   <span
                     aria-hidden="true"
                     className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -219,7 +219,7 @@ export default function Layout({
                   {roleBadgeLabel}
                 </span>
               ) : (
-                <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[12px] font-medium text-[var(--text-secondary)] leading-none whitespace-nowrap">
+                <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[12.5px] font-medium text-[var(--text-secondary)] leading-none whitespace-nowrap">
                   <span
                     aria-hidden="true"
                     className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -283,7 +283,7 @@ export default function Layout({
                           to={item.to}
                           role="menuitem"
                           className={({ isActive }) =>
-                            `flex items-center gap-2.5 px-3 py-2 text-[14px] rounded-lg transition-colors ${
+                            `flex items-center gap-2.5 px-3 py-2 text-[14.5px] rounded-lg transition-colors ${
                               isActive
                                 ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] font-medium"
                                 : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
@@ -333,7 +333,7 @@ export default function Layout({
               >
                 <Bell className="w-[18px] h-[18px]" strokeWidth={1.75} />
                 {unreadCount > 0 && (
-                  <span className="font-mono-data absolute -top-0.5 -right-0.5 min-w-[20px] h-[20px] px-1 rounded-full bg-[var(--brand-terracotta)] text-[#FAF9F5] text-[12px] font-semibold flex items-center justify-center">
+                  <span className="font-mono-data absolute -top-0.5 -right-0.5 min-w-[20px] h-[20px] px-1 rounded-full bg-[var(--brand-terracotta)] text-[#FAF9F5] text-[12.5px] font-semibold flex items-center justify-center">
                     {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
                 )}
@@ -343,10 +343,10 @@ export default function Layout({
                 <div className="fixed left-4 right-4 top-[92px] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-3 sm:w-[400px] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl overflow-hidden z-40">
                   <div className="px-4 pt-4 pb-3 border-b border-[var(--border-default)] space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="font-serif-display text-[20px] font-medium text-[var(--text-primary)]">
+                      <span className="font-serif-display text-[21px] font-medium text-[var(--text-primary)]">
                         Notifications
                       </span>
-                      <span className="font-mono-data text-[13px] text-[var(--text-muted)]">
+                      <span className="font-mono-data text-[13.5px] text-[var(--text-muted)]">
                         {unreadCount} unread
                       </span>
                     </div>
@@ -359,14 +359,14 @@ export default function Layout({
                           key={tab.id}
                           type="button"
                           onClick={() => setNotifFilter(tab.id)}
-                          className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[13px] font-medium transition-colors ${
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[13.5px] font-medium transition-colors ${
                             notifFilter === tab.id
                               ? "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-strong)]"
                               : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                           }`}
                         >
                           {tab.label}
-                          <span className="font-mono-data text-[12px] text-[var(--text-muted)]">
+                          <span className="font-mono-data text-[12.5px] text-[var(--text-muted)]">
                             {tab.count}
                           </span>
                         </button>
@@ -375,7 +375,7 @@ export default function Layout({
                   </div>
                   <div className="max-h-[380px] overflow-y-auto divide-y divide-[var(--border-default)]">
                     {visibleNotifications.length === 0 ? (
-                      <div className="px-4 py-10 text-center text-[14px] text-[var(--text-muted)]">
+                      <div className="px-4 py-10 text-center text-[14.5px] text-[var(--text-muted)]">
                         {notifFilter === "unread"
                           ? "All notifications have been read."
                           : "No notifications recorded."}
@@ -397,19 +397,19 @@ export default function Layout({
                                     className="w-2 h-2 rounded-full bg-[var(--brand-terracotta)] shrink-0"
                                   />
                                 )}
-                                <span className="text-[14px] font-medium text-[var(--text-primary)] truncate">
+                                <span className="text-[14.5px] font-medium text-[var(--text-primary)] truncate">
                                   {n.Title}
                                 </span>
                               </div>
                               <div className="flex items-center gap-2 mb-1.5">
-                                <span className="badge-base badge-neutral text-[12px] py-0.5 px-2.5">
+                                <span className="badge-base badge-neutral text-[12.5px] py-0.5 px-2.5">
                                   {n.Category}
                                 </span>
-                                <span className="font-mono-data text-[12.5px] text-[var(--text-muted)]">
+                                <span className="font-mono-data text-[13.5px] text-[var(--text-muted)]">
                                   {formatNotifTime(n.Created_At)}
                                 </span>
                               </div>
-                              <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
+                              <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">
                                 {n.Message}
                               </p>
                             </div>
@@ -446,7 +446,7 @@ export default function Layout({
                 aria-expanded={userMenuOpen}
                 aria-haspopup="menu"
               >
-                <div className="w-8 h-8 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] text-[13px] font-medium flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] text-[13.5px] font-medium flex items-center justify-center shrink-0">
                   {getInitials(displayName)}
                 </div>
                 <span
@@ -464,7 +464,7 @@ export default function Layout({
                   className="absolute right-0 mt-2.5 w-[220px] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl p-1.5 z-40"
                 >
                   <div className="px-3 py-2 border-b border-[var(--border-default)] mb-1">
-                    <div className="text-[14px] font-medium text-[var(--text-primary)] truncate" title={displayName}>
+                    <div className="text-[14.5px] font-medium text-[var(--text-primary)] truncate" title={displayName}>
                       {displayName}
                     </div>
                     <div className="font-mono-data text-xs text-[var(--text-muted)]">
@@ -479,7 +479,7 @@ export default function Layout({
                         setUserMenuOpen(false);
                         navigate("/student/profile");
                       }}
-                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[14px] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] rounded-lg"
+                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[14.5px] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] rounded-lg"
                     >
                       <User className="w-4 h-4 text-[var(--text-secondary)]" strokeWidth={1.75} />
                       Profile
@@ -489,7 +489,7 @@ export default function Layout({
                     type="button"
                     role="menuitem"
                     onClick={handleLogout}
-                    className="flex items-center gap-2.5 w-full px-3 py-2 text-[14px] text-[var(--danger-text)] hover:bg-[var(--danger-bg)] rounded-lg"
+                    className="flex items-center gap-2.5 w-full px-3 py-2 text-[14.5px] text-[var(--danger-text)] hover:bg-[var(--danger-bg)] rounded-lg"
                   >
                     <LogOut className="w-4 h-4" strokeWidth={1.75} />
                     Sign Out
@@ -545,13 +545,13 @@ export default function Layout({
             </div>
             <div className="pt-3 border-t border-[var(--border-default)] flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[14px] font-medium text-[var(--text-primary)] truncate">{displayName}</div>
+                <div className="text-[14.5px] font-medium text-[var(--text-primary)] truncate">{displayName}</div>
                 <div className="font-mono-data text-xs text-[var(--text-muted)]">{displayMeta}</div>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inst-btn-danger py-2 px-4 text-[14px] shrink-0"
+                className="inst-btn-danger py-2 px-4 text-[14.5px] shrink-0"
               >
                 <LogOut className="w-4 h-4" strokeWidth={1.75} />
                 Sign Out

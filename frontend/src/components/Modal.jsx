@@ -57,7 +57,7 @@ export default function Modal({
             <h3
               id={titleId}
               title={typeof title === "string" ? title : undefined}
-              className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)] truncate"
+              className="font-serif-display text-[21px] font-medium leading-[1.25] text-[var(--text-primary)] truncate"
             >
               {title}
             </h3>

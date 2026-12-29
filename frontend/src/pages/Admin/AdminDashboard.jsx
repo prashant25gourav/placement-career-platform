@@ -273,7 +273,7 @@ export default function AdminDashboard() {
             aria-label="Report type"
             value={exportType}
             onChange={(e) => setExportType(e.target.value)}
-            className="inst-input w-auto py-2 pl-4 pr-8 text-[14px] rounded-full bg-[var(--bg-surface)] border-[var(--border-strong)]"
+            className="inst-input w-auto py-2 pl-4 pr-8 text-[14.5px] rounded-full bg-[var(--bg-surface)] border-[var(--border-strong)]"
           >
             <option value="applications">Applications Report</option>
             <option value="placements">Selected Placements</option>
@@ -283,7 +283,7 @@ export default function AdminDashboard() {
             type="button"
             disabled={exporting === "csv"}
             onClick={() => handleExport("csv")}
-            className="inline-flex items-center gap-2 bg-[var(--bg-surface)] border border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] rounded-full px-4 py-2 text-[14px] font-medium transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 bg-[var(--bg-surface)] border border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] rounded-full px-4 py-2 text-[14.5px] font-medium transition-colors disabled:opacity-50"
           >
             <Download className="w-4 h-4 text-[var(--text-secondary)]" strokeWidth={1.75} />
             {exporting === "csv" ? "Exporting..." : "CSV"}
@@ -292,7 +292,7 @@ export default function AdminDashboard() {
             type="button"
             disabled={exporting === "pdf"}
             onClick={() => handleExport("pdf")}
-            className="inst-btn-primary px-4 py-2 text-[14px]"
+            className="inst-btn-primary px-4 py-2 text-[14.5px]"
           >
             <Download className="w-4 h-4" strokeWidth={1.75} />
             {exporting === "pdf" ? "Exporting..." : "PDF"}
@@ -320,7 +320,7 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => loadDashboard(true)}
-              className="px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+              className="px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
             >
               Retry
             </button>
@@ -362,7 +362,7 @@ export default function AdminDashboard() {
                   {card.value}
                 </span>
                 <span
-                  className={`text-[13.5px] text-[var(--text-muted)] whitespace-nowrap ${
+                  className={`text-[14px] text-[var(--text-muted)] whitespace-nowrap ${
                     card.monoMeta ? "font-mono-data" : ""
                   }`}
                 >
@@ -430,7 +430,7 @@ export default function AdminDashboard() {
                     key={opt.id}
                     type="button"
                     onClick={() => setCompanyScope(opt.id)}
-                    className={`px-3 py-1 rounded-full text-[12.5px] font-medium transition-colors ${
+                    className={`px-3 py-1 rounded-full text-[13.5px] font-medium transition-colors ${
                       companyScope === opt.id
                         ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
                         : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -544,7 +544,7 @@ export default function AdminDashboard() {
             aria-label="Select drive for funnel"
             value={selectedDriveId}
             onChange={(e) => setSelectedDriveId(e.target.value)}
-            className="inst-input py-2 text-[14px] mb-5"
+            className="inst-input py-2 text-[14.5px] mb-5"
           >
             {drives.length === 0 && <option value="">No drives available</option>}
             {drives.map((d) => (
@@ -561,9 +561,9 @@ export default function AdminDashboard() {
               const conv = idx > 0 && prevCount > 0 ? Math.round((st.count / prevCount) * 100) : null;
               return (
                 <div key={st.label}>
-                  <div className="flex items-center justify-between text-[14px] mb-1.5">
+                  <div className="flex items-center justify-between text-[14.5px] mb-1.5">
                     <span className="font-medium text-[var(--text-primary)]">{st.label}</span>
-                    <span className="font-mono-data text-[13.5px] text-[var(--text-secondary)]">
+                    <span className="font-mono-data text-[14px] text-[var(--text-secondary)]">
                       <span className="font-medium text-[var(--text-primary)]">{st.count}</span>
                       {conv !== null ? ` (${conv}%)` : ""}
                     </span>
@@ -579,7 +579,7 @@ export default function AdminDashboard() {
             })}
           </div>
 
-          <div className="mt-auto pt-4 border-t border-[var(--border-default)] flex items-center justify-between text-[14px]">
+          <div className="mt-auto pt-4 border-t border-[var(--border-default)] flex items-center justify-between text-[14.5px]">
             <span className="text-[var(--text-secondary)]">Overall Conversion</span>
             <span className="font-mono-data font-medium text-[var(--text-primary)]">
               {overallConv}%
@@ -604,7 +604,7 @@ export default function AdminDashboard() {
                       key={opt.id}
                       type="button"
                       onClick={() => setSkillScope(opt.id)}
-                      className={`px-3 py-1 rounded-full text-[12.5px] font-medium transition-colors ${
+                      className={`px-3 py-1 rounded-full text-[13.5px] font-medium transition-colors ${
                         skillScope === opt.id
                           ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
                           : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -624,7 +624,7 @@ export default function AdminDashboard() {
                     key={tab.id}
                     type="button"
                     onClick={() => setSkillView(tab.id)}
-                    className={`px-3.5 py-1 rounded-full text-[13px] font-medium transition-colors ${
+                    className={`px-3.5 py-1 rounded-full text-[13.5px] font-medium transition-colors ${
                       skillView === tab.id
                         ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
                         : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -734,26 +734,26 @@ export default function AdminDashboard() {
             })()
           ) : (
             <div className="flex-1 max-h-[300px] overflow-auto overscroll-y-contain border border-[var(--border-default)] rounded-xl">
-              <table className="w-full text-left border-collapse text-[14px]">
+              <table className="w-full text-left border-collapse text-[14.5px]">
                 <thead className="sticky top-0 bg-[var(--bg-elevated)] border-b border-[var(--border-default)]">
                   <tr>
-                    <th className="px-4 py-2.5 text-[13px] font-medium text-[var(--text-muted)]">Skill</th>
-                    <th className="px-4 py-2.5 text-[13px] font-medium text-[var(--text-muted)] text-right">Demand</th>
-                    <th className="px-4 py-2.5 text-[13px] font-medium text-[var(--text-muted)] text-right">Supply</th>
-                    <th className="px-4 py-2.5 text-[13px] font-medium text-[var(--text-muted)] text-right">Gap Score</th>
+                    <th className="px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-muted)]">Skill</th>
+                    <th className="px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-muted)] text-right">Demand</th>
+                    <th className="px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-muted)] text-right">Supply</th>
+                    <th className="px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-muted)] text-right">Gap Score</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-default)]">
                   {skillRadar.map((row) => (
                     <tr key={row.skill} className="hover:bg-[var(--bg-elevated)]/60">
                       <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">{row.skill}</td>
-                      <td className="px-4 py-2.5 text-right font-mono-data text-[13.5px] text-[var(--text-secondary)]">
+                      <td className="px-4 py-2.5 text-right font-mono-data text-[14px] text-[var(--text-secondary)]">
                         {row.demand_pct.toFixed(1)}% ({row.demand_count})
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono-data text-[13.5px] text-[var(--text-secondary)]">
+                      <td className="px-4 py-2.5 text-right font-mono-data text-[14px] text-[var(--text-secondary)]">
                         {row.supply_pct.toFixed(1)}% ({row.supply_count})
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono-data text-[13.5px] font-medium">
+                      <td className="px-4 py-2.5 text-right font-mono-data text-[14px] font-medium">
                         <span
                           style={{
                             color: row.gap_score > 0 ? "var(--brand-terracotta)" : "var(--dot-sage)",
@@ -779,7 +779,7 @@ export default function AdminDashboard() {
             <h2 className="font-serif-display text-[22px] font-medium leading-[1.25] text-[var(--text-primary)]">
               Automation Audit Feed
             </h2>
-            <span className="status-pill text-[13px]">
+            <span className="status-pill text-[13.5px]">
               <span
                 aria-hidden="true"
                 className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -792,20 +792,20 @@ export default function AdminDashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13px] text-[var(--text-secondary)]">
+            <span className="px-3 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13.5px] text-[var(--text-secondary)]">
               {summary ? summary.blocked_duplicates : 0} Duplicate
             </span>
-            <span className="px-3 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13px] text-[var(--text-secondary)]">
+            <span className="px-3 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13.5px] text-[var(--text-secondary)]">
               {summary ? summary.blocked_tier_policy : 0} Tier Policy
             </span>
-            <span className="px-3 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13px] text-[var(--text-secondary)]">
+            <span className="px-3 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13.5px] text-[var(--text-secondary)]">
               {summary ? summary.total_interviews_scheduled : 0} Slots
             </span>
             <select
               aria-label="Filter audit events"
               value={auditType}
               onChange={(e) => refreshAudit(e.target.value)}
-              className="inst-input w-full sm:w-auto py-1.5 pl-3.5 pr-8 text-[13.5px] rounded-full"
+              className="inst-input w-full sm:w-auto py-1.5 pl-3.5 pr-8 text-[14px] rounded-full"
             >
               {AUDIT_TYPES.map((t) => (
                 <option key={t || "ALL"} value={t}>
@@ -838,7 +838,7 @@ export default function AdminDashboard() {
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="status-pill text-[13px]">
+                        <span className="status-pill text-[13.5px]">
                           <span
                             aria-hidden="true"
                             className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -846,7 +846,7 @@ export default function AdminDashboard() {
                           />
                           <span>{meta.label}</span>
                         </span>
-                        <span className="text-[13.5px] text-[var(--text-muted)]">
+                        <span className="text-[14px] text-[var(--text-muted)]">
                           {actorLabel}
                         </span>
                       </div>
@@ -854,7 +854,7 @@ export default function AdminDashboard() {
                         {ev.summary}
                       </p>
                     </div>
-                    <span className="font-mono-data text-[13.5px] text-[var(--text-muted)] whitespace-nowrap shrink-0">
+                    <span className="font-mono-data text-[14px] text-[var(--text-muted)] whitespace-nowrap shrink-0">
                       {formatAuditTime(ev.timestamp)}
                     </span>
                   </div>

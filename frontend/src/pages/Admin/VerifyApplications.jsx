@@ -47,7 +47,7 @@ function TierPill({ tier }) {
     return (
       <span
         title={formatTierLabel(tier)}
-        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)] whitespace-nowrap"
+        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13.5px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)] whitespace-nowrap"
       >
         {label}
       </span>
@@ -56,7 +56,7 @@ function TierPill({ tier }) {
   return (
     <span
       title={formatTierLabel(tier || "TIER_3")}
-      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border bg-[var(--bg-elevated)] border-[var(--border-strong)] text-[var(--text-secondary)] whitespace-nowrap"
+      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13.5px] font-medium border bg-[var(--bg-elevated)] border-[var(--border-strong)] text-[var(--text-secondary)] whitespace-nowrap"
     >
       {label}
     </span>
@@ -71,7 +71,7 @@ function StageDotPill({ status }) {
   else if (status === "Rejected") dotColor = "var(--dot-rose)";
 
   return (
-    <span className="status-pill text-[12.5px]">
+    <span className="status-pill text-[13.5px]">
       <span
         aria-hidden="true"
         className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -245,7 +245,7 @@ export default function VerifyApplications() {
       title="Application Review"
       requiredRole="admin"
       headerActions={
-        <span className="inline-flex items-center font-mono-data text-[13.5px] text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-4 py-2 whitespace-nowrap">
+        <span className="inline-flex items-center font-mono-data text-[14px] text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-4 py-2 whitespace-nowrap">
           {filtered.length} {filtered.length === 1 ? "Application" : "Applications"}
         </span>
       }
@@ -314,7 +314,7 @@ export default function VerifyApplications() {
               key={tab.id}
               type="button"
               onClick={() => setStageFilter(tab.id)}
-              className={`px-3.5 py-1.5 rounded-lg text-[13.5px] font-medium transition-colors whitespace-nowrap ${
+              className={`px-3.5 py-1.5 rounded-lg text-[14px] font-medium transition-colors whitespace-nowrap ${
                 stageFilter === tab.id
                   ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -329,7 +329,7 @@ export default function VerifyApplications() {
           aria-label="Filter by drive"
           value={driveFilter}
           onChange={(e) => setDriveFilter(e.target.value)}
-          className="inst-input w-auto max-w-[260px] py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+          className="inst-input w-auto max-w-[260px] py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
         >
           <option value="">All Drives</option>
           {drives.map((d) => (
@@ -343,7 +343,7 @@ export default function VerifyApplications() {
           aria-label="Sort applications"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
         >
           <option value="match_cgpa">Match % &amp; CGPA</option>
           <option value="cgpa_desc">CGPA: High → Low</option>
@@ -360,7 +360,7 @@ export default function VerifyApplications() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search student, USN, company, role..."
-            className="inst-input py-2 pl-10 pr-3.5 text-[14px] rounded-xl"
+            className="inst-input py-2 pl-10 pr-3.5 text-[14.5px] rounded-xl"
           />
         </div>
       </div>
@@ -399,7 +399,7 @@ export default function VerifyApplications() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)]">
+                      <h3 className="font-serif-display text-[21px] font-medium leading-[1.25] text-[var(--text-primary)]">
                         {app.Student_Name}
                       </h3>
                       <StageDotPill status={app.Status} />
@@ -414,7 +414,7 @@ export default function VerifyApplications() {
                       <span>{app.Role}</span>
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13.5px] text-[var(--text-secondary)]">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[14px] text-[var(--text-secondary)]">
                       <span className="inline-flex items-center gap-1.5">
                         <Hash className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                         <span className="font-mono-data">{app.USN}</span>
@@ -464,7 +464,7 @@ export default function VerifyApplications() {
                               )
                               .catch((err) => setBanner({ type: "error", message: err.message }))
                           }
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13px] text-[var(--text-primary)] transition-colors"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13.5px] text-[var(--text-primary)] transition-colors"
                         >
                           <FileDown className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" strokeWidth={1.75} />
                           <span className="truncate max-w-[180px]" title={app.Resume_Label || "Uploaded Resume"}>
@@ -472,12 +472,12 @@ export default function VerifyApplications() {
                           </span>
                         </button>
                       ) : (
-                        <span className="text-[13px] text-[var(--text-muted)]">No resume PDF</span>
+                        <span className="text-[13.5px] text-[var(--text-muted)]">No resume PDF</span>
                       )}
 
                       {app.Missing_Skills && (
                         <span
-                          className="text-[13px] text-[var(--text-muted)] truncate max-w-[220px]"
+                          className="text-[13.5px] text-[var(--text-muted)] truncate max-w-[220px]"
                           title={`Missing: ${app.Missing_Skills}`}
                         >
                           Missing: {formatMissingSkills(app.Missing_Skills)}
@@ -488,14 +488,14 @@ export default function VerifyApplications() {
                     {(app.Notes || app.Reviewed_By_Name || app.Reviewed_At) &&
                       (app.Status === "Rejected" || app.Notes) && (
                         <div
-                          className={`mt-2.5 text-[13px] text-[var(--text-secondary)] space-y-1 ${
+                          className={`mt-2.5 text-[13.5px] text-[var(--text-secondary)] space-y-1 ${
                             app.Status === "Rejected"
                               ? "border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg"
                               : ""
                           }`}
                         >
                           {app.Status === "Rejected" && (app.Reviewed_By_Name || app.Reviewed_At) && (
-                            <div className="text-[12px] text-[var(--text-muted)] font-mono-data">
+                            <div className="text-[12.5px] text-[var(--text-muted)] font-mono-data">
                               {app.Reviewed_By_Name ? `Reviewed by ${app.Reviewed_By_Name}` : "Reviewed"}
                               {app.Reviewed_At
                                 ? ` · ${new Date(app.Reviewed_At).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`
@@ -514,7 +514,7 @@ export default function VerifyApplications() {
                     type="button"
                     disabled={shortlistDisabled}
                     onClick={() => handleStageChange(app.App_ID, "Interview")}
-                    className="px-3.5 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[var(--text-primary)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-[var(--border-default)]"
+                    className="px-3.5 py-2 rounded-xl text-[14px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[var(--text-primary)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-[var(--border-default)]"
                   >
                     Shortlist
                   </button>
@@ -524,7 +524,7 @@ export default function VerifyApplications() {
                       type="button"
                       disabled={selectDisabled}
                       onClick={() => handleStageChange(app.App_ID, "Selected")}
-                      className="px-4 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="px-4 py-2 rounded-xl text-[14px] font-medium bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Select
                     </button>
@@ -532,7 +532,7 @@ export default function VerifyApplications() {
                     <button
                       type="button"
                       disabled
-                      className="px-4 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] opacity-45 cursor-not-allowed"
+                      className="px-4 py-2 rounded-xl text-[14px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] opacity-45 cursor-not-allowed"
                     >
                       Select
                     </button>
@@ -553,7 +553,7 @@ export default function VerifyApplications() {
                         placeholder: "Provide a reason visible to the candidate...",
                       });
                     }}
-                    className="px-3.5 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[var(--text-muted)] disabled:hover:border-[var(--border-default)]"
+                    className="px-3.5 py-2 rounded-xl text-[14px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[var(--text-muted)] disabled:hover:border-[var(--border-default)]"
                   >
                     Reject
                   </button>
@@ -574,7 +574,7 @@ export default function VerifyApplications() {
                           placeholder: "Provide mandatory remarks explaining this override...",
                         });
                       }}
-                      className="px-3.5 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-40"
+                      className="px-3.5 py-2 rounded-xl text-[14px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-40"
                     >
                       Re-select (Override)
                     </button>
@@ -596,7 +596,7 @@ export default function VerifyApplications() {
                           placeholder: "Provide mandatory remarks explaining why selection is reverted...",
                         });
                       }}
-                      className="px-3.5 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-40"
+                      className="px-3.5 py-2 rounded-xl text-[14px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-40"
                     >
                       Revert / Reject (Override)
                     </button>
@@ -630,7 +630,7 @@ export default function VerifyApplications() {
           className="space-y-4"
         >
           <div>
-            <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
               {actionModal && actionModal.override ? "Override Remarks (Required)" : "Rejection Remarks"}
             </label>
             <textarea
@@ -647,7 +647,7 @@ export default function VerifyApplications() {
               type="button"
               disabled={Boolean(updatingId)}
               onClick={() => setActionModal(null)}
-              className="inst-btn-secondary px-5 py-2 text-[14px]"
+              className="inst-btn-secondary px-5 py-2 text-[14.5px]"
             >
               Cancel
             </button>
@@ -656,8 +656,8 @@ export default function VerifyApplications() {
               disabled={Boolean(updatingId)}
               className={
                 actionModal && !actionModal.danger
-                  ? "inst-btn-primary px-5 py-2 text-[14px]"
-                  : "inst-btn-danger rounded-full px-5 py-2 text-[14px]"
+                  ? "inst-btn-primary px-5 py-2 text-[14.5px]"
+                  : "inst-btn-danger rounded-full px-5 py-2 text-[14.5px]"
               }
             >
               {updatingId ? "Submitting..." : actionModal ? actionModal.ctaLabel : "Confirm"}

@@ -198,7 +198,7 @@ export default function Login() {
                     setError("");
                     setNotice("");
                   }}
-                  className={`h-[38px] text-[14px] font-medium rounded-full transition-colors ${
+                  className={`h-[38px] text-[14.5px] font-medium rounded-full transition-colors ${
                     role === "student"
                       ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -214,7 +214,7 @@ export default function Login() {
                     setError("");
                     setNotice("");
                   }}
-                  className={`h-[38px] text-[14px] font-medium rounded-full transition-colors ${
+                  className={`h-[38px] text-[14.5px] font-medium rounded-full transition-colors ${
                     role === "admin"
                       ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -225,14 +225,14 @@ export default function Login() {
               </div>
 
               {error && (
-                <div className="mb-4 px-3.5 py-2.5 rounded-xl badge-danger text-[14px] font-normal flex items-start gap-2 whitespace-normal w-full">
+                <div className="mb-4 px-3.5 py-2.5 rounded-xl badge-danger text-[14.5px] font-normal flex items-start gap-2 whitespace-normal w-full">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
                   <span>{error}</span>
                 </div>
               )}
 
               {notice && (
-                <div className="mb-4 px-3.5 py-2.5 rounded-xl badge-verified text-[14px] font-normal flex items-start gap-2 whitespace-normal w-full">
+                <div className="mb-4 px-3.5 py-2.5 rounded-xl badge-verified text-[14.5px] font-normal flex items-start gap-2 whitespace-normal w-full">
                   <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
                   <span>{notice}</span>
                 </div>
@@ -243,7 +243,7 @@ export default function Login() {
                   <div>
                     <label
                       htmlFor="login-identifier"
-                      className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5"
+                      className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5"
                     >
                       {role === "student" ? "USN or Email" : "Admin Email"}
                     </label>
@@ -269,7 +269,7 @@ export default function Login() {
                   <div>
                     <label
                       htmlFor="login-password"
-                      className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5"
+                      className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1.5"
                     >
                       Password
                     </label>
@@ -431,7 +431,7 @@ export default function Login() {
                       placeholder="Minimum 8 characters"
                       className={inputClass}
                     />
-                    <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+                    <p className="mt-1 text-[12.5px] text-[var(--text-muted)]">
                       Use 8–128 characters.
                     </p>
                   </div>
@@ -440,7 +440,7 @@ export default function Login() {
                     <div className="col-span-2">
                       <label
                         htmlFor="reg-phone"
-                        className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1"
+                        className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1"
                       >
                         Phone
                       </label>
@@ -452,13 +452,13 @@ export default function Login() {
                           setRegForm({ ...regForm, phone: e.target.value })
                         }
                         placeholder="Optional"
-                        className={`${inputClass} font-mono-data text-[14px] px-2.5`}
+                        className={`${inputClass} font-mono-data text-[14.5px] px-2.5`}
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="reg-sem"
-                        className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1"
+                        className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1"
                       >
                         Sem
                       </label>
@@ -471,13 +471,13 @@ export default function Login() {
                         onChange={(e) =>
                           setRegForm({ ...regForm, semester: e.target.value })
                         }
-                        className={`${inputClass} font-mono-data text-[14px] px-2.5`}
+                        className={`${inputClass} font-mono-data text-[14.5px] px-2.5`}
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="reg-batch"
-                        className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1"
+                        className="block text-[12.5px] font-medium text-[var(--text-secondary)] mb-1"
                       >
                         Batch
                       </label>
@@ -490,12 +490,12 @@ export default function Login() {
                         onChange={(e) =>
                           setRegForm({ ...regForm, batch_year: e.target.value })
                         }
-                        className={`${inputClass} font-mono-data text-[14px] px-2.5`}
+                        className={`${inputClass} font-mono-data text-[14.5px] px-2.5`}
                       />
                     </div>
                   </div>
 
-                  <p className="text-[12px] text-[var(--text-muted)] leading-relaxed">
+                  <p className="text-[12.5px] text-[var(--text-muted)] leading-relaxed">
                     Skills are extracted automatically when you upload a PDF resume after sign-in.
                   </p>
 
@@ -509,7 +509,7 @@ export default function Login() {
                 </form>
               )}
 
-              <div className="mt-5 text-center text-[14px] text-[var(--text-muted)]">
+              <div className="mt-5 text-center text-[14.5px] text-[var(--text-muted)]">
                 {role === "admin" ? (
                   <span>Admin accounts are provisioned internally.</span>
                 ) : mode === "login" ? (
@@ -551,14 +551,14 @@ export default function Login() {
               <button
                 type="button"
                 onClick={() => fillDemo("student")}
-                className="px-4 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                className="px-4 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
               >
                 Demo Student
               </button>
               <button
                 type="button"
                 onClick={() => fillDemo("admin")}
-                className="px-4 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                className="px-4 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
               >
                 Demo Admin
               </button>

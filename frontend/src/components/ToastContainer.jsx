@@ -50,7 +50,7 @@ export default function ToastContainer({ toasts, onDismiss }) {
               strokeWidth={1.75}
               style={{ color: meta.iconColor }}
             />
-            <div className="flex-1 min-w-0 text-[14px] leading-snug text-[var(--text-primary)] break-words">
+            <div className="flex-1 min-w-0 text-[14.5px] leading-snug text-[var(--text-primary)] break-words">
               {item.message}
             </div>
             <button

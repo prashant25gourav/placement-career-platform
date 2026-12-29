@@ -66,7 +66,7 @@ function TierPill({ tier }) {
     return (
       <span
         title={formatTierLabel(tier)}
-        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)] whitespace-nowrap"
+        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13.5px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)] whitespace-nowrap"
       >
         {label}
       </span>
@@ -75,7 +75,7 @@ function TierPill({ tier }) {
   return (
     <span
       title={formatTierLabel(tier || "TIER_3")}
-      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border bg-[var(--bg-elevated)] border-[var(--border-strong)] text-[var(--text-secondary)] whitespace-nowrap"
+      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13.5px] font-medium border bg-[var(--bg-elevated)] border-[var(--border-strong)] text-[var(--text-secondary)] whitespace-nowrap"
     >
       {label}
     </span>
@@ -93,7 +93,7 @@ function StatusDotPill({ status }) {
       : "var(--text-muted)";
 
   return (
-    <span className="status-pill text-[12.5px]">
+    <span className="status-pill text-[13.5px]">
       <span
         aria-hidden="true"
         className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -126,7 +126,7 @@ const EMPTY_FORM = {
 };
 
 const LABEL_CLS =
-  "block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
+  "block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
 
 export default function ManageDrives() {
   const toast = useToast();
@@ -535,7 +535,7 @@ export default function ManageDrives() {
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`px-3.5 py-1.5 rounded-lg text-[13.5px] font-medium transition-colors ${
+              className={`px-3.5 py-1.5 rounded-lg text-[14px] font-medium transition-colors ${
                 statusFilter === tab.id
                   ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -550,7 +550,7 @@ export default function ManageDrives() {
           aria-label="Filter by tier"
           value={tierFilter}
           onChange={(e) => setTierFilter(e.target.value)}
-          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
         >
           <option value="all">All Tiers</option>
           <option value="premier_group">Tier 1 &amp; Tier 2</option>
@@ -564,7 +564,7 @@ export default function ManageDrives() {
           aria-label="Sort drives"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
         >
           <option value="newest">Newest</option>
           <option value="package_desc">Package: High → Low</option>
@@ -581,7 +581,7 @@ export default function ManageDrives() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search company, role, branch..."
-            className="inst-input py-2 pl-10 pr-3.5 text-[14px] rounded-xl"
+            className="inst-input py-2 pl-10 pr-3.5 text-[14.5px] rounded-xl"
           />
         </div>
       </div>
@@ -624,7 +624,7 @@ export default function ManageDrives() {
                       {d.Company_Name}
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13.5px] text-[var(--text-secondary)]">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] text-[var(--text-secondary)]">
                       <span className="inline-flex items-center gap-1.5">
                         <GraduationCap className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                         <span className="font-mono-data">≥ {Number(d.Min_CGPA || 0).toFixed(2)}</span>
@@ -661,7 +661,7 @@ export default function ManageDrives() {
                     <button
                       type="button"
                       onClick={() => openInspector(d, false)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] transition-colors"
                     >
                       <Users className="w-3.5 h-3.5 text-[var(--text-secondary)]" strokeWidth={1.75} />
                       Eligibility
@@ -671,7 +671,7 @@ export default function ManageDrives() {
                       disabled={togglingDriveIds.has(d.Internship_ID)}
                       onClick={() => handleToggleDriveStatus(d)}
                       title={String(d.Status || "Open").toLowerCase() === "open" ? "Close drive" : "Reopen drive"}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium transition-colors disabled:opacity-50 ${
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[14px] font-medium transition-colors disabled:opacity-50 ${
                         String(d.Status || "Open").toLowerCase() === "open"
                           ? "text-[var(--text-secondary)] hover:border-[var(--dot-rose)]/50 hover:text-[var(--dot-rose)]"
                           : "text-[var(--text-secondary)] hover:border-[var(--dot-sage)]/50 hover:text-[var(--dot-sage)]"
@@ -722,14 +722,14 @@ export default function ManageDrives() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <div className="flex items-center justify-between gap-2 mb-1.5">
-                <label className="text-[13.5px] font-medium text-[var(--text-secondary)] normal-case tracking-normal">
+                <label className="text-[14px] font-medium text-[var(--text-secondary)] normal-case tracking-normal">
                   Company
                 </label>
                 {!editingId && (
                   <button
                     type="button"
                     onClick={() => setQuickCompanyOpen((v) => !v)}
-                    className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--brand-terracotta)] hover:underline whitespace-nowrap"
+                    className="inline-flex items-center gap-1 text-[13.5px] font-medium text-[var(--brand-terracotta)] hover:underline whitespace-nowrap"
                   >
                     <Plus className="w-3 h-3" strokeWidth={2} />
                     {quickCompanyOpen ? "Hide form" : "New Company"}
@@ -766,7 +766,7 @@ export default function ManageDrives() {
           {!editingId && quickCompanyOpen && (
             <div className="p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[13.5px] font-medium text-[var(--text-primary)]">
+                <span className="text-[14px] font-medium text-[var(--text-primary)]">
                   Quick-Register Company
                 </span>
                 <button
@@ -786,7 +786,7 @@ export default function ManageDrives() {
                     setQuickCompanyForm({ ...quickCompanyForm, company_name: e.target.value })
                   }
                   placeholder="Company name *"
-                  className="inst-input bg-[var(--bg-surface)] text-[14px] py-2"
+                  className="inst-input bg-[var(--bg-surface)] text-[14.5px] py-2"
                 />
                 <input
                   type="text"
@@ -795,7 +795,7 @@ export default function ManageDrives() {
                     setQuickCompanyForm({ ...quickCompanyForm, industry: e.target.value })
                   }
                   placeholder="Industry (e.g., FinTech)"
-                  className="inst-input bg-[var(--bg-surface)] text-[14px] py-2"
+                  className="inst-input bg-[var(--bg-surface)] text-[14.5px] py-2"
                 />
                 <input
                   type="text"
@@ -804,7 +804,7 @@ export default function ManageDrives() {
                     setQuickCompanyForm({ ...quickCompanyForm, location: e.target.value })
                   }
                   placeholder="Location (e.g., Bengaluru)"
-                  className="inst-input bg-[var(--bg-surface)] text-[14px] py-2"
+                  className="inst-input bg-[var(--bg-surface)] text-[14.5px] py-2"
                 />
                 <input
                   type="email"
@@ -813,7 +813,7 @@ export default function ManageDrives() {
                     setQuickCompanyForm({ ...quickCompanyForm, hr_email: e.target.value })
                   }
                   placeholder="HR Email"
-                  className="inst-input bg-[var(--bg-surface)] text-[14px] py-2"
+                  className="inst-input bg-[var(--bg-surface)] text-[14.5px] py-2"
                 />
                 <input
                   type="url"
@@ -822,7 +822,7 @@ export default function ManageDrives() {
                     setQuickCompanyForm({ ...quickCompanyForm, website: e.target.value })
                   }
                   placeholder="Careers Website URL"
-                  className="inst-input bg-[var(--bg-surface)] text-[14px] py-2 sm:col-span-2"
+                  className="inst-input bg-[var(--bg-surface)] text-[14.5px] py-2 sm:col-span-2"
                 />
               </div>
               <div className="flex justify-end gap-2">
@@ -830,7 +830,7 @@ export default function ManageDrives() {
                   type="button"
                   disabled={savingQuickCompany}
                   onClick={() => setQuickCompanyOpen(false)}
-                  className="inst-btn-secondary py-1.5 px-3.5 text-[13.5px]"
+                  className="inst-btn-secondary py-1.5 px-3.5 text-[14px]"
                 >
                   Cancel
                 </button>
@@ -838,7 +838,7 @@ export default function ManageDrives() {
                   type="button"
                   disabled={savingQuickCompany}
                   onClick={handleQuickCreateCompany}
-                  className="inst-btn-primary py-1.5 px-4 text-[13.5px]"
+                  className="inst-btn-primary py-1.5 px-4 text-[14px]"
                 >
                   {savingQuickCompany ? "Saving..." : "Add & Select"}
                 </button>
@@ -884,7 +884,7 @@ export default function ManageDrives() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between px-4 py-2.5 bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl text-[13.5px]">
+          <div className="flex items-center justify-between px-4 py-2.5 bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl text-[14px]">
             <span className="text-[var(--text-secondary)]">Classified Placement Tier</span>
             <TierPill tier={computedTier} />
           </div>
@@ -950,7 +950,7 @@ export default function ManageDrives() {
                       <button
                         type="button"
                         onClick={() => setForm({ ...form, allowed_branches: "ALL" })}
-                        className={`px-3 py-1 text-[13px] font-medium rounded-full border transition-colors ${
+                        className={`px-3 py-1 text-[13.5px] font-medium rounded-full border transition-colors ${
                           isAll
                             ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]"
                             : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
@@ -965,7 +965,7 @@ export default function ManageDrives() {
                             key={b}
                             type="button"
                             onClick={() => toggleBranch(b)}
-                            className={`px-3 py-1 text-[13px] font-medium rounded-full border transition-colors ${
+                            className={`px-3 py-1 text-[13.5px] font-medium rounded-full border transition-colors ${
                               active
                                 ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]"
                                 : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
@@ -1040,14 +1040,14 @@ export default function ManageDrives() {
               type="button"
               disabled={saving || savingQuickCompany}
               onClick={() => setModalOpen(false)}
-              className="inst-btn-secondary px-5 py-2 text-[14px]"
+              className="inst-btn-secondary px-5 py-2 text-[14.5px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || savingQuickCompany}
-              className="inst-btn-primary px-5 py-2 text-[14px]"
+              className="inst-btn-primary px-5 py-2 text-[14.5px]"
             >
               {saving
                 ? "Saving & Evaluating..."
@@ -1096,7 +1096,7 @@ export default function ManageDrives() {
               type="button"
               disabled={inspectorLoading}
               onClick={() => openInspector(inspectorDrive, true)}
-              className="inst-btn-secondary py-1.5 px-3.5 text-[13.5px]"
+              className="inst-btn-secondary py-1.5 px-3.5 text-[14px]"
             >
               <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
               Recompute
@@ -1105,7 +1105,7 @@ export default function ManageDrives() {
         }
       >
         <div className="px-5 py-3 bg-[var(--bg-canvas)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-[13px]">
+          <div className="flex items-center gap-2 text-[13.5px]">
             <span className="status-pill font-mono-data">
               <span
                 aria-hidden="true"
@@ -1129,7 +1129,7 @@ export default function ManageDrives() {
                 key={f}
                 type="button"
                 onClick={() => setInspectorFilter(f)}
-                className={`px-3 py-1 text-[13px] font-medium rounded-full capitalize transition-colors ${
+                className={`px-3 py-1 text-[13.5px] font-medium rounded-full capitalize transition-colors ${
                   inspectorFilter === f
                     ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -1149,19 +1149,19 @@ export default function ManageDrives() {
               No students match this filter.
             </div>
           ) : (
-            <table className="w-full text-left border-collapse text-[14px]">
+            <table className="w-full text-left border-collapse text-[14.5px]">
               <thead className="sticky top-0 bg-[var(--bg-elevated)] border-b border-[var(--border-default)]">
                 <tr>
-                  <th className="px-4 py-2.5 text-[13px] font-medium text-[var(--text-muted)]">
+                  <th className="px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-muted)]">
                     Student
                   </th>
-                  <th className="px-4 py-2.5 text-[13px] font-medium text-[var(--text-muted)]">
+                  <th className="px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-muted)]">
                     CGPA / BL
                   </th>
-                  <th className="px-4 py-2.5 text-[13px] font-medium text-[var(--text-muted)]">
+                  <th className="px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-muted)]">
                     Offer Tier
                   </th>
-                  <th className="px-4 py-2.5 text-[13px] font-medium text-[var(--text-muted)]">
+                  <th className="px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-muted)]">
                     Status &amp; Reasons
                   </th>
                 </tr>
@@ -1171,18 +1171,18 @@ export default function ManageDrives() {
                   <tr key={s.Student_ID} className="hover:bg-[var(--bg-elevated)]/40">
                     <td className="px-4 py-3">
                       <div className="font-medium text-[var(--text-primary)]">{s.Name}</div>
-                      <div className="font-mono-data text-[13px] text-[var(--text-muted)]">
+                      <div className="font-mono-data text-[13.5px] text-[var(--text-muted)]">
                         {s.USN} · {s.Dept}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono-data text-[13.5px] text-[var(--text-primary)] whitespace-nowrap">
+                    <td className="px-4 py-3 font-mono-data text-[14px] text-[var(--text-primary)] whitespace-nowrap">
                       {s.CGPA != null ? Number(s.CGPA).toFixed(2) : "-"} / {s.Active_Backlogs ?? 0}
                     </td>
                     <td className="px-4 py-3">
                       {s.Highest_Offer_Tier && s.Highest_Offer_Tier !== "None" ? (
                         <TierPill tier={s.Highest_Offer_Tier} />
                       ) : (
-                        <span className="status-pill text-[12.5px] text-[var(--text-secondary)]">
+                        <span className="status-pill text-[13.5px] text-[var(--text-secondary)]">
                           Unplaced
                         </span>
                       )}
@@ -1190,7 +1190,7 @@ export default function ManageDrives() {
                     <td className="px-4 py-3">
                       <StatusDotPill status={s.Is_Eligible ? "Eligible" : "Ineligible"} />
                       {!s.Is_Eligible && s.Reasons && s.Reasons.length > 0 && (
-                        <div className="mt-1 text-[13px] text-[var(--lock-text)] space-y-0.5">
+                        <div className="mt-1 text-[13.5px] text-[var(--lock-text)] space-y-0.5">
                           {s.Reasons.map((r, i) => (
                             <div key={i}>{r}</div>
                           ))}

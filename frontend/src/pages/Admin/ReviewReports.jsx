@@ -132,7 +132,7 @@ export default function ReviewReports() {
       title="Internship Reports"
       requiredRole="admin"
       headerActions={
-        <span className="inline-flex items-center font-mono-data text-[13.5px] text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-4 py-2 whitespace-nowrap">
+        <span className="inline-flex items-center font-mono-data text-[14px] text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-4 py-2 whitespace-nowrap">
           {reports.length} {reports.length === 1 ? "Report" : "Reports"}
         </span>
       }
@@ -148,7 +148,7 @@ export default function ReviewReports() {
             <button
               type="button"
               onClick={loadReports}
-              className="px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+              className="px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
             >
               Retry
             </button>
@@ -209,7 +209,7 @@ export default function ReviewReports() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search student, USN, title, or filename..."
-            className="inst-input py-2 pl-10 pr-3.5 text-[14px] rounded-xl"
+            className="inst-input py-2 pl-10 pr-3.5 text-[14.5px] rounded-xl"
           />
         </div>
 
@@ -217,7 +217,7 @@ export default function ReviewReports() {
           aria-label="Filter by format"
           value={formatFilter}
           onChange={(e) => setFormatFilter(e.target.value)}
-          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
         >
           <option value="all">All Formats</option>
           <option value="pdf">PDF</option>
@@ -228,7 +228,7 @@ export default function ReviewReports() {
           aria-label="Sort reports"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+          className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
         >
           <option value="newest">Newest First</option>
           <option value="oldest">Oldest First</option>
@@ -254,7 +254,7 @@ export default function ReviewReports() {
                   setSearchQuery("");
                   setFormatFilter("all");
                 }}
-                className="inst-btn-secondary py-1.5 px-4 text-[13.5px]"
+                className="inst-btn-secondary py-1.5 px-4 text-[14px]"
               >
                 Reset Filters
               </button>
@@ -281,15 +281,15 @@ export default function ReviewReports() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)]">
+                      <h3 className="font-serif-display text-[21px] font-medium leading-[1.25] text-[var(--text-primary)]">
                         {heading}
                       </h3>
                       {r.USN && (
-                        <span className="font-mono-data text-[12.5px] bg-[var(--bg-elevated)] border border-[var(--border-default)] px-2.5 py-0.5 rounded-full text-[var(--text-secondary)]">
+                        <span className="font-mono-data text-[13.5px] bg-[var(--bg-elevated)] border border-[var(--border-default)] px-2.5 py-0.5 rounded-full text-[var(--text-secondary)]">
                           {r.USN}
                         </span>
                       )}
-                      <span className="font-mono-data text-[12px] uppercase tracking-[0.03em] px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)]">
+                      <span className="font-mono-data text-[12.5px] uppercase tracking-[0.03em] px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)]">
                         {ext}
                       </span>
                     </div>
@@ -308,11 +308,11 @@ export default function ReviewReports() {
                       </div>
                     )}
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13.5px] text-[var(--text-secondary)]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] text-[var(--text-secondary)]">
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <FileText className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                         <span
-                          className="font-mono-data text-[13px] text-[var(--text-primary)] truncate max-w-[300px]"
+                          className="font-mono-data text-[13.5px] text-[var(--text-primary)] truncate max-w-[300px]"
                           title={filename}
                         >
                           {filename}
@@ -321,7 +321,7 @@ export default function ReviewReports() {
 
                       <span className="inline-flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
-                        <span className="font-mono-data text-[13px]">
+                        <span className="font-mono-data text-[13.5px]">
                           {formatDisplayDate(r.Submission_Date)}
                         </span>
                       </span>
@@ -334,7 +334,7 @@ export default function ReviewReports() {
                   <button
                     type="button"
                     onClick={() => handleDownload(r)}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] transition-colors"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] transition-colors"
                   >
                     <Download className="w-3.5 h-3.5 text-[var(--text-secondary)]" strokeWidth={1.75} />
                     Download

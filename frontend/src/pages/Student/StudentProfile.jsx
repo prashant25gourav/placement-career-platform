@@ -42,7 +42,7 @@ function StatusDotPill({ status }) {
   if (status === "Approved") dotColor = "var(--dot-sage)";
   else if (status === "Rejected") dotColor = "var(--dot-rose)";
   return (
-    <span className="status-pill text-[13px]">
+    <span className="status-pill text-[13.5px]">
       <span
         aria-hidden="true"
         className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -288,7 +288,7 @@ export default function StudentProfile() {
                 <h2 className="font-serif-display text-[24px] font-medium leading-[1.2] text-[var(--text-primary)]">
                   {student.Name}
                 </h2>
-                <span className="font-mono-data text-[13.5px] px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-secondary)]">
+                <span className="font-mono-data text-[14px] px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-secondary)]">
                   {student.USN || "USN Pending"}
                 </span>
               </div>
@@ -312,7 +312,7 @@ export default function StudentProfile() {
               <span className="font-serif-display text-[28px] font-medium leading-none text-[var(--text-primary)] tabular-nums">
                 {readiness ? `${readiness.score}%` : "-"}
               </span>
-              <span className="text-[13.5px] text-[var(--text-muted)]">Readiness</span>
+              <span className="text-[14px] text-[var(--text-muted)]">Readiness</span>
             </div>
             <div className="w-[120px] h-1.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
               <div
@@ -337,7 +337,7 @@ export default function StudentProfile() {
             </h3>
 
             <div>
-              <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+              <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
                 Bio
               </label>
               <textarea
@@ -351,7 +351,7 @@ export default function StudentProfile() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+                <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
                   GitHub
                 </label>
                 <input
@@ -363,7 +363,7 @@ export default function StudentProfile() {
                 />
               </div>
               <div>
-                <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+                <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
                   LinkedIn
                 </label>
                 <input
@@ -378,7 +378,7 @@ export default function StudentProfile() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+                <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
                   Batch
                 </label>
                 <input
@@ -391,7 +391,7 @@ export default function StudentProfile() {
                 />
               </div>
               <div>
-                <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+                <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
                   Semester
                 </label>
                 <input
@@ -404,7 +404,7 @@ export default function StudentProfile() {
                 />
               </div>
               <div>
-                <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+                <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
                   Phone
                 </label>
                 <input
@@ -417,7 +417,7 @@ export default function StudentProfile() {
             </div>
 
             <div>
-              <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+              <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
                 Skills
               </label>
               <input
@@ -432,7 +432,7 @@ export default function StudentProfile() {
                   {parsedSkills.map((skill, idx) => (
                     <span
                       key={`${skill}-${idx}`}
-                      className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13px] text-[var(--text-secondary)]"
+                      className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] text-[var(--text-secondary)]"
                     >
                       {skill}
                     </span>
@@ -470,13 +470,13 @@ export default function StudentProfile() {
             {/* Current Verified Snapshot Strip */}
             <div className="bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-2xl p-4 grid grid-cols-2 divide-x divide-[var(--border-default)]">
               <div>
-                <div className="text-[13px] text-[var(--text-muted)]">Verified CGPA</div>
+                <div className="text-[13.5px] text-[var(--text-muted)]">Verified CGPA</div>
                 <div className="font-serif-display text-[30px] leading-none font-medium text-[var(--text-primary)] tabular-nums mt-1.5">
                   {student && student.CGPA != null ? Number(student.CGPA).toFixed(2) : "-"}
                 </div>
               </div>
               <div className="pl-4">
-                <div className="text-[13px] text-[var(--text-muted)]">Active Backlogs</div>
+                <div className="text-[13.5px] text-[var(--text-muted)]">Active Backlogs</div>
                 <div className="font-serif-display text-[30px] leading-none font-medium text-[var(--text-primary)] tabular-nums mt-1.5">
                   {student ? student.Active_Backlogs ?? 0 : "-"}
                 </div>
@@ -485,7 +485,7 @@ export default function StudentProfile() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+                <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
                   Proposed CGPA
                 </label>
                 <input
@@ -500,7 +500,7 @@ export default function StudentProfile() {
                 />
               </div>
               <div>
-                <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+                <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
                   Proposed Backlogs
                 </label>
                 <input
@@ -515,7 +515,7 @@ export default function StudentProfile() {
             </div>
 
             <div>
-              <span className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5">
+              <span className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5">
                 Marksheet Proof (PDF)
               </span>
               <label className="bg-[var(--bg-elevated)] border border-dashed border-[var(--border-strong)] hover:border-[var(--text-muted)] rounded-xl px-4 py-3 flex items-center justify-between gap-3 cursor-pointer transition-colors">
@@ -527,7 +527,7 @@ export default function StudentProfile() {
                   }
                   className="sr-only"
                 />
-                <span className="flex items-center gap-2.5 min-w-0 text-[14px]">
+                <span className="flex items-center gap-2.5 min-w-0 text-[14.5px]">
                   <FileUp
                     className={`w-4 h-4 shrink-0 ${
                       acadForm.proof_pdf ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"
@@ -543,7 +543,7 @@ export default function StudentProfile() {
                     {acadForm.proof_pdf ? acadForm.proof_pdf.name : "Select marksheet PDF"}
                   </span>
                 </span>
-                <span className="shrink-0 px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[13px] font-medium text-[var(--text-secondary)]">
+                <span className="shrink-0 px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-secondary)]">
                   {acadForm.proof_pdf ? "Change" : "Browse"}
                 </span>
               </label>
@@ -569,7 +569,7 @@ export default function StudentProfile() {
           <h3 className="font-serif-display text-[22px] font-medium leading-[1.25] text-[var(--text-primary)]">
             Verification History
           </h3>
-          <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13px] text-[var(--text-secondary)]">
+          <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13.5px] text-[var(--text-secondary)]">
             {requests.length}
           </span>
         </div>
@@ -619,7 +619,7 @@ export default function StudentProfile() {
                     </span>
                   </div>
                   {req.Admin_Remarks && (
-                    <div className="flex items-start gap-1.5 text-[13.5px] text-[var(--text-secondary)]">
+                    <div className="flex items-start gap-1.5 text-[14px] text-[var(--text-secondary)]">
                       <MessageSquare
                         className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5"
                         strokeWidth={1.75}
@@ -638,7 +638,7 @@ export default function StudentProfile() {
                         .downloadAcademicProof(req.Request_ID, `proof_${req.Request_ID}.pdf`)
                         .catch((err) => setBanner({ type: "error", message: err.message }))
                     }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] transition-colors"
                   >
                     <FileDown className="w-3.5 h-3.5 text-[var(--text-secondary)]" strokeWidth={1.75} />
                     Proof PDF
@@ -660,7 +660,7 @@ export default function StudentProfile() {
         <form onSubmit={handleChangePassword} className="space-y-4">
           {pwFeedback && (
             <div
-              className={`px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] border-l-2 text-[14px] text-[var(--text-primary)] flex items-center gap-2 ${
+              className={`px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] border-l-2 text-[14.5px] text-[var(--text-primary)] flex items-center gap-2 ${
                 pwFeedback.type === "error"
                   ? "border-l-[var(--dot-rose)]"
                   : "border-l-[var(--dot-sage)]"
@@ -676,7 +676,7 @@ export default function StudentProfile() {
           )}
 
           <div>
-            <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
               Current Password
             </label>
             <input
@@ -689,7 +689,7 @@ export default function StudentProfile() {
             />
           </div>
           <div>
-            <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
               New Password
             </label>
             <input
@@ -703,12 +703,12 @@ export default function StudentProfile() {
               placeholder="8–128 characters"
               className="inst-input"
             />
-            <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+            <p className="mt-1 text-[12.5px] text-[var(--text-muted)]">
               Use 8–128 characters.
             </p>
           </div>
           <div>
-            <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
               Confirm New Password
             </label>
             <input
@@ -727,14 +727,14 @@ export default function StudentProfile() {
               type="button"
               disabled={savingPw}
               onClick={() => setPwModalOpen(false)}
-              className="inst-btn-secondary rounded-full px-5 py-2 text-[14px]"
+              className="inst-btn-secondary rounded-full px-5 py-2 text-[14.5px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={savingPw}
-              className="inst-btn-primary rounded-full px-5 py-2 text-[14px]"
+              className="inst-btn-primary rounded-full px-5 py-2 text-[14.5px]"
             >
               {savingPw ? "Updating..." : "Update Password"}
             </button>

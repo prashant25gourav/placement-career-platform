@@ -142,7 +142,7 @@ export default function UploadReport() {
       title="Internship Reports"
       requiredRole="student"
       headerActions={
-        <span className="status-pill px-4 py-2 text-[13.5px] font-medium text-[var(--text-secondary)]">
+        <span className="status-pill px-4 py-2 text-[14px] font-medium text-[var(--text-secondary)]">
           <ShieldCheck className="w-4 h-4 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
           <span>TPO Verification</span>
         </span>
@@ -184,14 +184,14 @@ export default function UploadReport() {
                     strokeWidth={1.75}
                   />
                 </div>
-                <div className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)]">
+                <div className="font-serif-display text-[21px] font-medium leading-[1.25] text-[var(--text-primary)]">
                   Drop report here
                 </div>
-                <div className="text-[14px] text-[var(--text-muted)] mt-1">
+                <div className="text-[14.5px] text-[var(--text-muted)] mt-1">
                   or click to browse
                 </div>
 
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-2 font-mono-data text-[12.5px] text-[var(--text-secondary)]">
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2 font-mono-data text-[13.5px] text-[var(--text-secondary)]">
                   <span className="px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)]">
                     PDF Only
                   </span>
@@ -216,7 +216,7 @@ export default function UploadReport() {
                   >
                     {file.name}
                   </div>
-                  <div className="font-mono-data text-[13.5px] text-[var(--text-muted)] mt-1">
+                  <div className="font-mono-data text-[14px] text-[var(--text-muted)] mt-1">
                     {formatFileSize(file.size)}
                   </div>
 
@@ -224,14 +224,14 @@ export default function UploadReport() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current && fileInputRef.current.click()}
-                      className="px-4 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] hover:border-[var(--text-muted)] text-[13.5px] font-medium text-[var(--text-primary)] transition-colors"
+                      className="px-4 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] hover:border-[var(--text-muted)] text-[14px] font-medium text-[var(--text-primary)] transition-colors"
                     >
                       Replace
                     </button>
                     <button
                       type="button"
                       onClick={handleClearFile}
-                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-[var(--dot-rose)]/60 text-[13.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--dot-rose)] transition-colors"
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-[var(--dot-rose)]/60 text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--dot-rose)] transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                       Remove
@@ -278,7 +278,7 @@ export default function UploadReport() {
             )}
 
             <div>
-              <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+              <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
                 Title
               </label>
               <input
@@ -292,7 +292,7 @@ export default function UploadReport() {
             </div>
 
             <div>
-              <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
+              <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
                 Summary
               </label>
               <textarea
@@ -306,7 +306,7 @@ export default function UploadReport() {
           </div>
 
           <div className="mt-6 pt-5 border-t border-[var(--border-default)] flex flex-wrap items-center justify-between gap-4">
-            <div className="inline-flex items-center gap-2 text-[14px] text-[var(--text-secondary)]">
+            <div className="inline-flex items-center gap-2 text-[14.5px] text-[var(--text-secondary)]">
               <span
                 aria-hidden="true"
                 className="w-2 h-2 rounded-full shrink-0 transition-colors"

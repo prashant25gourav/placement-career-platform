@@ -32,7 +32,7 @@ function formatDisplayDate(val) {
 }
 
 const LABEL_CLS =
-  "block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
+  "block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
 
 export default function Broadcasts() {
   const [title, setTitle] = useState("");
@@ -128,7 +128,7 @@ export default function Broadcasts() {
       title="Broadcasts"
       requiredRole="admin"
       headerActions={
-        <span className="inline-flex items-center gap-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-4 py-2 text-[13.5px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
+        <span className="inline-flex items-center gap-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-4 py-2 text-[14px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
           <Bell className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
           Live Student Alerts
         </span>
@@ -249,7 +249,7 @@ export default function Broadcasts() {
             </div>
 
             <div className="mt-6 pt-5 border-t border-[var(--border-default)] flex flex-wrap items-center justify-between gap-4">
-              <div className="inline-flex items-center gap-2 text-[13.5px] text-[var(--text-secondary)]">
+              <div className="inline-flex items-center gap-2 text-[14px] text-[var(--text-secondary)]">
                 <span
                   aria-hidden="true"
                   className="w-2 h-2 rounded-full shrink-0 transition-colors"
@@ -279,7 +279,7 @@ export default function Broadcasts() {
               <h2 className="font-serif-display text-[22px] font-medium leading-[1.25] text-[var(--text-primary)]">
                 Recent Broadcasts
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[12.5px] text-[var(--text-secondary)]">
+              <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13.5px] text-[var(--text-secondary)]">
                 {filteredRecent.length}
               </span>
             </div>
@@ -289,7 +289,7 @@ export default function Broadcasts() {
                 aria-label="Filter broadcasts by branch"
                 value={filterBranch}
                 onChange={(e) => setFilterBranch(e.target.value)}
-                className="inst-input w-full sm:w-auto py-1.5 pl-3.5 pr-8 text-[13.5px] rounded-xl"
+                className="inst-input w-full sm:w-auto py-1.5 pl-3.5 pr-8 text-[14px] rounded-xl"
               >
                 <option value="all">All Branches</option>
                 {allBranchesCount > 0 && (
@@ -312,7 +312,7 @@ export default function Broadcasts() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search title or message..."
-                  className="inst-input py-1.5 pl-9 pr-3 text-[13.5px] rounded-xl"
+                  className="inst-input py-1.5 pl-9 pr-3 text-[14px] rounded-xl"
                 />
               </div>
             </div>
@@ -334,7 +334,7 @@ export default function Broadcasts() {
                     className="bg-[var(--bg-elevated)]/50 border border-[var(--border-default)] rounded-2xl p-4 space-y-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <span className="inline-flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-3 py-0.5 text-[12.5px] font-medium text-[var(--text-primary)]">
+                      <span className="inline-flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-3 py-0.5 text-[13.5px] font-medium text-[var(--text-primary)]">
                         <span
                           aria-hidden="true"
                           className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -345,7 +345,7 @@ export default function Broadcasts() {
                         <span>{formatAudienceLabel(b.Target_Branch)}</span>
                       </span>
 
-                      <span className="inline-flex items-center gap-1.5 font-mono-data text-[12.5px] text-[var(--text-muted)]">
+                      <span className="inline-flex items-center gap-1.5 font-mono-data text-[13.5px] text-[var(--text-muted)]">
                         <Calendar className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                         <span>{formatDisplayDate(b.Created_At)}</span>
                       </span>
@@ -355,7 +355,7 @@ export default function Broadcasts() {
                       {b.Title}
                     </h3>
 
-                    <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
+                    <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
                       {b.Message}
                     </p>
                   </article>

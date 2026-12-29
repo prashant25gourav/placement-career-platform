@@ -49,7 +49,7 @@ function OfferTierPill({ tier }) {
     return (
       <span
         title={formatTierLabel(tier)}
-        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)] whitespace-nowrap"
+        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13.5px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)] whitespace-nowrap"
       >
         {label}
       </span>
@@ -57,7 +57,7 @@ function OfferTierPill({ tier }) {
   }
   const isPlaced = isPlacedTier(tier);
   return (
-    <span title={formatTierLabel(tier)} className="status-pill text-[12.5px]">
+    <span title={formatTierLabel(tier)} className="status-pill text-[13.5px]">
       <span
         aria-hidden="true"
         className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -178,7 +178,7 @@ export default function StudentDirectory() {
       title="Talent Directory"
       requiredRole="admin"
       headerActions={
-        <span className="inline-flex items-center font-mono-data text-[13.5px] text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-4 py-2 whitespace-nowrap">
+        <span className="inline-flex items-center font-mono-data text-[14px] text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-4 py-2 whitespace-nowrap">
           {students.length} {students.length === 1 ? "Student" : "Students"}
         </span>
       }
@@ -194,7 +194,7 @@ export default function StudentDirectory() {
             <button
               type="button"
               onClick={() => loadStudents(filters)}
-              className="px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+              className="px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
             >
               Retry
             </button>
@@ -270,7 +270,7 @@ export default function StudentDirectory() {
               value={filters.search}
               onChange={(e) => setFilters({ ...filters, search: e.target.value })}
               placeholder="Search name, USN, email, skill..."
-              className="inst-input py-2 pl-10 pr-3.5 text-[14px] rounded-xl"
+              className="inst-input py-2 pl-10 pr-3.5 text-[14.5px] rounded-xl"
             />
           </div>
 
@@ -278,7 +278,7 @@ export default function StudentDirectory() {
             aria-label="Filter by branch"
             value={filters.branch}
             onChange={(e) => setFilters({ ...filters, branch: e.target.value })}
-            className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+            className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
           >
             <option value="ALL">All Branches</option>
             {ALLOWED_BRANCHES.map((b) => (
@@ -292,7 +292,7 @@ export default function StudentDirectory() {
             aria-label="Filter by offer tier"
             value={filters.tier}
             onChange={(e) => setFilters({ ...filters, tier: e.target.value })}
-            className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+            className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
           >
             <option value="all">All Tiers</option>
             <option value="placed">Placed (All Tiers)</option>
@@ -306,7 +306,7 @@ export default function StudentDirectory() {
             aria-label="Sort students"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
+            className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14.5px] rounded-xl"
           >
             <option value="cgpa_desc">CGPA: High → Low</option>
             <option value="cgpa_asc">CGPA: Low → High</option>
@@ -318,18 +318,18 @@ export default function StudentDirectory() {
         {/* Inline Numeric Filters + Actions Row */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-[var(--border-default)]">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-2 text-[13px] text-[var(--text-muted)] normal-case tracking-normal">
+            <label className="inline-flex items-center gap-2 text-[13.5px] text-[var(--text-muted)] normal-case tracking-normal">
               <span>Batch</span>
               <input
                 type="number"
                 value={filters.batch_year}
                 onChange={(e) => setFilters({ ...filters, batch_year: e.target.value })}
                 placeholder="2026"
-                className="inst-input w-24 py-1.5 px-3 text-[13.5px] font-mono-data rounded-xl"
+                className="inst-input w-24 py-1.5 px-3 text-[14px] font-mono-data rounded-xl"
               />
             </label>
 
-            <label className="inline-flex items-center gap-2 text-[13px] text-[var(--text-muted)] normal-case tracking-normal">
+            <label className="inline-flex items-center gap-2 text-[13.5px] text-[var(--text-muted)] normal-case tracking-normal">
               <span>Min CGPA</span>
               <input
                 type="number"
@@ -339,11 +339,11 @@ export default function StudentDirectory() {
                 value={filters.min_cgpa}
                 onChange={(e) => setFilters({ ...filters, min_cgpa: e.target.value })}
                 placeholder="7.5"
-                className="inst-input w-24 py-1.5 px-3 text-[13.5px] font-mono-data rounded-xl"
+                className="inst-input w-24 py-1.5 px-3 text-[14px] font-mono-data rounded-xl"
               />
             </label>
 
-            <label className="inline-flex items-center gap-2 text-[13px] text-[var(--text-muted)] normal-case tracking-normal">
+            <label className="inline-flex items-center gap-2 text-[13.5px] text-[var(--text-muted)] normal-case tracking-normal">
               <span>Max Backlogs</span>
               <input
                 type="number"
@@ -351,7 +351,7 @@ export default function StudentDirectory() {
                 value={filters.max_backlogs}
                 onChange={(e) => setFilters({ ...filters, max_backlogs: e.target.value })}
                 placeholder="0"
-                className="inst-input w-24 py-1.5 px-3 text-[13.5px] font-mono-data rounded-xl"
+                className="inst-input w-24 py-1.5 px-3 text-[14px] font-mono-data rounded-xl"
               />
             </label>
           </div>
@@ -360,7 +360,7 @@ export default function StudentDirectory() {
             <button
               type="button"
               onClick={handleReset}
-              className={`px-4 py-1.5 rounded-full text-[13.5px] font-medium border transition-colors ${
+              className={`px-4 py-1.5 rounded-full text-[14px] font-medium border transition-colors ${
                 hasActiveFilters
                   ? "bg-[var(--bg-elevated)] border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
                   : "bg-transparent border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
@@ -370,7 +370,7 @@ export default function StudentDirectory() {
             </button>
             <button
               type="submit"
-              className="inst-btn-primary py-1.5 px-4 text-[13.5px]"
+              className="inst-btn-primary py-1.5 px-4 text-[14px]"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.75} />
               Apply
@@ -392,7 +392,7 @@ export default function StudentDirectory() {
               <button
                 type="button"
                 onClick={handleReset}
-                className="inst-btn-secondary py-1.5 px-4 text-[13.5px]"
+                className="inst-btn-secondary py-1.5 px-4 text-[14px]"
               >
                 Reset Filters
               </button>
@@ -417,16 +417,16 @@ export default function StudentDirectory() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h3 className="font-serif-display text-[20px] font-medium leading-[1.25] text-[var(--text-primary)]">
+                      <h3 className="font-serif-display text-[21px] font-medium leading-[1.25] text-[var(--text-primary)]">
                         {s.Name}
                       </h3>
-                      <span className="font-mono-data text-[12.5px] bg-[var(--bg-elevated)] border border-[var(--border-default)] px-2.5 py-0.5 rounded-full text-[var(--text-secondary)]">
+                      <span className="font-mono-data text-[13.5px] bg-[var(--bg-elevated)] border border-[var(--border-default)] px-2.5 py-0.5 rounded-full text-[var(--text-secondary)]">
                         {s.USN || "-"}
                       </span>
                       <OfferTierPill tier={s.Highest_Offer_Tier} />
                     </div>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13.5px] text-[var(--text-secondary)]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] text-[var(--text-secondary)]">
                       <span className="inline-flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                         <span className="font-medium text-[var(--text-primary)]">{s.Dept}</span>
@@ -473,14 +473,14 @@ export default function StudentDirectory() {
                       {visibleSkills.map((skill, idx) => (
                         <span
                           key={`${skill}-${idx}`}
-                          className="px-2.5 py-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[12.5px] text-[var(--text-secondary)]"
+                          className="px-2.5 py-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] text-[var(--text-secondary)]"
                         >
                           {skill}
                         </span>
                       ))}
                       {overflowCount > 0 && (
                         <span
-                          className="px-2 py-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-strong)] font-mono-data text-[12px] text-[var(--text-muted)]"
+                          className="px-2 py-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-strong)] font-mono-data text-[12.5px] text-[var(--text-muted)]"
                           title={skills.slice(5).join(", ")}
                         >
                           +{overflowCount}
@@ -488,7 +488,7 @@ export default function StudentDirectory() {
                       )}
                     </>
                   ) : (
-                    <span className="text-[13px] text-[var(--text-muted)]">No skills listed</span>
+                    <span className="text-[13.5px] text-[var(--text-muted)]">No skills listed</span>
                   )}
                 </div>
               </article>

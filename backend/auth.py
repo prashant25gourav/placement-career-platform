@@ -14,7 +14,28 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-AUTH_SECRET = os.getenv("AUTH_SECRET", "dev-change-me")
+_WEAK_SECRET_PLACEHOLDERS = {
+    "",
+    "dev-change-me",
+    "change_me",
+    "change_me_to_a_32_character_minimum_secret",
+}
+_is_dev_mode = (
+    os.getenv("FLASK_DEBUG", "False").strip().lower() in ("1", "true", "yes")
+    or os.getenv("FLASK_ENV", "").strip().lower() == "development"
+)
+_raw_auth_secret = (os.getenv("AUTH_SECRET") or "").strip()
+
+if not _raw_auth_secret or _raw_auth_secret in _WEAK_SECRET_PLACEHOLDERS or len(_raw_auth_secret) < 32:
+    if _is_dev_mode:
+        AUTH_SECRET = _raw_auth_secret or "dev-change-me"
+    else:
+        raise RuntimeError(
+            "AUTH_SECRET must be set to a strong random string (at least 32 characters) "
+            "when running outside development mode (FLASK_DEBUG=False)."
+        )
+else:
+    AUTH_SECRET = _raw_auth_secret
 
 # Optional callback registered by app.py to check live DB status of admin accounts
 # Signature: fn(user_id) -> dict | None with keys Admin_Role, Assigned_Branches, Is_Active, Name, Email

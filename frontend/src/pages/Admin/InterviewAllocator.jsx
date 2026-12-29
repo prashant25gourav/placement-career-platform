@@ -91,7 +91,7 @@ function compareSlotsUpcoming(a, b) {
 }
 
 const LABEL_CLS =
-  "block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
+  "block text-[14px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
 
 export default function InterviewAllocator() {
   const [drives, setDrives] = useState([]);
@@ -526,7 +526,7 @@ export default function InterviewAllocator() {
               </div>
             </div>
 
-            <label className="flex items-center gap-2.5 text-[13.5px] text-[var(--text-secondary)] cursor-pointer normal-case tracking-normal pt-1">
+            <label className="flex items-center gap-2.5 text-[14px] text-[var(--text-secondary)] cursor-pointer normal-case tracking-normal pt-1">
               <input
                 type="checkbox"
                 checked={form.include_applied}
@@ -556,7 +556,7 @@ export default function InterviewAllocator() {
               <h2 className="font-serif-display text-[22px] font-medium leading-[1.25] text-[var(--text-primary)]">
                 Interview Schedule
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13px] text-[var(--text-secondary)]">
+              <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13.5px] text-[var(--text-secondary)]">
                 {filteredSlots.length}
               </span>
             </div>
@@ -566,7 +566,7 @@ export default function InterviewAllocator() {
                 aria-label="Sort schedule"
                 value={sortMode}
                 onChange={(e) => setSortMode(e.target.value)}
-                className="inst-input w-full sm:w-auto py-1.5 pl-3.5 pr-8 text-[13.5px] rounded-xl"
+                className="inst-input w-full sm:w-auto py-1.5 pl-3.5 pr-8 text-[14px] rounded-xl"
               >
                 <option value="latest_allotment">Latest Allotment</option>
                 <option value="upcoming">Upcoming Schedule</option>
@@ -577,7 +577,7 @@ export default function InterviewAllocator() {
                 aria-label="Filter schedule by drive"
                 value={filterDriveId}
                 onChange={(e) => setFilterDriveId(e.target.value)}
-                className="inst-input w-full sm:w-auto max-w-[210px] py-1.5 pl-3.5 pr-8 text-[13.5px] rounded-xl"
+                className="inst-input w-full sm:w-auto max-w-[210px] py-1.5 pl-3.5 pr-8 text-[14px] rounded-xl"
               >
                 <option value="">All Drives</option>
                 {drives.map((d) => (
@@ -597,7 +597,7 @@ export default function InterviewAllocator() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search student, interviewer..."
-                  className="inst-input py-1.5 pl-9 pr-3 text-[13.5px] rounded-xl"
+                  className="inst-input py-1.5 pl-9 pr-3 text-[14px] rounded-xl"
                 />
               </div>
             </div>
@@ -618,18 +618,18 @@ export default function InterviewAllocator() {
                 >
                   <div className="px-4 py-3 border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                      <span className="inline-flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-3 py-0.5 text-[13px] font-medium text-[var(--text-primary)] whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full px-3 py-0.5 text-[13.5px] font-medium text-[var(--text-primary)] whitespace-nowrap">
                         <span
                           aria-hidden="true"
                           className="w-1.5 h-1.5 rounded-full shrink-0 bg-[var(--brand-terracotta)]"
                         />
                         <span>{group.panelLabel}</span>
                       </span>
-                      <span className="text-[13px] text-[var(--text-muted)] truncate">
+                      <span className="text-[13.5px] text-[var(--text-muted)] truncate">
                         {group.driveLabel}
                       </span>
                     </div>
-                    <span className="font-mono-data text-[13px] text-[var(--text-muted)] whitespace-nowrap">
+                    <span className="font-mono-data text-[13.5px] text-[var(--text-muted)] whitespace-nowrap">
                       {group.slots.length} {group.slots.length === 1 ? "slot" : "slots"}
                     </span>
                   </div>
@@ -646,11 +646,11 @@ export default function InterviewAllocator() {
                           <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 min-w-0 flex-1">
                             {/* Time & Date */}
                             <div className="shrink-0 min-w-[132px]">
-                              <div className="inline-flex items-center gap-1.5 font-mono-data text-[13.5px] font-medium text-[var(--text-primary)] whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5 font-mono-data text-[14px] font-medium text-[var(--text-primary)] whitespace-nowrap">
                                 <Clock className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                                 <span>{formatTimeRange(sl.Start_Time, sl.End_Time)}</span>
                               </div>
-                              <div className="font-mono-data text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                              <div className="font-mono-data text-[13.5px] text-[var(--text-muted)] mt-0.5">
                                 {formatDisplayDate(sl.Start_Time)}
                               </div>
                             </div>
@@ -662,23 +662,23 @@ export default function InterviewAllocator() {
                                   {sl.Student_Name}
                                 </span>
                                 {sl.USN && (
-                                  <span className="font-mono-data text-[12px] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)]">
+                                  <span className="font-mono-data text-[12.5px] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)]">
                                     {sl.USN}
                                   </span>
                                 )}
                                 {sl.Round_Type && (
-                                  <span className="text-[12px] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)]">
+                                  <span className="text-[12.5px] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)]">
                                     {sl.Round_Type}
                                   </span>
                                 )}
                                 {latestBatchIds.has(sl.Slot_ID) && (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)]">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12.5px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)]">
                                     Latest
                                   </span>
                                 )}
                                 {(sl.Application_Status === "Selected" || sl.Application_Status === "Rejected") && (
                                   <span
-                                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[12px] font-medium border"
+                                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[12.5px] font-medium border"
                                     style={
                                       sl.Application_Status === "Selected"
                                         ? {
@@ -707,7 +707,7 @@ export default function InterviewAllocator() {
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[13.5px] text-[var(--text-secondary)] mt-0.5 truncate">
+                              <div className="text-[14px] text-[var(--text-secondary)] mt-0.5 truncate">
                                 {sortMode === "latest_drive"
                                   ? `${formatPanelLabel(sl.Panel_Name, sl.Company_Name)} · ${sl.Role}`
                                   : `${sl.Company_Name} · ${sl.Role}`}
@@ -723,7 +723,7 @@ export default function InterviewAllocator() {
                                   href={venue.trim()}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] max-w-[160px] truncate"
+                                  className="inline-flex items-center gap-1.5 text-[13.5px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] max-w-[160px] truncate"
                                   title={venue}
                                 >
                                   <Video className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
@@ -731,7 +731,7 @@ export default function InterviewAllocator() {
                                 </a>
                               ) : (
                                 <span
-                                  className="inline-flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)] max-w-[170px] truncate"
+                                  className="inline-flex items-center gap-1.5 text-[13.5px] text-[var(--text-secondary)] max-w-[170px] truncate"
                                   title={venue}
                                 >
                                   <MapPin className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />

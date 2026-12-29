@@ -33,7 +33,7 @@ function StatusDotPill({ status }) {
   if (status === "Verified") dotColor = "var(--dot-sage)";
   else if (status === "Rejected" || status === "Outdated") dotColor = "var(--dot-rose)";
   return (
-    <span className="status-pill text-[13px]">
+    <span className="status-pill text-[13.5px]">
       <span
         aria-hidden="true"
         className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -238,13 +238,13 @@ export default function ResumeVault() {
               <span className="font-serif-display text-[36px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
                 {student && student.CGPA != null ? Number(student.CGPA).toFixed(2) : "-"}
               </span>
-              <span className="text-[13.5px] text-[var(--text-muted)]">CGPA</span>
+              <span className="text-[14px] text-[var(--text-muted)]">CGPA</span>
             </div>
             <div className="inline-flex items-baseline gap-1.5 border-l border-[var(--border-default)] pl-5">
               <span className="font-serif-display text-[36px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
                 {student ? backlogsCount : "-"}
               </span>
-              <span className="text-[13.5px] text-[var(--text-muted)]">
+              <span className="text-[14px] text-[var(--text-muted)]">
                 {backlogsCount === 1 ? "Backlog" : "Backlogs"}
               </span>
             </div>
@@ -296,14 +296,14 @@ export default function ResumeVault() {
               type="button"
               onClick={handleGenerate}
               disabled={generating}
-              className="inst-btn-secondary py-2 px-4 text-[14px]"
+              className="inst-btn-secondary py-2 px-4 text-[14.5px]"
             >
               Generate Resume
             </button>
             <button
               type="button"
               onClick={() => setUploadOpen(true)}
-              className="inst-btn-primary py-2 px-4 text-[14px]"
+              className="inst-btn-primary py-2 px-4 text-[14.5px]"
             >
               Upload Resume
             </button>
@@ -341,7 +341,7 @@ export default function ResumeVault() {
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {r.Is_Default && (
-                        <span className="badge-base tier-super-dream inline-flex items-center gap-1 text-[13px]">
+                        <span className="badge-base tier-super-dream inline-flex items-center gap-1 text-[13.5px]">
                           <Star className="w-3 h-3" strokeWidth={2} />
                           Default
                         </span>
@@ -376,14 +376,14 @@ export default function ResumeVault() {
                   </div>
 
                   {r.is_outdated && (
-                    <div className="mt-3 inline-flex items-center gap-1.5 text-[13.5px] text-[var(--lock-text)]">
+                    <div className="mt-3 inline-flex items-center gap-1.5 text-[14px] text-[var(--lock-text)]">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                       <span>Academic snapshot changed: upload or generate a new resume</span>
                     </div>
                   )}
 
                   {r.Admin_Remarks && (
-                    <div className="mt-3 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] text-[var(--text-secondary)] flex items-center gap-2">
+                    <div className="mt-3 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[14px] text-[var(--text-secondary)] flex items-center gap-2">
                       <MessageSquare className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                       <span>{r.Admin_Remarks}</span>
                     </div>
@@ -393,10 +393,10 @@ export default function ResumeVault() {
                 {/* Zone 2: Skills (capped at 8, expandable) */}
                 <div className="mt-5 pt-4 border-t border-[var(--border-default)]">
                   <div className="flex items-center gap-2 mb-2.5">
-                    <span className="text-[13.5px] font-medium text-[var(--text-secondary)]">
+                    <span className="text-[14px] font-medium text-[var(--text-secondary)]">
                       Skills
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[12px] text-[var(--text-muted)]">
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[12.5px] text-[var(--text-muted)]">
                       {skills.length}
                     </span>
                   </div>
@@ -405,7 +405,7 @@ export default function ResumeVault() {
                       {visibleSkills.map((s) => (
                         <span
                           key={s}
-                          className="px-3 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] text-[var(--text-primary)]"
+                          className="px-3 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[14px] text-[var(--text-primary)]"
                         >
                           {s}
                         </span>
@@ -419,24 +419,24 @@ export default function ResumeVault() {
                               [r.Resume_ID]: !isSkillsExpanded,
                             }))
                           }
-                          className="px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                          className="px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] text-[13.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                         >
                           {isSkillsExpanded ? "Show less" : `+${hiddenSkillsCount} more`}
                         </button>
                       )}
                     </div>
                   ) : (
-                    <span className="text-[14px] text-[var(--text-muted)]">None detected</span>
+                    <span className="text-[14.5px] text-[var(--text-muted)]">None detected</span>
                   )}
                 </div>
 
                 {/* Zone 3: Attached Drives */}
                 <div className="mt-4 pt-4 border-t border-[var(--border-default)]">
                   <div className="flex items-center gap-2 mb-2.5">
-                    <span className="text-[13.5px] font-medium text-[var(--text-secondary)]">
+                    <span className="text-[14px] font-medium text-[var(--text-secondary)]">
                       Attached Drives
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[12px] text-[var(--text-muted)]">
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[12.5px] text-[var(--text-muted)]">
                       {attached.length}
                     </span>
                   </div>
@@ -445,14 +445,14 @@ export default function ResumeVault() {
                       {attached.map((d) => (
                         <span
                           key={`${d.internship_id}-${d.role}`}
-                          className="px-3 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] text-[var(--text-primary)]"
+                          className="px-3 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[14px] text-[var(--text-primary)]"
                         >
                           {d.company_name} &middot; {d.role}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <span className="text-[14px] text-[var(--text-muted)]">Not attached</span>
+                    <span className="text-[14.5px] text-[var(--text-muted)]">Not attached</span>
                   )}
                 </div>
 
@@ -467,7 +467,7 @@ export default function ResumeVault() {
                           .downloadVaultResume(studentId, r.Resume_ID, `${r.Label}.pdf`)
                           .catch((err) => setBanner({ type: "error", message: err.message }))
                       }
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] px-3.5 py-1.5 text-[13.5px] font-medium text-[var(--text-primary)] transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] px-3.5 py-1.5 text-[14px] font-medium text-[var(--text-primary)] transition-colors"
                     >
                       <Download className="w-3.5 h-3.5 text-[var(--text-muted)]" strokeWidth={1.75} />
                       Download PDF
@@ -476,7 +476,7 @@ export default function ResumeVault() {
                       <button
                         type="button"
                         onClick={() => handleSetDefault(r.Resume_ID)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] px-3.5 py-1.5 text-[13.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] px-3.5 py-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                       >
                         <Star className="w-3.5 h-3.5 text-[var(--text-muted)]" strokeWidth={1.75} />
                         Set Default
@@ -493,7 +493,7 @@ export default function ResumeVault() {
                         ? "Cannot delete resume attached to an active application"
                         : "Delete resume"
                     }
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--dot-rose)] px-3.5 py-1.5 text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--lock-text)] disabled:opacity-40 disabled:hover:border-[var(--border-default)] disabled:hover:text-[var(--text-muted)] transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--dot-rose)] px-3.5 py-1.5 text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--lock-text)] disabled:opacity-40 disabled:hover:border-[var(--border-default)] disabled:hover:text-[var(--text-muted)] transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                     Delete
@@ -516,7 +516,7 @@ export default function ResumeVault() {
       >
         <form onSubmit={handleUpload} className="space-y-4">
           <div>
-            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
+            <label className="block text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               Version Label
             </label>
             <input
@@ -530,7 +530,7 @@ export default function ResumeVault() {
           </div>
 
           <div>
-            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
+            <label className="block text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               Resume File (PDF only)
             </label>
             <input
@@ -540,14 +540,14 @@ export default function ResumeVault() {
               onChange={(e) =>
                 setUploadForm({ ...uploadForm, resume_pdf: e.target.files[0] || null })
               }
-              className="inst-input text-[13px]"
+              className="inst-input text-[13.5px]"
             />
-            <p className="text-[13px] text-[var(--text-muted)] mt-1 tracking-[0.03em]">
+            <p className="text-[13.5px] text-[var(--text-muted)] mt-1 tracking-[0.03em]">
               Skills will be extracted automatically. Status starts as Pending until TPO verification.
             </p>
           </div>
 
-          <label className="flex items-center gap-2 text-[14px] text-[var(--text-primary)]">
+          <label className="flex items-center gap-2 text-[14.5px] text-[var(--text-primary)]">
             <input
               type="checkbox"
               checked={uploadForm.set_default}

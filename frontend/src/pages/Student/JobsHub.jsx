@@ -76,7 +76,7 @@ function StatusDotPill({ status, label }) {
   if (isRejected) {
     return (
       <span
-        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border whitespace-nowrap"
+        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[13.5px] font-medium border whitespace-nowrap"
         style={{
           backgroundColor: "var(--rejected-bg)",
           borderColor: "var(--rejected-border)",
@@ -195,7 +195,7 @@ function MatchRing({ score }) {
           strokeLinecap="butt"
         />
       </svg>
-      <span className="font-mono-data absolute text-[13px] font-semibold text-[var(--text-primary)]">
+      <span className="font-mono-data absolute text-[13.5px] font-semibold text-[var(--text-primary)]">
         {Math.round(pct)}%
       </span>
     </div>
@@ -528,7 +528,7 @@ export default function JobsHub() {
                   >
                     <span>{tab.label}</span>
                     <span
-                      className={`font-mono-data text-[12.5px] px-2 py-0.5 rounded-full ${
+                      className={`font-mono-data text-[13.5px] px-2 py-0.5 rounded-full ${
                         active
                           ? "bg-[var(--brand-primary-fg)]/15 text-[var(--brand-primary-fg)]"
                           : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"
@@ -547,7 +547,7 @@ export default function JobsHub() {
               aria-label="Sort applications"
               value={appSort}
               onChange={(e) => setAppSort(e.target.value)}
-              className="inst-input w-auto bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-[14px] text-[var(--text-primary)]"
+              className="inst-input w-auto bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-[14.5px] text-[var(--text-primary)]"
             >
               <option value="date_desc">Date: Newest</option>
               <option value="date_asc">Date: Oldest</option>
@@ -675,7 +675,7 @@ export default function JobsHub() {
                   key={opt.id}
                   type="button"
                   onClick={() => setEligFilter(opt.id)}
-                  className={`px-4 py-1.5 text-[14px] font-medium rounded-full transition-colors ${
+                  className={`px-4 py-1.5 text-[14.5px] font-medium rounded-full transition-colors ${
                     eligFilter === opt.id
                       ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -690,7 +690,7 @@ export default function JobsHub() {
               aria-label="Filter by job type"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="inst-input w-auto bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-[14px] text-[var(--text-primary)]"
+              className="inst-input w-auto bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-[14.5px] text-[var(--text-primary)]"
             >
               <option value="all">All Types</option>
               <option value="Full-Time">Full-Time</option>
@@ -702,7 +702,7 @@ export default function JobsHub() {
               aria-label="Filter by placement tier"
               value={tierFilter}
               onChange={(e) => setTierFilter(e.target.value)}
-              className="inst-input w-auto bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-[14px] text-[var(--text-primary)]"
+              className="inst-input w-auto bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-[14.5px] text-[var(--text-primary)]"
             >
               <option value="all">All Tiers</option>
               <option value="TIER_1">Tier 1 (&gt; ₹12 LPA)</option>
@@ -715,7 +715,7 @@ export default function JobsHub() {
               aria-label="Sort drives"
               value={oppSort}
               onChange={(e) => setOppSort(e.target.value)}
-              className="inst-input w-auto bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-[14px] text-[var(--text-primary)]"
+              className="inst-input w-auto bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-[14.5px] text-[var(--text-primary)]"
             >
               <option value="date_asc">Date: Soonest</option>
               <option value="date_desc">Date: Latest</option>
@@ -730,7 +730,7 @@ export default function JobsHub() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search company, role, skill, or tier..."
-                className="inst-input pl-9 py-2 text-[14px]"
+                className="inst-input pl-9 py-2 text-[14.5px]"
               />
             </div>
           </div>
@@ -741,7 +741,7 @@ export default function JobsHub() {
               {loading ? (
                 <CardSkeleton count={3} />
               ) : filteredDrives.length === 0 ? (
-                <div className="inst-card p-8 text-center text-[14px] text-[var(--text-muted)]">
+                <div className="inst-card p-8 text-center text-[14.5px] text-[var(--text-muted)]">
                   No active drives match your current filters.
                 </div>
               ) : (
@@ -781,7 +781,7 @@ export default function JobsHub() {
                           </div>
                           <div className="text-[15px] text-[var(--text-secondary)] mt-0.5">{drive.Company_Name}</div>
 
-                          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[14px] text-[var(--text-secondary)] mt-3">
+                          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[14.5px] text-[var(--text-secondary)] mt-3">
                             <span className="inline-flex items-center gap-1.5">
                               <GraduationCap className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                               <span className="font-mono-data">≥ {Number(drive.Min_CGPA || 0).toFixed(2)}</span>
@@ -809,7 +809,7 @@ export default function JobsHub() {
                           {!drive.Is_Eligible && (
                             <div
                               title={Array.isArray(drive.Reasons) ? drive.Reasons.join(" · ") : undefined}
-                              className="mt-2.5 inline-flex items-center gap-1.5 text-[13.5px] text-[var(--lock-text)]"
+                              className="mt-2.5 inline-flex items-center gap-1.5 text-[14px] text-[var(--lock-text)]"
                             >
                               <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                               <span>{summarizeLockReason(drive.Reasons)}</span>
@@ -836,7 +836,7 @@ export default function JobsHub() {
                                 [drive.Internship_ID]: e.target.value,
                               }))
                             }
-                            className="inst-input py-2 text-[13px]"
+                            className="inst-input py-2 text-[13.5px]"
                           >
                             {verifiedResumes.map((r) => (
                               <option key={r.Resume_ID} value={r.Resume_ID}>
@@ -850,7 +850,7 @@ export default function JobsHub() {
                           <button
                             type="button"
                             onClick={() => toggleSkillGap(drive.Internship_ID)}
-                            className="inst-btn-secondary py-2 px-4 text-[14px]"
+                            className="inst-btn-secondary py-2 px-4 text-[14.5px]"
                           >
                             Skill Match
                             {isExpanded ? (
@@ -864,7 +864,7 @@ export default function JobsHub() {
                             <button
                               type="button"
                               disabled
-                              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] opacity-75 cursor-not-allowed whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] opacity-75 cursor-not-allowed whitespace-nowrap"
                             >
                               <XCircle className="w-3.5 h-3.5 text-[var(--dot-rose)]" strokeWidth={1.75} />
                               Drive Closed
@@ -873,14 +873,14 @@ export default function JobsHub() {
                             <button
                               type="button"
                               disabled
-                              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] opacity-75 cursor-not-allowed"
+                              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] opacity-75 cursor-not-allowed"
                             >
                               <Lock className="w-3.5 h-3.5" strokeWidth={1.75} />
                               Locked
                             </button>
                           ) : alreadyApplied ? (
                             <div className="flex flex-col items-end gap-1">
-                              <span className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-medium bg-[var(--verified-bg)] border border-[var(--verified-border)] text-[var(--verified-text)]">
+                              <span className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14.5px] font-medium bg-[var(--verified-bg)] border border-[var(--verified-border)] text-[var(--verified-text)]">
                                 <Check className="w-3.5 h-3.5" strokeWidth={2.25} />
                                 Applied
                               </span>
@@ -890,7 +890,7 @@ export default function JobsHub() {
                                   setActiveTab("applications");
                                   setSearchParams({ tab: "applications" });
                                 }}
-                                className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-2 whitespace-nowrap"
+                                className="inline-flex items-center gap-1 text-[13.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-2 whitespace-nowrap"
                               >
                                 View in Applications
                                 <ArrowRight className="w-3 h-3" strokeWidth={1.75} />
@@ -901,7 +901,7 @@ export default function JobsHub() {
                               type="button"
                               onClick={() => handleApply(drive)}
                               disabled={applyingId === drive.Internship_ID}
-                              className="inst-btn-primary py-2 px-5 text-[14px]"
+                              className="inst-btn-primary py-2 px-5 text-[14.5px]"
                             >
                               {applyingId === drive.Internship_ID ? "Submitting..." : "Apply"}
                             </button>
@@ -913,13 +913,13 @@ export default function JobsHub() {
                     {/* Inline Skill Match & Missing Requirements */}
                     {isExpanded && (
                       <div className="border-t border-[var(--border-default)] bg-[var(--bg-canvas)]/70 px-6 py-4">
-                        <div className="text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] mb-3">
+                        <div className="text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)] mb-3">
                           Skill Match &amp; Missing Requirements
                         </div>
                         {!gap ? (
-                          <div className="text-[14px] text-[var(--text-muted)]">Calculating skill match...</div>
+                          <div className="text-[14.5px] text-[var(--text-muted)]">Calculating skill match...</div>
                         ) : gap.error ? (
-                          <div className="text-[14px] text-[var(--danger-text)]">{gap.error}</div>
+                          <div className="text-[14.5px] text-[var(--danger-text)]">{gap.error}</div>
                         ) : (
                           <div className="flex flex-col sm:flex-row sm:items-center gap-5">
                             <MatchRing score={gap.match_score} />
@@ -934,7 +934,7 @@ export default function JobsHub() {
                                 />
                               </div>
                               <div>
-                                <span className="text-[13px] font-medium text-[var(--text-secondary)] mr-2 tracking-[0.03em]">
+                                <span className="text-[13.5px] font-medium text-[var(--text-secondary)] mr-2 tracking-[0.03em]">
                                   Matched Skills:
                                 </span>
                                 {gap.matched_skills && gap.matched_skills.length > 0 ? (
@@ -946,11 +946,11 @@ export default function JobsHub() {
                                     ))}
                                   </span>
                                 ) : (
-                                  <span className="text-[13px] text-[var(--text-muted)]">None matched yet</span>
+                                  <span className="text-[13.5px] text-[var(--text-muted)]">None matched yet</span>
                                 )}
                               </div>
                               <div>
-                                <span className="text-[13px] font-medium text-[var(--text-secondary)] mr-2 tracking-[0.03em]">
+                                <span className="text-[13.5px] font-medium text-[var(--text-secondary)] mr-2 tracking-[0.03em]">
                                   Missing Requirements:
                                 </span>
                                 {gap.missing_skills && gap.missing_skills.length > 0 ? (
@@ -962,7 +962,7 @@ export default function JobsHub() {
                                     ))}
                                   </span>
                                 ) : (
-                                  <span className="text-[13px] text-[var(--verified-text)]">
+                                  <span className="text-[13.5px] text-[var(--verified-text)]">
                                     All listed requirements covered
                                   </span>
                                 )}
@@ -1006,7 +1006,7 @@ export default function JobsHub() {
                     setActiveTab("opportunities");
                     setSearchParams({});
                   }}
-                  className="inst-btn-secondary py-2 px-5 text-[14px]"
+                  className="inst-btn-secondary py-2 px-5 text-[14.5px]"
                 >
                   Browse Opportunities
                   <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
@@ -1041,7 +1041,7 @@ export default function JobsHub() {
                         {app.Company_Name}
                       </div>
 
-                      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[14px] text-[var(--text-secondary)]">
+                      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[14.5px] text-[var(--text-secondary)]">
                         <span className="inline-flex items-center gap-1.5">
                           <FileText className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                           <span>{app.Resume_Label || "-"}</span>
@@ -1075,9 +1075,9 @@ export default function JobsHub() {
                       </div>
 
                       {isRejected && (app.Notes || app.Reviewed_At) && (
-                        <div className="mt-3 border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg text-[13px] text-[var(--text-secondary)] space-y-0.5">
+                        <div className="mt-3 border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg text-[13.5px] text-[var(--text-secondary)] space-y-0.5">
                           {app.Reviewed_At && (
-                            <div className="font-mono-data text-[12px] text-[var(--text-muted)]">
+                            <div className="font-mono-data text-[12.5px] text-[var(--text-muted)]">
                               Reviewed {formatDisplayDate(app.Reviewed_At)}
                             </div>
                           )}
@@ -1090,7 +1090,7 @@ export default function JobsHub() {
                   {/* Right Block: Optional Compensation + Dot-and-Line Stage Stepper */}
                   <div className="flex flex-col lg:items-end gap-3 shrink-0">
                     {compText && (
-                      <div className="font-serif-display text-[20px] font-medium text-[var(--text-primary)] leading-none tabular-nums">
+                      <div className="font-serif-display text-[21px] font-medium text-[var(--text-primary)] leading-none tabular-nums">
                         {compText}
                       </div>
                     )}
@@ -1106,7 +1106,7 @@ export default function JobsHub() {
                           return (
                             <React.Fragment key={st}>
                               {isCurrent ? (
-                                <span className="inline-flex items-center gap-2 text-[13.5px] font-medium px-3.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] whitespace-nowrap">
+                                <span className="inline-flex items-center gap-2 text-[14px] font-medium px-3.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] whitespace-nowrap">
                                   <span
                                     aria-hidden="true"
                                     className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -1120,7 +1120,7 @@ export default function JobsHub() {
                                   {label}
                                 </span>
                               ) : isCompleted ? (
-                                <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
                                   <CheckCircle2
                                     className="w-4 h-4 shrink-0"
                                     strokeWidth={1.75}
@@ -1129,7 +1129,7 @@ export default function JobsHub() {
                                   {label}
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1.5 text-[13.5px] text-[var(--text-muted)] whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1.5 text-[14px] text-[var(--text-muted)] whitespace-nowrap">
                                   <span
                                     aria-hidden="true"
                                     className="w-2 h-2 rounded-full bg-[var(--border-strong)] shrink-0"
@@ -1171,7 +1171,7 @@ export default function JobsHub() {
               <h2 className="font-serif-display text-[22px] font-medium leading-[1.2] text-[var(--text-primary)]">
                 On-Campus
               </h2>
-              <span className="px-3 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13px] text-[var(--text-secondary)]">
+              <span className="px-3 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13.5px] text-[var(--text-secondary)]">
                 {onCampusOffers.length}
               </span>
             </div>
@@ -1206,7 +1206,7 @@ export default function JobsHub() {
                           <div className="text-[15px] text-[var(--text-secondary)] mt-0.5">
                             {o.Company_Name}
                           </div>
-                          <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[14px] text-[var(--text-secondary)]">
+                          <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[14.5px] text-[var(--text-secondary)]">
                             <span className="inline-flex items-center gap-1.5">
                               <Building2 className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                               <span>Campus Drive</span>
@@ -1237,7 +1237,7 @@ export default function JobsHub() {
               <h2 className="font-serif-display text-[22px] font-medium leading-[1.2] text-[var(--text-primary)]">
                 Direct / Off-Campus
               </h2>
-              <span className="px-3 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13px] text-[var(--text-secondary)]">
+              <span className="px-3 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono-data text-[13.5px] text-[var(--text-secondary)]">
                 {offers.length}
               </span>
             </div>
@@ -1276,7 +1276,7 @@ export default function JobsHub() {
                             {off.Company_Name}
                           </div>
 
-                          <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[14px] text-[var(--text-secondary)]">
+                          <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[14.5px] text-[var(--text-secondary)]">
                             <span className="inline-flex items-center gap-1.5">
                               <Briefcase className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                               <span>{off.Offer_Type}</span>
@@ -1294,7 +1294,7 @@ export default function JobsHub() {
                                   .downloadOfferLetter(off.Offer_ID, `offer_${off.Offer_ID}.pdf`)
                                   .catch((err) => setBanner({ type: "error", message: err.message }))
                               }
-                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13px] font-medium text-[var(--text-primary)] transition-colors"
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] transition-colors"
                             >
                               <FileDown className="w-3.5 h-3.5 text-[var(--text-muted)]" strokeWidth={1.75} />
                               Proof PDF
@@ -1302,9 +1302,9 @@ export default function JobsHub() {
                           </div>
 
                           {off.Status === "Rejected" ? (
-                            <div className="mt-3 border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg text-[13px] text-[var(--text-secondary)] space-y-0.5">
+                            <div className="mt-3 border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg text-[13.5px] text-[var(--text-secondary)] space-y-0.5">
                               {off.Reviewed_At && (
-                                <div className="font-mono-data text-[12px] text-[var(--text-muted)]">
+                                <div className="font-mono-data text-[12.5px] text-[var(--text-muted)]">
                                   Reviewed {formatDisplayDate(off.Reviewed_At)}
                                 </div>
                               )}
@@ -1312,7 +1312,7 @@ export default function JobsHub() {
                             </div>
                           ) : (
                             off.Admin_Remarks && (
-                              <div className="mt-2 text-[14px] text-[var(--text-muted)]">
+                              <div className="mt-2 text-[14.5px] text-[var(--text-muted)]">
                                 {off.Admin_Remarks}
                               </div>
                             )
@@ -1348,7 +1348,7 @@ export default function JobsHub() {
       >
         <form onSubmit={handleOfferSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
+            <label className="block text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               Company Name
             </label>
             <input
@@ -1360,7 +1360,7 @@ export default function JobsHub() {
             />
           </div>
           <div>
-            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
+            <label className="block text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               Role Title
             </label>
             <input
@@ -1373,7 +1373,7 @@ export default function JobsHub() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
+              <label className="block text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
                 Offer Type
               </label>
               <select
@@ -1387,7 +1387,7 @@ export default function JobsHub() {
             </div>
             {offerForm.offer_type === "Full-Time" ? (
               <div>
-                <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
+                <label className="block text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
                   Package (LPA)
                 </label>
                 <input
@@ -1402,7 +1402,7 @@ export default function JobsHub() {
               </div>
             ) : (
               <div>
-                <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
+                <label className="block text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
                   Stipend / Month (₹)
                 </label>
                 <input
@@ -1417,13 +1417,13 @@ export default function JobsHub() {
             )}
           </div>
 
-          <div className="flex items-center justify-between text-[13px] px-3 py-2 bg-[var(--bg-canvas)] border border-[var(--border-default)] rounded-[6px]">
+          <div className="flex items-center justify-between text-[13.5px] px-3 py-2 bg-[var(--bg-canvas)] border border-[var(--border-default)] rounded-[6px]">
             <span className="text-[var(--text-secondary)]">Classified Placement Tier</span>
             <span className={`badge-base ${tierBadgeClass(previewTier)}`}>{previewTier}</span>
           </div>
 
           <div>
-            <label className="block text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
+            <label className="block text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-secondary)] mb-1">
               Offer Letter PDF
             </label>
             <input
@@ -1433,7 +1433,7 @@ export default function JobsHub() {
               onChange={(e) =>
                 setOfferForm({ ...offerForm, offer_letter_pdf: e.target.files[0] || null })
               }
-              className="inst-input text-[13px]"
+              className="inst-input text-[13.5px]"
             />
           </div>
 

@@ -284,7 +284,7 @@ export default function StudentDashboard() {
             <button
               type="button"
               onClick={loadDashboard}
-              className="inst-btn-secondary py-1.5 px-4 text-[14px]"
+              className="inst-btn-secondary py-1.5 px-4 text-[14.5px]"
             >
               Retry
             </button>
@@ -328,7 +328,7 @@ export default function StudentDashboard() {
                 <span className="font-serif-display text-[40px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
                   {card.value}
                 </span>
-                <span className="text-[14px] font-medium text-[var(--text-muted)] group-hover:text-[var(--brand-terracotta)] transition-colors whitespace-nowrap">
+                <span className="text-[14.5px] font-medium text-[var(--text-muted)] group-hover:text-[var(--brand-terracotta)] transition-colors whitespace-nowrap">
                   {card.meta}
                 </span>
               </div>
@@ -369,14 +369,14 @@ export default function StudentDashboard() {
                       key={t.id}
                       type="button"
                       onClick={() => setNotifTab(t.id)}
-                      className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-[13.5px] font-medium whitespace-nowrap transition-colors ${
+                      className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-[14px] font-medium whitespace-nowrap transition-colors ${
                         active
                           ? "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-strong)]"
                           : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent"
                       }`}
                     >
                       <span>{t.label}</span>
-                      <span className="font-mono-data text-[12px] px-1.5 py-0.5 rounded-md bg-[var(--bg-elevated)] text-[var(--text-muted)]">
+                      <span className="font-mono-data text-[12.5px] px-1.5 py-0.5 rounded-md bg-[var(--bg-elevated)] text-[var(--text-muted)]">
                         {t.count}
                       </span>
                     </button>
@@ -426,14 +426,14 @@ export default function StudentDashboard() {
                               className="w-2.5 h-2.5 rounded-full bg-[var(--brand-terracotta)] hover:opacity-75 transition-opacity"
                             />
                           )}
-                          <span className="font-mono-data text-[13px] text-[var(--text-muted)] whitespace-nowrap">
+                          <span className="font-mono-data text-[13.5px] text-[var(--text-muted)] whitespace-nowrap">
                             {formatAlertDate(n.Created_At)}
                           </span>
                         </div>
                       </div>
 
                       {/* Sub-meta Line */}
-                      <div className="text-[13px] text-[var(--text-muted)] mt-0.5">
+                      <div className="text-[13.5px] text-[var(--text-muted)] mt-0.5">
                         {meta.subMeta}
                       </div>
 
@@ -450,7 +450,7 @@ export default function StudentDashboard() {
                           <button
                             type="button"
                             onClick={() => navigate(meta.actionTo)}
-                            className="px-3 py-1.5 text-[13px] font-medium rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[var(--text-primary)] inline-flex items-center gap-1.5 transition-colors"
+                            className="px-3 py-1.5 text-[13.5px] font-medium rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[var(--text-primary)] inline-flex items-center gap-1.5 transition-colors"
                           >
                             {meta.actionLabel}
                             <ArrowRight className="w-3.5 h-3.5 text-[var(--text-muted)]" strokeWidth={1.75} />
@@ -480,12 +480,12 @@ export default function StudentDashboard() {
                 <h2 className="font-serif-display text-[26px] font-medium leading-[1.15] text-[var(--text-primary)] truncate">
                   {student ? student.Name : "Student Record"}
                 </h2>
-                <div className="font-mono-data text-[14px] text-[var(--text-muted)] mt-1">
+                <div className="font-mono-data text-[14.5px] text-[var(--text-muted)] mt-1">
                   {student && student.USN ? student.USN : "USN Pending"}
                 </div>
               </div>
               <span
-                className={`badge-base px-3 py-1 text-[13.5px] shrink-0 ${
+                className={`badge-base px-3 py-1 text-[14px] shrink-0 ${
                   placementLabel !== "Unplaced" ? tierBadgeClass(placementLabel) : "badge-neutral"
                 }`}
               >
@@ -495,7 +495,7 @@ export default function StudentDashboard() {
 
             <div className="mt-5 pt-5 border-t border-[var(--border-default)] space-y-4">
               <div className="min-w-0">
-                <div className="text-[12.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
+                <div className="text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
                   Email
                 </div>
                 <div
@@ -508,7 +508,7 @@ export default function StudentDashboard() {
 
               <div className="grid grid-cols-4 gap-3">
                 <div>
-                  <div className="text-[12.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
+                  <div className="text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
                     Branch
                   </div>
                   <div className="text-[16px] font-medium text-[var(--text-primary)] mt-1">
@@ -516,7 +516,7 @@ export default function StudentDashboard() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[12.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
+                  <div className="text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
                     Batch
                   </div>
                   <div className="font-mono-data text-[16px] font-medium text-[var(--text-primary)] mt-1">
@@ -524,7 +524,7 @@ export default function StudentDashboard() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[12.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
+                  <div className="text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
                     CGPA
                   </div>
                   <div className="font-mono-data text-[17px] font-medium text-[var(--text-primary)] mt-1">
@@ -532,7 +532,7 @@ export default function StudentDashboard() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[12.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
+                  <div className="text-[13.5px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
                     Backlogs
                   </div>
                   <div className="font-mono-data text-[17px] font-medium text-[var(--text-primary)] mt-1">
@@ -553,7 +553,7 @@ export default function StudentDashboard() {
                 <button
                   type="button"
                   onClick={() => navigate("/student/profile")}
-                  className="text-[14px] font-medium text-[var(--brand-terracotta)] hover:underline inline-flex items-center gap-1"
+                  className="text-[14.5px] font-medium text-[var(--brand-terracotta)] hover:underline inline-flex items-center gap-1"
                 >
                   Edit Profile
                   <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
@@ -577,7 +577,7 @@ export default function StudentDashboard() {
               <button
                 type="button"
                 onClick={() => navigate("/student/jobs?tab=applications")}
-                className="text-[14px] font-medium text-[var(--brand-terracotta)] hover:underline inline-flex items-center gap-1 shrink-0"
+                className="text-[14.5px] font-medium text-[var(--brand-terracotta)] hover:underline inline-flex items-center gap-1 shrink-0"
               >
                 Applications <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
               </button>
@@ -591,13 +591,13 @@ export default function StudentDashboard() {
                   <div className="w-11 h-11 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] flex items-center justify-center">
                     <Calendar className="w-5 h-5 text-[var(--text-muted)]" strokeWidth={1.6} />
                   </div>
-                  <div className="font-serif-display text-[20px] font-medium text-[var(--text-primary)]">
+                  <div className="font-serif-display text-[21px] font-medium text-[var(--text-primary)]">
                     No interviews scheduled
                   </div>
                   <button
                     type="button"
                     onClick={() => navigate("/student/jobs?tab=applications")}
-                    className="inst-btn-secondary py-2 px-4 text-[14px]"
+                    className="inst-btn-secondary py-2 px-4 text-[14.5px]"
                   >
                     View Applications
                   </button>
@@ -613,7 +613,7 @@ export default function StudentDashboard() {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <div className="font-serif-display text-[20px] font-medium leading-tight text-[var(--text-primary)] truncate">
+                            <div className="font-serif-display text-[21px] font-medium leading-tight text-[var(--text-primary)] truncate">
                               {sl.Company_Name}
                             </div>
                             <div className="text-[14.5px] text-[var(--text-secondary)] truncate mt-0.5">
@@ -621,12 +621,12 @@ export default function StudentDashboard() {
                             </div>
                           </div>
                           <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
-                            <span className="badge-base badge-neutral text-[13px]">
+                            <span className="badge-base badge-neutral text-[13.5px]">
                               {sl.Round_Type}
                             </span>
                             {(sl.Application_Status === "Selected" || sl.Application_Status === "Rejected") && (
                               <span
-                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium border whitespace-nowrap"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border whitespace-nowrap"
                                 style={
                                   sl.Application_Status === "Selected"
                                     ? {
@@ -660,13 +660,13 @@ export default function StudentDashboard() {
                           <span className="font-mono-data text-[14.5px] text-[var(--text-primary)]">
                             {fmt.datePart} &middot; {fmt.timePart}
                           </span>
-                          <span className="font-mono-data text-[13.5px] text-[var(--text-muted)]">
+                          <span className="font-mono-data text-[14px] text-[var(--text-muted)]">
                             {sl.Panel_Name}
                           </span>
                         </div>
                         {sl.Location_Or_Link && (
                           <div
-                            className="text-[13.5px] text-[var(--text-muted)] truncate"
+                            className="text-[14px] text-[var(--text-muted)] truncate"
                             title={sl.Location_Or_Link}
                           >
                             {sl.Location_Or_Link}
@@ -718,14 +718,14 @@ export default function StudentDashboard() {
                     <h2 className="font-serif-display text-[22px] font-medium leading-[1.2] text-[var(--text-primary)]">
                       Rejected Decisions
                     </h2>
-                    <span className="font-mono-data text-[12.5px] px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-secondary)]">
+                    <span className="font-mono-data text-[13.5px] px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-secondary)]">
                       {rejectedItems.length}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => navigate("/student/jobs?tab=offers")}
-                    className="text-[14px] font-medium text-[var(--brand-terracotta)] hover:underline inline-flex items-center gap-1 shrink-0"
+                    className="text-[14.5px] font-medium text-[var(--brand-terracotta)] hover:underline inline-flex items-center gap-1 shrink-0"
                   >
                     Offers <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
                   </button>
@@ -743,13 +743,13 @@ export default function StudentDashboard() {
                           <div className="text-[14.5px] font-medium text-[var(--text-primary)] truncate">
                             {item.company} - {item.role}
                           </div>
-                          <div className="text-[12.5px] text-[var(--text-muted)]">
+                          <div className="text-[13.5px] text-[var(--text-muted)]">
                             {item.kind}
                             {item.reviewedAt ? ` · ${formatAlertDate(item.reviewedAt)}` : ""}
                           </div>
                         </div>
                         <span
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium border whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border whitespace-nowrap shrink-0"
                           style={{
                             backgroundColor: "var(--rejected-bg)",
                             borderColor: "var(--rejected-border)",
@@ -765,7 +765,7 @@ export default function StudentDashboard() {
                         </span>
                       </div>
                       {item.remarks && (
-                        <div className="border-l-2 border-l-[#C96868] bg-[var(--bg-surface)]/70 px-3 py-1.5 rounded-r-lg text-[13px] text-[var(--text-secondary)]">
+                        <div className="border-l-2 border-l-[#C96868] bg-[var(--bg-surface)]/70 px-3 py-1.5 rounded-r-lg text-[13.5px] text-[var(--text-secondary)]">
                           {item.remarks}
                         </div>
                       )}
