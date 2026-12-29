@@ -554,9 +554,9 @@ export default function ManageDrives() {
         >
           <option value="all">All Tiers</option>
           <option value="premier_group">Tier 1 &amp; Tier 2</option>
-          <option value="TIER_1">Tier 1 — Premier Offer</option>
-          <option value="TIER_2">Tier 2 — Standard Offer</option>
-          <option value="TIER_3">Tier 3 — Entry Offer</option>
+          <option value="TIER_1">Tier 1 (Premier Offer)</option>
+          <option value="TIER_2">Tier 2 (Standard Offer)</option>
+          <option value="TIER_3">Tier 3 (Entry Offer)</option>
           <option value="Internship">Internship</option>
         </select>
 

@@ -2420,8 +2420,13 @@ def get_drive_eligibility(internship_id):
         if request.args.get("recompute", "").lower() in ("1", "true", "yes"):
             recompute_drive_eligibility(cursor, db, internship_id)
 
+        scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        where_sql = f"WHERE {scope_clause}" if scope_clause else ""
+
         cursor.execute(
-            """
+            f"""
             SELECT
                 s.Student_ID, s.USN, s.Name, s.Dept, s.Email, s.CGPA,
                 s.Active_Backlogs, s.Highest_Offer_Tier,
@@ -2429,9 +2434,10 @@ def get_drive_eligibility(internship_id):
             FROM STUDENT s
             LEFT JOIN DRIVE_ELIGIBILITY e
                 ON e.Student_ID = s.Student_ID AND e.Internship_ID = %s
+            {where_sql}
             ORDER BY e.Is_Eligible DESC, s.CGPA DESC, s.Student_ID ASC
             """,
-            (internship_id,),
+            tuple([internship_id] + scope_params),
         )
         rows = cursor.fetchall()
         eligible_count = 0
@@ -3237,9 +3243,16 @@ def list_interviews():
         if payload.get("role") != "admin":
             conditions.append("sl.Student_ID = %s")
             params.append(payload.get("user_id"))
-        elif request.args.get("student_id"):
-            conditions.append("sl.Student_ID = %s")
-            params.append(int(request.args["student_id"]))
+        else:
+            scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+            if scope_err:
+                return api_response(success=False, error={"message": scope_err}, status=403)
+            if scope_clause:
+                conditions.append(scope_clause)
+                params.extend(scope_params)
+            if request.args.get("student_id"):
+                conditions.append("sl.Student_ID = %s")
+                params.append(int(request.args["student_id"]))
 
         if request.args.get("internship_id"):
             conditions.append("sl.Internship_ID = %s")
@@ -3288,14 +3301,20 @@ def delete_interview_slot(slot_id):
 @admin_required
 def list_reports():
     try:
+        scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        where_sql = f"WHERE {scope_clause}" if scope_clause else ""
         cursor.execute(
-            """
-            SELECT r.Report_ID, r.Student_ID, s.USN, s.Name AS Student_Name,
+            f"""
+            SELECT r.Report_ID, r.Student_ID, s.USN, s.Name AS Student_Name, s.Dept AS Branch,
                    r.Faculty_ID, r.File_Path, r.Submission_Date
             FROM REPORT r
             JOIN STUDENT s ON r.Student_ID = s.Student_ID
+            {where_sql}
             ORDER BY r.Report_ID DESC
-            """
+            """,
+            tuple(scope_params),
         )
         return api_response(success=True, data=cursor.fetchall())
     except Exception as e:
@@ -3309,6 +3328,8 @@ def get_report(report_id):
     report = cursor.fetchone()
     if not report:
         return api_response(success=False, error={"message": "Report not found"}, status=404)
+    if not _can_access_student(report["Student_ID"]):
+        return api_response(success=False, error={"message": "Forbidden"}, status=403)
     return api_response(success=True, data=report)
 
 
@@ -3362,17 +3383,51 @@ def upload_report():
 @admin_required
 def analytics_summary():
     try:
-        def _count(sql):
-            cursor.execute(sql)
+        scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        scoped_where = f"WHERE {scope_clause}" if scope_clause else ""
+        scoped_and = f"AND {scope_clause}" if scope_clause else ""
+        sp = tuple(scope_params)
+
+        def _count(sql, params=()):
+            cursor.execute(sql, params)
             return int((cursor.fetchone() or {}).get("cnt") or 0)
 
-        total_students = _count("SELECT COUNT(*) AS cnt FROM STUDENT")
-        placed_students = _count("SELECT COUNT(*) AS cnt FROM STUDENT WHERE Highest_Offer_Tier != 'None'")
+        total_students = _count(f"SELECT COUNT(*) AS cnt FROM STUDENT s {scoped_where}", sp)
+        placed_students = _count(
+            f"SELECT COUNT(*) AS cnt FROM STUDENT s WHERE s.Highest_Offer_Tier != 'None' {scoped_and}",
+            sp,
+        )
         placement_rate = round((placed_students / total_students) * 100, 1) if total_students else 0.0
 
-        pending_academics = _count("SELECT COUNT(*) AS cnt FROM ACADEMIC_VERIFICATION_REQUEST WHERE Status = 'Pending'")
-        pending_resumes = _count("SELECT COUNT(*) AS cnt FROM STUDENT_RESUME WHERE Verification_Status = 'Pending'")
-        pending_offers = _count("SELECT COUNT(*) AS cnt FROM DIRECT_OFFER WHERE Status = 'Pending'")
+        pending_academics = _count(
+            f"""
+            SELECT COUNT(*) AS cnt
+            FROM ACADEMIC_VERIFICATION_REQUEST r
+            JOIN STUDENT s ON r.Student_ID = s.Student_ID
+            WHERE r.Status = 'Pending' {scoped_and}
+            """,
+            sp,
+        )
+        pending_resumes = _count(
+            f"""
+            SELECT COUNT(*) AS cnt
+            FROM STUDENT_RESUME r
+            JOIN STUDENT s ON r.Student_ID = s.Student_ID
+            WHERE r.Verification_Status = 'Pending' {scoped_and}
+            """,
+            sp,
+        )
+        pending_offers = _count(
+            f"""
+            SELECT COUNT(*) AS cnt
+            FROM DIRECT_OFFER o
+            JOIN STUDENT s ON o.Student_ID = s.Student_ID
+            WHERE o.Status = 'Pending' {scoped_and}
+            """,
+            sp,
+        )
 
         return api_response(
             success=True,
@@ -3380,10 +3435,42 @@ def analytics_summary():
                 "total_students": total_students,
                 "total_companies": _count("SELECT COUNT(*) AS cnt FROM COMPANY"),
                 "total_internships": _count("SELECT COUNT(*) AS cnt FROM INTERNSHIP"),
-                "total_applications": _count("SELECT COUNT(*) AS cnt FROM APPLICATION"),
-                "total_selected": _count("SELECT COUNT(*) AS cnt FROM APPLICATION WHERE Status = 'Selected'"),
-                "total_interviews_scheduled": _count("SELECT COUNT(*) AS cnt FROM INTERVIEW_SLOT"),
-                "total_reports": _count("SELECT COUNT(*) AS cnt FROM REPORT"),
+                "total_applications": _count(
+                    f"""
+                    SELECT COUNT(*) AS cnt
+                    FROM APPLICATION a
+                    JOIN STUDENT s ON a.Student_ID = s.Student_ID
+                    {scoped_where}
+                    """,
+                    sp,
+                ),
+                "total_selected": _count(
+                    f"""
+                    SELECT COUNT(*) AS cnt
+                    FROM APPLICATION a
+                    JOIN STUDENT s ON a.Student_ID = s.Student_ID
+                    WHERE a.Status = 'Selected' {scoped_and}
+                    """,
+                    sp,
+                ),
+                "total_interviews_scheduled": _count(
+                    f"""
+                    SELECT COUNT(*) AS cnt
+                    FROM INTERVIEW_SLOT sl
+                    JOIN STUDENT s ON sl.Student_ID = s.Student_ID
+                    {scoped_where}
+                    """,
+                    sp,
+                ),
+                "total_reports": _count(
+                    f"""
+                    SELECT COUNT(*) AS cnt
+                    FROM REPORT r
+                    JOIN STUDENT s ON r.Student_ID = s.Student_ID
+                    {scoped_where}
+                    """,
+                    sp,
+                ),
                 "placed_students": placed_students,
                 "placement_rate": placement_rate,
                 "pending_verifications": pending_academics + pending_resumes + pending_offers,
@@ -3405,7 +3492,20 @@ def analytics_summary():
 @admin_required
 def analytics_app_status_breakdown():
     try:
-        cursor.execute("SELECT Status, COUNT(*) AS cnt FROM APPLICATION GROUP BY Status")
+        scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        where_sql = f"WHERE {scope_clause}" if scope_clause else ""
+        cursor.execute(
+            f"""
+            SELECT a.Status, COUNT(*) AS cnt
+            FROM APPLICATION a
+            JOIN STUDENT s ON a.Student_ID = s.Student_ID
+            {where_sql}
+            GROUP BY a.Status
+            """,
+            tuple(scope_params),
+        )
         breakdown = [{"status": r["Status"], "count": int(r["cnt"])} for r in cursor.fetchall()]
         return api_response(success=True, data={"breakdown": breakdown})
     except Exception as e:
@@ -3416,16 +3516,22 @@ def analytics_app_status_breakdown():
 @admin_required
 def analytics_branch_breakdown():
     try:
+        scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        where_sql = f"WHERE {scope_clause}" if scope_clause else ""
         cursor.execute(
-            """
+            f"""
             SELECT
                 s.Dept AS branch,
                 COUNT(DISTINCT s.Student_ID) AS total_students,
                 COUNT(DISTINCT CASE WHEN s.Highest_Offer_Tier != 'None' THEN s.Student_ID END) AS placed_students
             FROM STUDENT s
+            {where_sql}
             GROUP BY s.Dept
             ORDER BY total_students DESC
-            """
+            """,
+            tuple(scope_params),
         )
         rows = cursor.fetchall()
         for r in rows:
@@ -3443,8 +3549,22 @@ def analytics_branch_breakdown():
 @admin_required
 def analytics_company_breakdown():
     try:
-        cursor.execute(
+        scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        if scope_clause:
+            app_join = f"""
+                LEFT JOIN (
+                    SELECT a.App_ID, a.Internship_ID, a.Status
+                    FROM APPLICATION a
+                    JOIN STUDENT s ON a.Student_ID = s.Student_ID
+                    WHERE {scope_clause}
+                ) a ON i.Internship_ID = a.Internship_ID
             """
+        else:
+            app_join = "LEFT JOIN APPLICATION a ON i.Internship_ID = a.Internship_ID"
+        cursor.execute(
+            f"""
             SELECT
                 c.Company_Name AS company_name,
                 COUNT(DISTINCT i.Internship_ID) AS total_drives,
@@ -3452,10 +3572,11 @@ def analytics_company_breakdown():
                 COUNT(DISTINCT CASE WHEN a.Status = 'Selected' THEN a.App_ID END) AS selected_count
             FROM COMPANY c
             LEFT JOIN INTERNSHIP i ON c.Company_ID = i.Company_ID
-            LEFT JOIN APPLICATION a ON i.Internship_ID = a.Internship_ID
+            {app_join}
             GROUP BY c.Company_ID, c.Company_Name
             ORDER BY selected_count DESC, total_applications DESC
-            """
+            """,
+            tuple(scope_params),
         )
         return api_response(success=True, data={"breakdown": cursor.fetchall()})
     except Exception as e:
@@ -3478,16 +3599,54 @@ def analytics_skill_radar():
 def analytics_drive_funnel(drive_id):
     """Drive conversion funnel: eligible -> applied -> shortlisted -> selected."""
     try:
-        cursor.execute("SELECT COUNT(*) AS cnt FROM DRIVE_ELIGIBILITY WHERE Internship_ID = %s AND Is_Eligible = 1", (drive_id,))
+        scope_clause, scope_params, scope_err = _branch_scope_clause("s.Dept", request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        scoped_and = f"AND {scope_clause}" if scope_clause else ""
+        sp = tuple([drive_id] + scope_params)
+
+        cursor.execute(
+            f"""
+            SELECT COUNT(*) AS cnt
+            FROM DRIVE_ELIGIBILITY e
+            JOIN STUDENT s ON e.Student_ID = s.Student_ID
+            WHERE e.Internship_ID = %s AND e.Is_Eligible = 1 {scoped_and}
+            """,
+            sp,
+        )
         eligible = int((cursor.fetchone() or {}).get("cnt") or 0)
 
-        cursor.execute("SELECT COUNT(*) AS cnt FROM APPLICATION WHERE Internship_ID = %s", (drive_id,))
+        cursor.execute(
+            f"""
+            SELECT COUNT(*) AS cnt
+            FROM APPLICATION a
+            JOIN STUDENT s ON a.Student_ID = s.Student_ID
+            WHERE a.Internship_ID = %s {scoped_and}
+            """,
+            sp,
+        )
         applied = int((cursor.fetchone() or {}).get("cnt") or 0)
 
-        cursor.execute("SELECT COUNT(*) AS cnt FROM APPLICATION WHERE Internship_ID = %s AND Status IN ('Interview', 'Selected')", (drive_id,))
+        cursor.execute(
+            f"""
+            SELECT COUNT(*) AS cnt
+            FROM APPLICATION a
+            JOIN STUDENT s ON a.Student_ID = s.Student_ID
+            WHERE a.Internship_ID = %s AND a.Status IN ('Interview', 'Selected') {scoped_and}
+            """,
+            sp,
+        )
         shortlisted = int((cursor.fetchone() or {}).get("cnt") or 0)
 
-        cursor.execute("SELECT COUNT(*) AS cnt FROM APPLICATION WHERE Internship_ID = %s AND Status = 'Selected'", (drive_id,))
+        cursor.execute(
+            f"""
+            SELECT COUNT(*) AS cnt
+            FROM APPLICATION a
+            JOIN STUDENT s ON a.Student_ID = s.Student_ID
+            WHERE a.Internship_ID = %s AND a.Status = 'Selected' {scoped_and}
+            """,
+            sp,
+        )
         selected = int((cursor.fetchone() or {}).get("cnt") or 0)
 
         return api_response(success=True, data={"eligible": eligible, "applied": applied, "shortlisted": shortlisted, "selected": selected})
@@ -3608,22 +3767,26 @@ def send_broadcast_notification():
 
 
 # --- CSV / PDF Analytics Export ---
-def _fetch_export_rows(report_type):
+def _fetch_export_rows(report_type, scope_clause=None, scope_params=()):
+    sp = tuple(scope_params)
     if report_type == "placements":
+        scoped_and = f"AND {scope_clause}" if scope_clause else ""
         cursor.execute(
-            """
+            f"""
             SELECT USN, Student_Name, Branch, CGPA, Company_Name, Internship_Role,
                    Placement_Tier, Package_LPA, Apply_Date
             FROM student_application_view
-            WHERE Application_Status = 'Selected'
+            WHERE Application_Status = 'Selected' {scoped_and}
             ORDER BY Company_Name, Student_Name
-            """
+            """,
+            sp,
         )
         headers = ["USN", "Student Name", "Branch", "CGPA", "Company", "Role", "Tier", "Package LPA", "Apply Date"]
         keys = ["USN", "Student_Name", "Branch", "CGPA", "Company_Name", "Internship_Role", "Placement_Tier", "Package_LPA", "Apply_Date"]
     elif report_type == "eligibility":
+        scoped_where = f"WHERE {scope_clause}" if scope_clause else ""
         cursor.execute(
-            """
+            f"""
             SELECT s.USN, s.Name AS Student_Name, s.Dept AS Branch, s.CGPA, s.Active_Backlogs,
                    c.Company_Name, i.Role, i.Placement_Tier,
                    CASE WHEN e.Is_Eligible = 1 THEN 'Eligible' ELSE 'Ineligible' END AS Eligibility,
@@ -3632,19 +3795,24 @@ def _fetch_export_rows(report_type):
             JOIN STUDENT s ON e.Student_ID = s.Student_ID
             JOIN INTERNSHIP i ON e.Internship_ID = i.Internship_ID
             JOIN COMPANY c ON i.Company_ID = c.Company_ID
+            {scoped_where}
             ORDER BY c.Company_Name, i.Role, e.Is_Eligible DESC, s.USN
-            """
+            """,
+            sp,
         )
         headers = ["USN", "Student", "Branch", "CGPA", "Backlogs", "Company", "Role", "Tier", "Status", "Reasons"]
         keys = ["USN", "Student_Name", "Branch", "CGPA", "Active_Backlogs", "Company_Name", "Role", "Placement_Tier", "Eligibility", "Reasons"]
     else:
+        scoped_where = f"WHERE {scope_clause}" if scope_clause else ""
         cursor.execute(
-            """
+            f"""
             SELECT USN, Student_Name, Branch, CGPA, Company_Name, Internship_Role,
                    Placement_Tier, Application_Status, Resume_Match_Score, Apply_Date
             FROM student_application_view
+            {scoped_where}
             ORDER BY Apply_Date DESC, App_ID DESC
-            """
+            """,
+            sp,
         )
         headers = ["USN", "Student", "Branch", "CGPA", "Company", "Role", "Tier", "Status", "Match %", "Apply Date"]
         keys = ["USN", "Student_Name", "Branch", "CGPA", "Company_Name", "Internship_Role", "Placement_Tier", "Application_Status", "Resume_Match_Score", "Apply_Date"]
@@ -3674,7 +3842,11 @@ def export_analytics_report():
         return api_response(success=False, error={"message": "Invalid format or report type"}, status=400)
 
     try:
-        headers, rows = _fetch_export_rows(report_type)
+        branch_col = "s.Dept" if report_type == "eligibility" else "Branch"
+        scope_clause, scope_params, scope_err = _branch_scope_clause(branch_col, request.args.get("branch"))
+        if scope_err:
+            return api_response(success=False, error={"message": scope_err}, status=403)
+        headers, rows = _fetch_export_rows(report_type, scope_clause=scope_clause, scope_params=scope_params)
         filename_base = f"rnsit_placement_{report_type}_{datetime.now().strftime('%Y%m%d')}"
 
         if fmt == "csv":

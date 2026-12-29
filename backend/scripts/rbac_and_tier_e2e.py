@@ -591,6 +591,49 @@ def run_suite():
     r_reopen = requests.patch(f"{BASE}/drives/{d_close}/status", headers=sa_hdr, json={"status": "Open"}, timeout=30)
     check("9n. PATCH /drives/<id>/status reopens drive (200)", r_reopen.status_code == 200 and r_reopen.json()["data"]["status"] == "Open")
 
+    # 9o-9s. Coordinator (CY,CSE) branch scoping across analytics, eligibility, interviews, reports & exports
+    r_br_coord = requests.get(f"{BASE}/analytics/branch-breakdown", headers=c2_hdr, timeout=30)
+    br_names = [row["branch"] for row in r_br_coord.json()["data"]["breakdown"]]
+    check(
+        "9o. Coordinator GET /analytics/branch-breakdown returns only CY/CSE",
+        r_br_coord.status_code == 200 and set(br_names).issubset({"CY", "CSE"}) and len(br_names) > 0,
+        f"branches={br_names}",
+    )
+
+    sa_sum = requests.get(f"{BASE}/analytics/summary", headers=sa_hdr, timeout=30).json()["data"]
+    c_sum = requests.get(f"{BASE}/analytics/summary", headers=c2_hdr, timeout=30).json()["data"]
+    check(
+        "9p. Coordinator GET /analytics/summary scopes total_students below global total",
+        0 < c_sum["total_students"] < sa_sum["total_students"],
+        f"coord={c_sum['total_students']}, super_admin={sa_sum['total_students']}",
+    )
+
+    r_elig_coord = requests.get(f"{BASE}/drives/{d_t3}/eligibility", headers=c2_hdr, timeout=30)
+    elig_depts = {s["Dept"] for s in r_elig_coord.json()["data"]["students"]}
+    check(
+        "9q. Coordinator GET /drives/<id>/eligibility returns only CY/CSE",
+        r_elig_coord.status_code == 200 and elig_depts.issubset({"CY", "CSE"}) and len(elig_depts) > 0,
+        f"depts={sorted(elig_depts)}",
+    )
+
+    check(
+        "9r. Coordinator blocked from ?branch=ECE on /interviews and /reports (403)",
+        requests.get(f"{BASE}/interviews?branch=ECE", headers=c2_hdr, timeout=30).status_code == 403
+        and requests.get(f"{BASE}/reports?branch=ECE", headers=c2_hdr, timeout=30).status_code == 403,
+    )
+
+    r_exp_block = requests.get(f"{BASE}/analytics/export?format=csv&type=applications&branch=ECE", headers=c2_hdr, timeout=30)
+    r_exp_ok = requests.get(f"{BASE}/analytics/export?format=csv&type=applications", headers=c2_hdr, timeout=30)
+    csv_lines = [ln for ln in r_exp_ok.text.splitlines()[1:] if ln.strip()]
+    exp_branches = {ln.split(",")[2] for ln in csv_lines if len(ln.split(",")) > 2}
+    check(
+        "9s. Coordinator export scoped to CY/CSE and ?branch=ECE blocked (403)",
+        r_exp_block.status_code == 403
+        and r_exp_ok.status_code == 200
+        and exp_branches.issubset({"CY", "CSE"}),
+        f"branches={sorted(exp_branches)}",
+    )
+
     passed = sum(1 for _, ok, _ in results if ok)
     print(f"\n=== ALL {passed}/{len(results)} CHECKS PASSED ===")
 
