@@ -19,6 +19,7 @@ import Modal from "../../components/Modal";
 import ConfirmModal from "../../components/ConfirmModal";
 import { CardSkeleton } from "../../components/TableSkeleton";
 import api, { getStoredUser } from "../../api";
+import { useToast } from "../../context/ToastContext";
 
 function formatDisplayDate(val) {
   if (!val) return "—";
@@ -46,6 +47,7 @@ function StatusDotPill({ status }) {
 export default function ResumeVault() {
   const { data: cachedStudent } = getStoredUser();
   const studentId = cachedStudent && cachedStudent.Student_ID;
+  const toast = useToast();
 
   const [student, setStudent] = useState(cachedStudent);
   const [resumes, setResumes] = useState([]);
@@ -103,13 +105,13 @@ export default function ResumeVault() {
       setUploadOpen(false);
       setUploadForm({ label: "", set_default: true, resume_pdf: null });
       const skillCount = (res.data && res.data.extracted_skills && res.data.extracted_skills.length) || 0;
-      setBanner({
-        type: "success",
-        message: `Resume uploaded (${skillCount} skills extracted) and queued for TPO verification.`,
-      });
+      const msg = `Resume uploaded (${skillCount} skills extracted) and queued for TPO verification.`;
+      setBanner({ type: "success", message: msg });
+      toast.success(msg);
       await loadData();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      toast.error(err.message || "Resume upload failed.");
     } finally {
       setUploading(false);
     }
@@ -120,13 +122,13 @@ export default function ResumeVault() {
     setBanner(null);
     try {
       const res = await api.generateStandardizedResume(studentId, { set_default: true });
-      setBanner({
-        type: "success",
-        message: `Standardized RNSIT PDF resume generated and marked Verified (${res.data.label}).`,
-      });
+      const msg = `Standardized RNSIT PDF resume generated and marked Verified (${res.data.label}).`;
+      setBanner({ type: "success", message: msg });
+      toast.success(msg);
       await loadData();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      toast.error(err.message || "Failed to generate resume.");
     } finally {
       setGenerating(false);
     }
@@ -137,9 +139,11 @@ export default function ResumeVault() {
     try {
       await api.setDefaultResume(studentId, resumeId);
       setBanner({ type: "success", message: "Default resume updated." });
+      toast.success("Default resume updated.");
       await loadData();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      toast.error(err.message || "Failed to update default resume.");
     }
   };
 
@@ -150,10 +154,12 @@ export default function ResumeVault() {
     try {
       await api.deleteStudentResume(studentId, deleteTarget.Resume_ID);
       setBanner({ type: "success", message: `Deleted "${deleteTarget.Label}".` });
+      toast.success(`Deleted "${deleteTarget.Label}".`);
       setDeleteTarget(null);
       await loadData();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      toast.error(err.message || "Failed to delete resume.");
       setDeleteTarget(null);
     } finally {
       setDeleting(false);

@@ -18,6 +18,7 @@ import {
 import Layout from "../../components/Layout";
 import Modal from "../../components/Modal";
 import api, { getStoredUser } from "../../api";
+import { useToast } from "../../context/ToastContext";
 
 function getInitials(name) {
   if (!name) return "ST";
@@ -55,6 +56,7 @@ function StatusDotPill({ status }) {
 export default function StudentProfile() {
   const { data: cachedStudent } = getStoredUser();
   const studentId = cachedStudent && cachedStudent.Student_ID;
+  const toast = useToast();
 
   const [student, setStudent] = useState(cachedStudent);
   const [readiness, setReadiness] = useState(null);
@@ -146,9 +148,11 @@ export default function StudentProfile() {
         skills: profileForm.skills,
       });
       setBanner({ type: "success", message: "Profile updated successfully." });
+      toast.success("Profile updated successfully.");
       await loadAll();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      toast.error(err.message || "Failed to update profile.");
     } finally {
       setSavingProfile(false);
     }
@@ -173,9 +177,11 @@ export default function StudentProfile() {
         type: "success",
         message: "Academic verification request submitted for TPO review.",
       });
+      toast.success("Academic verification request submitted for TPO review.");
       await loadAll();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      toast.error(err.message || "Failed to submit verification request.");
     } finally {
       setSubmittingAcad(false);
     }
@@ -190,6 +196,14 @@ export default function StudentProfile() {
   const handleChangePassword = async (e) => {
     e.preventDefault();
     setPwFeedback(null);
+    if (pwForm.new_password.length < 8) {
+      setPwFeedback({ type: "error", message: "New password must be at least 8 characters." });
+      return;
+    }
+    if (pwForm.new_password.length > 128) {
+      setPwFeedback({ type: "error", message: "New password must not exceed 128 characters." });
+      return;
+    }
     if (pwForm.new_password !== pwForm.confirm_password) {
       setPwFeedback({ type: "error", message: "New password and confirmation do not match." });
       return;
@@ -203,8 +217,10 @@ export default function StudentProfile() {
       setPwForm({ current_password: "", new_password: "", confirm_password: "" });
       setPwFeedback({ type: "success", message: "Password updated successfully." });
       setBanner({ type: "success", message: "Password updated successfully." });
+      toast.success("Password updated successfully.");
     } catch (err) {
       setPwFeedback({ type: "error", message: err.message });
+      toast.error(err.message || "Failed to update password.");
     } finally {
       setSavingPw(false);
     }
@@ -679,12 +695,17 @@ export default function StudentProfile() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
+              maxLength={128}
               autoComplete="new-password"
               value={pwForm.new_password}
               onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
+              placeholder="8–128 characters"
               className="inst-input"
             />
+            <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+              Use 8–128 characters.
+            </p>
           </div>
           <div>
             <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">

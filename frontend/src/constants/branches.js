@@ -27,9 +27,9 @@ export const OFFER_TIER_CODES = {
 export const FULL_TIME_TIERS = ["TIER_1", "TIER_2", "TIER_3"];
 
 export const OFFER_TIER_LABELS = {
-  TIER_1: "Tier 1 — Premier Offer",
-  TIER_2: "Tier 2 — Standard Offer",
-  TIER_3: "Tier 3 — Entry Offer",
+  TIER_1: "Tier 1 (Premier Offer)",
+  TIER_2: "Tier 2 (Standard Offer)",
+  TIER_3: "Tier 3 (Entry Offer)",
   Internship: "Internship",
   None: "Unplaced",
 };

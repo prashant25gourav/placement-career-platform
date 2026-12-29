@@ -18,6 +18,7 @@ import Layout from "../../components/Layout";
 import Modal from "../../components/Modal";
 import { CardSkeleton } from "../../components/TableSkeleton";
 import api from "../../api";
+import { useToast } from "../../context/ToastContext";
 import { formatTierLabel, isPremierTier } from "../../constants/branches";
 
 function getInitials(name) {
@@ -82,6 +83,7 @@ function StageDotPill({ status }) {
 }
 
 export default function VerifyApplications() {
+  const toast = useToast();
   const [applications, setApplications] = useState([]);
   const [drives, setDrives] = useState([]);
   const [driveFilter, setDriveFilter] = useState("");
@@ -168,10 +170,12 @@ export default function VerifyApplications() {
       });
       setRejectModal((prev) => (prev && prev.appId === appId ? null : prev));
       setRejectRemarks((prev) => (rejectModal && rejectModal.appId === appId ? "" : prev));
+      const label = newStatus === "Interview" ? "Shortlisted" : newStatus;
       setBanner({
         type: "success",
-        message: `Application status updated to '${newStatus === "Interview" ? "Shortlisted" : newStatus}'.`,
+        message: `Application status updated to '${label}'.`,
       });
+      toast.success(`Application updated to ${label}.`);
       await loadAll();
     } catch (err) {
       if (err.status === 409) {
@@ -180,13 +184,13 @@ export default function VerifyApplications() {
           : "";
         setRejectModal((prev) => (prev && prev.appId === appId ? null : prev));
         setRejectRemarks((prev) => (rejectModal && rejectModal.appId === appId ? "" : prev));
-        setBanner({
-          type: "error",
-          message: `Decision already recorded${err.currentStatus ? ` (${err.currentStatus})` : ""}${err.reviewedBy ? ` by ${err.reviewedBy}` : ""}${whenStr}. Queue refreshed.`,
-        });
+        const msg = `Decision already recorded${err.currentStatus ? ` (${err.currentStatus})` : ""}${err.reviewedBy ? ` by ${err.reviewedBy}` : ""}${whenStr}. Queue refreshed.`;
+        setBanner({ type: "error", message: msg });
+        toast.warning(msg);
         await loadAll();
       } else {
         setBanner({ type: "error", message: err.message });
+        toast.error(err.message || "Failed to update application status.");
       }
     } finally {
       setUpdatingId(null);

@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./pages/Common/Login";
+import { ToastProvider } from "./context/ToastContext";
 
 // Route-level code splitting for fast initial load & low tab-switch memory
 const StudentDashboard = lazy(() => import("./pages/Student/StudentDashboard"));
@@ -78,10 +79,11 @@ function RouteFallback() {
 
 function App() {
   return (
-    <Router>
-      <RouteErrorBoundary>
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
+    <ToastProvider>
+      <Router>
+        <RouteErrorBoundary>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
           <Route path="/" element={<Login />} />
 
           {/* Student Portal */}
@@ -117,10 +119,11 @@ function App() {
           <Route path="/companies-directory" element={<Navigate to="/admin/companies" replace />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
-      </RouteErrorBoundary>
-    </Router>
+            </Routes>
+          </Suspense>
+        </RouteErrorBoundary>
+      </Router>
+    </ToastProvider>
   );
 }
 

@@ -117,8 +117,12 @@ export default function Login() {
       setError("Only official @rnsit.ac.in email addresses are permitted.");
       return;
     }
-    if (regForm.password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (regForm.password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
+    if (regForm.password.length > 128) {
+      setError("Password must not exceed 128 characters.");
       return;
     }
 
@@ -418,14 +422,18 @@ export default function Login() {
                       type="password"
                       autoComplete="new-password"
                       required
-                      minLength={6}
+                      minLength={8}
+                      maxLength={128}
                       value={regForm.password}
                       onChange={(e) =>
                         setRegForm({ ...regForm, password: e.target.value })
                       }
-                      placeholder="Minimum 6 characters"
+                      placeholder="Minimum 8 characters"
                       className={inputClass}
                     />
+                    <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+                      Use 8–128 characters.
+                    </p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">

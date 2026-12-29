@@ -29,6 +29,7 @@ import Layout from "../../components/Layout";
 import Modal from "../../components/Modal";
 import { CardSkeleton } from "../../components/TableSkeleton";
 import api, { getStoredUser } from "../../api";
+import { useToast } from "../../context/ToastContext";
 import {
   classifyPreviewTier as sharedClassifyTier,
   formatTierLabel,
@@ -68,7 +69,7 @@ function StatusDotPill({ status, label }) {
     dotColor = "var(--dot-sage)";
   } else if (["Pending", "Pending Review", "Interview", "Shortlisted"].includes(status)) {
     dotColor = "var(--dot-ochre)";
-  } else if (["Ineligible", "Rejected"].includes(status)) {
+  } else if (["Ineligible", "Rejected", "Closed"].includes(status)) {
     dotColor = "var(--dot-rose)";
   }
   return (
@@ -186,6 +187,7 @@ const PIPELINE_STAGES = ["Applied", "Interview", "Selected"];
 export default function JobsHub() {
   const { data: student } = getStoredUser();
   const studentId = student && student.Student_ID;
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialParam = searchParams.get("tab");
@@ -211,6 +213,7 @@ export default function JobsHub() {
     }
   }, [searchParams]);
   const [typeFilter, setTypeFilter] = useState("all");
+  const [tierFilter, setTierFilter] = useState("all");
   const [oppSort, setOppSort] = useState("date_asc"); // date_asc | date_desc | match_desc | match_asc
   const [appSort, setAppSort] = useState("date_desc"); // date_desc | date_asc | match_desc | match_asc
   const [search, setSearch] = useState("");
@@ -288,7 +291,10 @@ export default function JobsHub() {
     () => activeDrives.filter((d) => d.Is_Eligible === true).length,
     [activeDrives]
   );
-  const nonEligibleCount = activeDrives.length - eligibleCount;
+  const nonEligibleCount = useMemo(
+    () => drives.filter((d) => !d.Is_Eligible || d.Drive_Status === "Closed").length,
+    [drives]
+  );
   const onCampusOffers = useMemo(
     () => applications.filter((a) => a.Status === "Selected"),
     [applications]
@@ -310,15 +316,17 @@ export default function JobsHub() {
 
   const filteredDrives = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = activeDrives.filter((d) => {
-      if (eligFilter === "eligible" && !d.Is_Eligible) return false;
-      if (eligFilter === "ineligible" && d.Is_Eligible) return false;
+    const list = drives.filter((d) => {
+      const isClosed = d.Drive_Status === "Closed";
+      if (eligFilter === "eligible" && (!d.Is_Eligible || isClosed)) return false;
+      if (eligFilter === "ineligible" && (d.Is_Eligible && !isClosed)) return false;
       if (typeFilter !== "all" && d.Job_Type !== typeFilter) return false;
+      if (tierFilter !== "all" && (d.Placement_Tier || "Internship") !== tierFilter) return false;
       if (
         q &&
-        !`${d.Company_Name} ${d.Role} ${d.Required_Skills || ""} ${d.Placement_Tier || ""}`
+        `${d.Company_Name} ${d.Role} ${d.Required_Skills || ""} ${d.Placement_Tier || ""} ${formatTierLabel(d.Placement_Tier || d.Job_Type)}`
           .toLowerCase()
-          .includes(q)
+          .indexOf(q) === -1
       ) {
         return false;
       }
@@ -326,6 +334,9 @@ export default function JobsHub() {
     });
 
     return [...list].sort((a, b) => {
+      const aClosed = a.Drive_Status === "Closed" ? 1 : 0;
+      const bClosed = b.Drive_Status === "Closed" ? 1 : 0;
+      if (aClosed !== bClosed) return aClosed - bClosed;
       if (oppSort === "date_asc" || oppSort === "date_desc") {
         const da = parseDateMs(a.Deadline);
         const db = parseDateMs(b.Deadline);
@@ -338,7 +349,7 @@ export default function JobsHub() {
       const mb = computeDriveMatchScore(b, studentSkillSet, skillGaps);
       return oppSort === "match_desc" ? mb - ma : ma - mb;
     });
-  }, [activeDrives, eligFilter, typeFilter, search, oppSort, studentSkillSet, skillGaps]);
+  }, [drives, eligFilter, typeFilter, tierFilter, search, oppSort, studentSkillSet, skillGaps]);
 
   const sortedApplications = useMemo(() => {
     return [...applications].sort((a, b) => {
@@ -387,19 +398,17 @@ export default function JobsHub() {
       if (chosenResumeId) payload.resume_id = Number(chosenResumeId);
       const res = await api.applyInternship(payload);
       const match = res.data && res.data.match_score;
-      setBanner({
-        type: "success",
-        message: `Application submitted for ${drive.Company_Name} — ${drive.Role}${
-          match != null ? ` (Skill Match: ${match}%)` : ""
-        }.`,
-      });
+      const successMsg = `Application submitted for ${drive.Company_Name} — ${drive.Role}${
+        match != null ? ` (Skill Match: ${match}%)` : ""
+      }.`;
+      setBanner({ type: "success", message: successMsg });
+      toast.success(successMsg);
       await loadAll();
     } catch (err) {
       // Display exact 403 / 409 backend messages verbatim
-      setBanner({
-        type: "error",
-        message: `HTTP ${err.status || "Error"}: ${err.message}`,
-      });
+      const errMsg = `HTTP ${err.status || "Error"}: ${err.message}`;
+      setBanner({ type: "error", message: errMsg });
+      toast.error(err.message || errMsg);
     } finally {
       setApplyingId(null);
     }
@@ -440,9 +449,11 @@ export default function JobsHub() {
         type: "success",
         message: "Direct offer submitted for TPO verification.",
       });
+      toast.success("Direct offer submitted for TPO verification.");
       await loadAll();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      toast.error(err.message || "Failed to submit direct offer.");
     } finally {
       setSubmittingOffer(false);
     }
@@ -668,6 +679,19 @@ export default function JobsHub() {
             </select>
 
             <select
+              aria-label="Filter by placement tier"
+              value={tierFilter}
+              onChange={(e) => setTierFilter(e.target.value)}
+              className="inst-input w-auto bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl px-3.5 py-2 text-[14px] text-[var(--text-primary)]"
+            >
+              <option value="all">All Tiers</option>
+              <option value="TIER_1">Tier 1 (&gt; ₹12 LPA)</option>
+              <option value="TIER_2">Tier 2 (₹6–12 LPA)</option>
+              <option value="TIER_3">Tier 3 (&lt; ₹6 LPA)</option>
+              <option value="Internship">Internship</option>
+            </select>
+
+            <select
               aria-label="Sort drives"
               value={oppSort}
               onChange={(e) => setOppSort(e.target.value)}
@@ -704,13 +728,14 @@ export default function JobsHub() {
                 <div className="space-y-4">
               {filteredDrives.map((drive) => {
                 const alreadyApplied = appliedDriveIds.has(drive.Internship_ID);
+                const isClosed = drive.Drive_Status === "Closed";
                 const isExpanded = expandedDriveId === drive.Internship_ID;
                 const gap = skillGaps[drive.Internship_ID];
                 const compText = formatComp(drive.Package_LPA, drive.Stipend) || "Not Disclosed";
                 const monogram = getMonogram(drive.Company_Name);
 
                 return (
-                  <div key={drive.Internship_ID} className="inst-card overflow-hidden hover:border-[var(--border-strong)] transition-colors">
+                  <div key={drive.Internship_ID} className={`inst-card overflow-hidden hover:border-[var(--border-strong)] transition-colors ${isClosed ? "opacity-80" : ""}`}>
                     <div className="p-6 flex flex-col lg:flex-row lg:items-start justify-between gap-5">
                       <div className="min-w-0 flex-1 flex items-start gap-4">
                         <div className="w-11 h-11 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-primary)] font-serif-display text-[18px] font-medium flex items-center justify-center shrink-0">
@@ -725,10 +750,11 @@ export default function JobsHub() {
                               {formatTierLabel(drive.Placement_Tier || drive.Job_Type, true)}
                             </span>
                             <StatusDotPill
-                              status={drive.Is_Eligible ? "Eligible" : "Ineligible"}
+                              status={isClosed ? "Closed" : drive.Is_Eligible ? "Eligible" : "Ineligible"}
                             />
                             {alreadyApplied && (
-                              <span className="status-pill text-[var(--text-secondary)]">
+                              <span className="badge-base badge-verified inline-flex items-center gap-1">
+                                <Check className="w-3 h-3" strokeWidth={2.25} />
                                 Applied
                               </span>
                             )}
@@ -777,7 +803,7 @@ export default function JobsHub() {
                           {compText}
                         </div>
 
-                        {drive.Is_Eligible && verifiedResumes.length > 0 && !alreadyApplied && (
+                        {!isClosed && drive.Is_Eligible && verifiedResumes.length > 0 && !alreadyApplied && (
                           <select
                             value={
                               selectedResumeByDrive[drive.Internship_ID] !== undefined
@@ -814,7 +840,16 @@ export default function JobsHub() {
                             )}
                           </button>
 
-                          {!drive.Is_Eligible ? (
+                          {isClosed ? (
+                            <button
+                              type="button"
+                              disabled
+                              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] opacity-75 cursor-not-allowed whitespace-nowrap"
+                            >
+                              <XCircle className="w-3.5 h-3.5 text-[var(--dot-rose)]" strokeWidth={1.75} />
+                              Drive Closed
+                            </button>
+                          ) : !drive.Is_Eligible ? (
                             <button
                               type="button"
                               disabled
@@ -824,16 +859,23 @@ export default function JobsHub() {
                               Locked
                             </button>
                           ) : alreadyApplied ? (
-                            <button
-                              type="button"
-                              onClick={() => handleApply(drive)}
-                              disabled={applyingId === drive.Internship_ID}
-                              title="Already submitted"
-                              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] transition-colors"
-                            >
-                              <Check className="w-3.5 h-3.5 text-[var(--dot-sage)]" strokeWidth={2} />
-                              Applied
-                            </button>
+                            <div className="flex flex-col items-end gap-1">
+                              <span className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-medium bg-[var(--verified-bg)] border border-[var(--verified-border)] text-[var(--verified-text)]">
+                                <Check className="w-3.5 h-3.5" strokeWidth={2.25} />
+                                Applied
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveTab("applications");
+                                  setSearchParams({ tab: "applications" });
+                                }}
+                                className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-2 whitespace-nowrap"
+                              >
+                                View in Applications
+                                <ArrowRight className="w-3 h-3" strokeWidth={1.75} />
+                              </button>
+                            </div>
                           ) : (
                             <button
                               type="button"

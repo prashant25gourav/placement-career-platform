@@ -479,6 +479,118 @@ def run_suite():
             str(override_doc.get("summary") if override_doc else "missing"),
         )
 
+    # 9. Pre-Deployment QA Regression Checks
+    # 9a. Short password (< 8 chars) rejected across student reg, admin provisioning & change-password
+    r_short_reg = requests.post(f"{BASE}/register-student", json={
+        "usn": f"1RN98CS{suffix}", "name": "Short PW", "branch": "CSE",
+        "email": f"shortpw{suffix}@rnsit.ac.in", "password": "short", "cgpa": 8.0,
+    }, timeout=30)
+    check("9a. Student registration rejects <8 char password (400)", r_short_reg.status_code == 400)
+
+    r_short_adm = requests.post(f"{BASE}/admin/admins", headers=sa_hdr, json={
+        "name": "Short Admin PW", "email": f"shortadm{suffix}@rnsit.ac.in",
+        "department": "CSE", "assigned_branches": ["CSE"], "password": "short",
+    }, timeout=30)
+    check("9b. Admin provisioning rejects <8 char password (400)", r_short_adm.status_code == 400)
+
+    r_short_chg = requests.post(f"{BASE}/auth/change-password", headers=st_cy_hdr, json={
+        "current_password": "password123", "new_password": "short",
+    }, timeout=30)
+    check("9c. Password change rejects <8 char password (400)", r_short_chg.status_code == 400)
+
+    # 9d. Duplicate pending academic verification rejected (409)
+    r_acad_1 = requests.post(
+        f"{BASE}/students/{st_cy_id}/academic-verification",
+        headers=st_cy_hdr,
+        files={"proof_pdf": ("marks.pdf", valid_pdf, "application/pdf")},
+        data={"proposed_cgpa": "8.25", "proposed_backlogs": "0"},
+        timeout=30,
+    )
+    check("9d. Academic verification first submission succeeds (201)", r_acad_1.status_code == 201)
+    created_req_ids.append(r_acad_1.json()["data"]["request_id"])
+
+    r_acad_dup = requests.post(
+        f"{BASE}/students/{st_cy_id}/academic-verification",
+        headers=st_cy_hdr,
+        files={"proof_pdf": ("marks2.pdf", valid_pdf, "application/pdf")},
+        data={"proposed_cgpa": "8.25", "proposed_backlogs": "0"},
+        timeout=30,
+    )
+    check("9e. Duplicate pending academic verification rejected (409)", r_acad_dup.status_code == 409)
+
+    # 9f. Off-campus offer proof: fake PDF rejected (400), >5 MB rejected (413), valid round-trip + standardized filename + dup 409
+    r_fake_off = requests.post(
+        f"{BASE}/offers",
+        headers=st_cy_hdr,
+        files={"offer_letter_pdf": ("proof.pdf", b"NOT_A_REAL_PDF", "application/pdf")},
+        data={"company_name": "Acme Labs!", "role": "SDE", "offer_type": "Full-Time", "package_lpa": "8.0"},
+        timeout=30,
+    )
+    check("9f. Fake off-campus PDF rejected (400)", r_fake_off.status_code == 400)
+
+    oversized_pdf = b"%PDF-1.4\n" + (b"0" * (5 * 1024 * 1024 + 128))
+    r_big_off = requests.post(
+        f"{BASE}/offers",
+        headers=st_cy_hdr,
+        files={"offer_letter_pdf": ("big.pdf", oversized_pdf, "application/pdf")},
+        data={"company_name": "Acme Labs", "role": "SDE", "offer_type": "Full-Time", "package_lpa": "8.0"},
+        timeout=30,
+    )
+    check("9g. Oversized (>5 MB) offer proof rejected (413)", r_big_off.status_code == 413)
+
+    r_off_ok = requests.post(
+        f"{BASE}/offers",
+        headers=st_cy_hdr,
+        files={"offer_letter_pdf": ("proof.pdf", valid_pdf, "application/pdf")},
+        data={"company_name": "Acme Labs", "role": "Backend Intern", "offer_type": "Internship", "stipend_monthly": "40000"},
+        timeout=30,
+    )
+    check("9h. Valid off-campus offer proof accepted (201)", r_off_ok.status_code == 201)
+    test_offer_id = r_off_ok.json()["data"]["offer_id"]
+    created_offer_ids.append(test_offer_id)
+
+    r_off_dup = requests.post(
+        f"{BASE}/offers",
+        headers=st_cy_hdr,
+        files={"offer_letter_pdf": ("proof2.pdf", valid_pdf, "application/pdf")},
+        data={"company_name": "acme labs", "role": "backend intern", "offer_type": "Internship", "stipend_monthly": "40000"},
+        timeout=30,
+    )
+    check("9i. Duplicate pending offer proof rejected (409)", r_off_dup.status_code == 409)
+
+    r_off_dl = requests.get(f"{BASE}/offers/{test_offer_id}/letter", headers=st_cy_hdr, timeout=30)
+    cd_hdr = r_off_dl.headers.get("Content-Disposition", "")
+    expected_prefix = f"{cy_usn_upper}_AcmeLabs_OfferProof_"
+    check(
+        "9j. Offer proof download restores valid PDF with standardized filename",
+        r_off_dl.status_code == 200
+        and r_off_dl.content.startswith(b"%PDF-")
+        and expected_prefix in cd_hdr
+        and (cd_hdr.lower().endswith('.pdf"') or cd_hdr.lower().endswith(".pdf")),
+        f"Content-Disposition={cd_hdr}",
+    )
+
+    # 9k. Placed students filter endpoint works
+    r_placed = requests.get(f"{BASE}/students?tier=placed", headers=sa_hdr, timeout=30)
+    check(
+        "9k. GET /students?tier=placed returns only placed tiers",
+        r_placed.status_code == 200
+        and all(s["Highest_Offer_Tier"] in ("TIER_1", "TIER_2", "TIER_3") for s in r_placed.json()["data"]),
+    )
+
+    # 9l. Closing a drive via PATCH /drives/<id>/status blocks new applications (400)
+    d_close, _ = make_drive("E2E Closeable Role", 14.0)
+    r_close = requests.patch(f"{BASE}/drives/{d_close}/status", headers=sa_hdr, json={"status": "Closed"}, timeout=30)
+    check("9l. PATCH /drives/<id>/status marks drive Closed (200)", r_close.status_code == 200 and r_close.json()["data"]["status"] == "Closed")
+
+    r_app_closed = requests.post(f"{BASE}/apply", headers=st_cy_hdr, json={
+        "student_id": st_cy_id, "internship_id": d_close, "resume_id": cy_resume_id
+    }, timeout=30)
+    check("9m. Applying to a Closed drive rejected (400)", r_app_closed.status_code == 400 and r_app_closed.json()["error"].get("code") == "DRIVE_CLOSED")
+
+    r_reopen = requests.patch(f"{BASE}/drives/{d_close}/status", headers=sa_hdr, json={"status": "Open"}, timeout=30)
+    check("9n. PATCH /drives/<id>/status reopens drive (200)", r_reopen.status_code == 200 and r_reopen.json()["data"]["status"] == "Open")
+
     passed = sum(1 for _, ok, _ in results if ok)
     print(f"\n=== ALL {passed}/{len(results)} CHECKS PASSED ===")
 

@@ -16,10 +16,14 @@ Integrates:
 import csv
 import io
 import json
+import logging
 import os
 import re
+import zlib
 from datetime import date, datetime, timezone
 from decimal import Decimal
+
+from cryptography.fernet import Fernet, InvalidToken
 
 from flask import Flask, Response, jsonify, request, send_file, send_from_directory
 from flask_cors import CORS
@@ -79,16 +83,42 @@ _raw_cors_origins = os.getenv(
     "http://localhost:5173,http://127.0.0.1:5173",
 ).strip()
 if _raw_cors_origins == "*":
-    CORS(app)
+    CORS(app, expose_headers=["Content-Disposition"])
 else:
     _allowed_origins = [o.strip().rstrip("/") for o in _raw_cors_origins.split(",") if o.strip()]
-    CORS(app, origins=_allowed_origins)
+    CORS(app, origins=_allowed_origins, expose_headers=["Content-Disposition"])
 
-ALLOWED_EXTENSIONS = {"pdf", "doc", "docx"}
-app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB
+ALLOWED_EXTENSIONS = {"pdf"}
+MAX_RESUME_BYTES = 5 * 1024 * 1024       # 5 MB
+MAX_OFFER_PROOF_BYTES = 5 * 1024 * 1024  # 5 MB
+MAX_ACAD_PROOF_BYTES = 5 * 1024 * 1024   # 5 MB
+MAX_REPORT_BYTES = 10 * 1024 * 1024      # 10 MB
+MIN_PASSWORD_LEN = 8
+MAX_PASSWORD_LEN = 128
+
+app.config["MAX_CONTENT_LENGTH"] = MAX_REPORT_BYTES
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+
+ENVELOPE_ENC_PREFIX = b"RNSIT_ENC_ZLIB_V1\n"
+ENVELOPE_ZLIB_PREFIX = b"RNSIT_ZLIB_V1\n"
+
+_raw_file_key = (os.getenv("FILE_ENCRYPTION_KEY") or "").strip()
+_FILE_FERNET = None
+if _raw_file_key:
+    try:
+        _FILE_FERNET = Fernet(_raw_file_key.encode("utf-8"))
+    except Exception:
+        logging.warning(
+            "FILE_ENCRYPTION_KEY is set but invalid; falling back to zlib compression only at rest."
+        )
+        _FILE_FERNET = None
+else:
+    logging.warning(
+        "FILE_ENCRYPTION_KEY is not configured; uploaded PDFs will be compressed with zlib only. "
+        "Set FILE_ENCRYPTION_KEY in .env for Fernet encryption at rest."
+    )
 
 VALID_APP_STATUSES = ("Applied", "Interview", "Selected", "Rejected")
 USN_REGEX = re.compile(r"^1RN\d{2}[A-Z]{2}\d{3}$")
@@ -204,6 +234,32 @@ def _log_decision_audit(
     )
 
 
+def _validate_password_length(password, label="Password"):
+    pw = str(password or "")
+    if len(pw) < MIN_PASSWORD_LEN:
+        return f"{label} must be at least {MIN_PASSWORD_LEN} characters"
+    if len(pw) > MAX_PASSWORD_LEN:
+        return f"{label} must not exceed {MAX_PASSWORD_LEN} characters"
+    return None
+
+
+def _sanitize_filename_token(value, fallback="UNKNOWN", max_len=40):
+    cleaned = re.sub(r"[^A-Za-z0-9]+", "", str(value or "").strip())
+    if not cleaned:
+        return fallback
+    return cleaned[:max_len]
+
+
+def _build_offer_proof_filename(usn, company_name, dt=None):
+    usn_token = _sanitize_filename_token((usn or "").upper(), fallback="STUDENT", max_len=20)
+    company_token = _sanitize_filename_token(company_name, fallback="Company", max_len=40)
+    if isinstance(dt, (datetime, date)):
+        date_token = dt.strftime("%Y%m%d")
+    else:
+        date_token = datetime.now(timezone.utc).strftime("%Y%m%d")
+    return f"{usn_token}_{company_token}_OfferProof_{date_token}.pdf"
+
+
 def _validate_pdf_bytes(file_bytes):
     """Validate PDF magic header and ensure pypdf can parse the document structure."""
     if not file_bytes or len(file_bytes) < 5 or not file_bytes[:5].startswith(b"%PDF-"):
@@ -215,6 +271,52 @@ def _validate_pdf_bytes(file_bytes):
     except Exception:
         return "Uploaded PDF appears corrupted or unreadable"
     return None
+
+
+def _read_and_validate_pdf(file_storage, max_bytes, label="PDF file"):
+    """Read an uploaded file, enforce max byte size and PDF structural integrity.
+
+    Returns (file_bytes, error_message, http_status).
+    """
+    filename = secure_filename(file_storage.filename or "")
+    if not _allowed_file(filename, {"pdf"}):
+        return (None, f"{label} must be a valid PDF document (.pdf)", 400)
+    file_bytes = file_storage.read(max_bytes + 1)
+    if not file_bytes:
+        return (None, f"Uploaded {label} is empty", 400)
+    if len(file_bytes) > max_bytes:
+        mb = max_bytes // (1024 * 1024)
+        return (None, f"File size exceeds {mb} MB limit for {label}", 413)
+    pdf_err = _validate_pdf_bytes(file_bytes)
+    if pdf_err:
+        return (None, pdf_err, 400)
+    return (file_bytes, None, 200)
+
+
+def _encode_file_bytes(raw_bytes):
+    """Compress PDF bytes with zlib level 6 and Fernet-encrypt when key is configured."""
+    compressed = zlib.compress(raw_bytes, level=6)
+    if _FILE_FERNET is not None:
+        return ENVELOPE_ENC_PREFIX + _FILE_FERNET.encrypt(compressed)
+    return ENVELOPE_ZLIB_PREFIX + compressed
+
+
+def _decode_file_bytes(stored_bytes):
+    """Transparently decrypt + decompress stored file bytes; pass through legacy raw PDFs."""
+    if not stored_bytes:
+        return b""
+    if stored_bytes.startswith(ENVELOPE_ENC_PREFIX):
+        if _FILE_FERNET is None:
+            raise RuntimeError("FILE_ENCRYPTION_KEY is required to decrypt this stored document")
+        token = stored_bytes[len(ENVELOPE_ENC_PREFIX):]
+        try:
+            compressed = _FILE_FERNET.decrypt(token)
+        except InvalidToken as exc:
+            raise RuntimeError("Failed to decrypt stored document (invalid encryption key or corrupted data)") from exc
+        return zlib.decompress(compressed)
+    if stored_bytes.startswith(ENVELOPE_ZLIB_PREFIX):
+        return zlib.decompress(stored_bytes[len(ENVELOPE_ZLIB_PREFIX):])
+    return stored_bytes
 
 
 def _branch_scope_clause(column_sql, requested_branch=None):
@@ -290,27 +392,38 @@ def _parse_json_list(raw):
 
 
 def _store_pdf_file(file_bytes, stored_name):
-    """Save PDF bytes to MongoDB GridFS (or local uploads/ fallback)."""
+    """Compress/encrypt PDF bytes and save to MongoDB GridFS (or local uploads/ fallback)."""
+    encoded = _encode_file_bytes(file_bytes)
     if is_mongo_connected():
-        file_id = save_file_to_mongo(io.BytesIO(file_bytes), stored_name, content_type="application/pdf")
+        file_id = save_file_to_mongo(io.BytesIO(encoded), stored_name, content_type="application/octet-stream")
         return f"mongodb://{file_id}"
-    local_path = os.path.join(app.config["UPLOAD_FOLDER"], stored_name)
-    with open(local_path, "wb") as f:
-        f.write(file_bytes)
-    return os.path.join("uploads", stored_name)
+    base, ext = os.path.splitext(stored_name)
+    local_name = stored_name
+    for attempt in range(25):
+        local_path = os.path.join(app.config["UPLOAD_FOLDER"], local_name)
+        try:
+            with open(local_path, "xb") as f:
+                f.write(encoded)
+            return os.path.join("uploads", local_name)
+        except FileExistsError:
+            local_name = f"{base}_{datetime.now(timezone.utc).strftime('%H%M%S%f')}_{attempt}{ext}"
+    raise RuntimeError("Could not allocate a unique filename for uploaded document")
 
 
-def _send_stored_file(file_path, fallback_name="document.pdf"):
-    """Stream a file from MongoDB GridFS or local uploads/ safely."""
+def _send_stored_file(file_path, fallback_name="document.pdf", download_name=None):
+    """Transparently decrypt/decompress and stream a file from GridFS or local uploads/."""
     if not file_path:
         return api_response(success=False, error={"message": "File path not found"}, status=404)
     if file_path.startswith("mongodb://"):
         file_id = file_path.replace("mongodb://", "")
         grid_out = get_file_from_mongo(file_id)
+        decoded = _decode_file_bytes(grid_out.read())
+        out_name = download_name or grid_out.filename or fallback_name
+        mimetype = "application/pdf" if out_name.lower().endswith(".pdf") else "application/octet-stream"
         return send_file(
-            io.BytesIO(grid_out.read()),
-            download_name=grid_out.filename or fallback_name,
-            mimetype="application/pdf" if (grid_out.filename or fallback_name).lower().endswith(".pdf") else None,
+            io.BytesIO(decoded),
+            download_name=out_name,
+            mimetype=mimetype,
             as_attachment=True,
         )
 
@@ -318,9 +431,15 @@ def _send_stored_file(file_path, fallback_name="document.pdf"):
     uploads_abs = os.path.abspath(app.config["UPLOAD_FOLDER"])
     if os.path.commonpath([uploads_abs, file_abspath]) != uploads_abs or not os.path.exists(file_abspath):
         return api_response(success=False, error={"message": "File not found on server"}, status=404)
-    return send_from_directory(
-        os.path.dirname(file_abspath),
-        os.path.basename(file_abspath),
+    with open(file_abspath, "rb") as f:
+        raw_stored = f.read()
+    decoded = _decode_file_bytes(raw_stored)
+    out_name = download_name or os.path.basename(file_abspath) or fallback_name
+    mimetype = "application/pdf" if out_name.lower().endswith(".pdf") else "application/octet-stream"
+    return send_file(
+        io.BytesIO(decoded),
+        download_name=out_name,
+        mimetype=mimetype,
         as_attachment=True,
     )
 
@@ -460,10 +579,11 @@ def register_student():
                 status=400,
             )
 
-        if len(str(password)) < 6:
+        pw_err = _validate_password_length(password, "Password")
+        if pw_err:
             return api_response(
                 success=False,
-                error={"message": "Password must be at least 6 characters"},
+                error={"message": pw_err},
                 status=400,
             )
 
@@ -710,10 +830,11 @@ def create_admin():
                 status=400,
             )
 
-        if len(str(password)) < 6:
+        pw_err = _validate_password_length(password, "Password")
+        if pw_err:
             return api_response(
                 success=False,
-                error={"message": "Password must be at least 6 characters"},
+                error={"message": pw_err},
                 status=400,
             )
 
@@ -893,8 +1014,9 @@ def change_password():
         new_password = data.get("new_password")
         if not current_password or not new_password:
             return api_response(success=False, error={"message": "current_password and new_password are required"}, status=400)
-        if len(str(new_password)) < 6:
-            return api_response(success=False, error={"message": "New password must be at least 6 characters"}, status=400)
+        pw_err = _validate_password_length(new_password, "New password")
+        if pw_err:
+            return api_response(success=False, error={"message": pw_err}, status=400)
 
         payload = getattr(request, "jwt_payload", {}) or {}
         role = payload.get("role")
@@ -964,6 +1086,8 @@ def get_students():
         if tier and tier.lower() != "all":
             if tier.lower() == "unplaced":
                 conditions.append("Highest_Offer_Tier = 'None'")
+            elif tier.lower() == "placed":
+                conditions.append("Highest_Offer_Tier IN ('TIER_1', 'TIER_2', 'TIER_3')")
             else:
                 conditions.append("Highest_Offer_Tier = %s")
                 params.append(tier)
@@ -1172,7 +1296,7 @@ def submit_academic_verification(student_id):
                 status=400,
             )
 
-        cgpa_val = float(proposed_cgpa)
+        cgpa_val = round(float(proposed_cgpa), 2)
         if cgpa_val < 0 or cgpa_val > 10:
             return api_response(success=False, error={"message": "proposed_cgpa must be between 0 and 10"}, status=400)
         backlogs_val = int(proposed_backlogs)
@@ -1183,12 +1307,42 @@ def submit_academic_verification(student_id):
         if not _allowed_file(filename, {"pdf"}):
             return api_response(success=False, error={"message": "Proof file must be a PDF"}, status=400)
 
-        cursor.execute("SELECT CGPA, Active_Backlogs FROM STUDENT WHERE Student_ID = %s", (student_id,))
+        file_bytes, pdf_err, pdf_status = _read_and_validate_pdf(
+            proof_file, MAX_ACAD_PROOF_BYTES, "academic proof PDF"
+        )
+        if pdf_err:
+            return api_response(success=False, error={"message": pdf_err}, status=pdf_status)
+
+        # Lock student row to serialize identical pending checks & inserts cleanly
+        cursor.execute(
+            "SELECT CGPA, Active_Backlogs FROM STUDENT WHERE Student_ID = %s FOR UPDATE",
+            (student_id,),
+        )
         student = cursor.fetchone()
         if not student:
+            db.rollback()
             return api_response(success=False, error={"message": "Student not found"}, status=404)
 
-        file_bytes = proof_file.read()
+        cursor.execute(
+            """
+            SELECT Request_ID FROM ACADEMIC_VERIFICATION_REQUEST
+            WHERE Student_ID = %s AND Status = 'Pending'
+              AND Proposed_CGPA = %s AND Proposed_Backlogs = %s
+            LIMIT 1
+            """,
+            (student_id, cgpa_val, backlogs_val),
+        )
+        if cursor.fetchone():
+            db.rollback()
+            return api_response(
+                success=False,
+                error={
+                    "message": "An identical verification request is already under review.",
+                    "code": "DUPLICATE_PENDING_REQUEST",
+                },
+                status=409,
+            )
+
         stored_name = f"acad_proof_{student_id}_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{filename}"
         proof_path = _store_pdf_file(file_bytes, stored_name)
 
@@ -1523,16 +1677,11 @@ def upload_resume_version(student_id):
         if not file or not file.filename:
             return api_response(success=False, error={"message": "resume_pdf file is required"}, status=400)
         filename = secure_filename(file.filename)
-        if not _allowed_file(filename, {"pdf"}):
-            return api_response(success=False, error={"message": "Only PDF resumes are allowed"}, status=400)
-
-        file_bytes = file.read()
-        if not file_bytes:
-            return api_response(success=False, error={"message": "Uploaded file is empty"}, status=400)
-
-        pdf_err = _validate_pdf_bytes(file_bytes)
+        file_bytes, pdf_err, pdf_status = _read_and_validate_pdf(
+            file, MAX_RESUME_BYTES, "resumes"
+        )
         if pdf_err:
-            return api_response(success=False, error={"message": pdf_err}, status=400)
+            return api_response(success=False, error={"message": pdf_err}, status=pdf_status)
 
         cursor.execute("SELECT CGPA, Active_Backlogs FROM STUDENT WHERE Student_ID = %s", (student_id,))
         student = cursor.fetchone()
@@ -1909,9 +2058,11 @@ def upload_student_resume_legacy(student_id):
         if not file or not file.filename:
             return api_response(success=False, error={"message": "No file uploaded (expected form field 'file')"}, status=400)
         filename = secure_filename(file.filename)
-        if not _allowed_file(filename, {"pdf"}):
-            return api_response(success=False, error={"message": "Only PDF resumes are supported"}, status=400)
-        file_bytes = file.read()
+        file_bytes, pdf_err, pdf_status = _read_and_validate_pdf(
+            file, MAX_RESUME_BYTES, "resumes"
+        )
+        if pdf_err:
+            return api_response(success=False, error={"message": pdf_err}, status=pdf_status)
         parsed = parse_and_log_resume(student_id, filename, file_bytes)
         stored_name = f"resume_{student_id}_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{filename}"
         resume_path = _store_pdf_file(file_bytes, stored_name)
@@ -2105,7 +2256,7 @@ def add_internship():
             target_br = None if allowed_branches in ("ALL", "") or "," in allowed_branches else allowed_branches
             create_notification(
                 cursor, db, category="Drive",
-                title=f"New {placement_tier} Drive: {cname}",
+                title=f"New {format_tier_label(placement_tier)} Drive: {cname}",
                 message=f"{role} ({job_type}) is now open. Min CGPA: {min_cgpa:.2f}, Max Backlogs: {max_backlogs}.",
                 target_branch=target_br,
             )
@@ -2178,6 +2329,69 @@ def update_internship(internship_id):
             success=True,
             message="Drive updated and eligibility recomputed",
             data={"internship_id": internship_id, "placement_tier": updates["Placement_Tier"], "eligibility_summary": elig_summary},
+        )
+    except Exception as e:
+        db.rollback()
+        return api_response(success=False, error={"message": str(e)}, status=500)
+
+
+@app.route("/drives/<int:drive_id>/status", methods=["PATCH"])
+@admin_required
+def update_drive_status(drive_id):
+    """Open or close a recruitment drive without re-submitting the entire drive form."""
+    try:
+        data = request.get_json() or {}
+        new_status = str(data.get("status") or "").strip().capitalize()
+        if new_status not in ("Open", "Closed"):
+            return api_response(
+                success=False,
+                error={"message": "status must be 'Open' or 'Closed'"},
+                status=400,
+            )
+
+        cursor.execute(
+            """
+            SELECT i.Internship_ID, i.Role, i.Status, c.Company_Name
+            FROM INTERNSHIP i
+            JOIN COMPANY c ON i.Company_ID = c.Company_ID
+            WHERE i.Internship_ID = %s
+            """,
+            (drive_id,),
+        )
+        drive = cursor.fetchone()
+        if not drive:
+            return api_response(success=False, error={"message": "Drive not found"}, status=404)
+
+        previous_status = drive.get("Status") or "Open"
+        cursor.execute(
+            "UPDATE INTERNSHIP SET Status = %s WHERE Internship_ID = %s",
+            (new_status, drive_id),
+        )
+        db.commit()
+
+        ctx = get_admin_context()
+        log_automation_event(
+            activity_type="DRIVE_STATUS_UPDATED",
+            actor_role="admin",
+            actor_id=ctx["user_id"],
+            entity_type="drive",
+            entity_id=drive_id,
+            summary=f"Drive #{drive_id} ({drive.get('Company_Name')} — {drive.get('Role')}) status changed {previous_status} -> {new_status}",
+            metadata={
+                "internship_id": drive_id,
+                "previousStatus": previous_status,
+                "newStatus": new_status,
+                "reviewedBy": ctx["name"],
+            },
+        )
+        return api_response(
+            success=True,
+            message=f"Drive marked as {new_status}",
+            data={
+                "internship_id": drive_id,
+                "status": new_status,
+                "previous_status": previous_status,
+            },
         )
     except Exception as e:
         db.rollback()
@@ -2414,6 +2628,15 @@ def apply_internship():
         elig = check_student_drive_eligibility(cursor, student_id, internship_id)
         if not elig["exists"]:
             return api_response(success=False, error={"message": "Student or drive not found"}, status=404)
+        if (elig["drive"].get("Status") or "Open") == "Closed":
+            return api_response(
+                success=False,
+                error={
+                    "message": "This drive is closed and no longer accepting applications.",
+                    "code": "DRIVE_CLOSED",
+                },
+                status=400,
+            )
         if not elig["is_eligible"]:
             if elig.get("blocked_by_tier"):
                 log_automation_event(
@@ -2734,12 +2957,49 @@ def submit_direct_offer():
         if not _allowed_file(filename, {"pdf"}):
             return api_response(success=False, error={"message": "Offer letter must be a PDF"}, status=400)
 
-        lpa_val = float(package_lpa) if package_lpa not in (None, "") else None
+        lpa_val = round(float(package_lpa), 2) if package_lpa not in (None, "") else None
         stipend_val = int(stipend_monthly) if stipend_monthly not in (None, "") else None
         tier = classify_placement_tier(offer_type, lpa_val)
 
-        file_bytes = letter.read()
-        stored_name = f"offer_{student_id}_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{filename}"
+        file_bytes, pdf_err, pdf_status = _read_and_validate_pdf(
+            letter, MAX_OFFER_PROOF_BYTES, "offer proofs"
+        )
+        if pdf_err:
+            return api_response(success=False, error={"message": pdf_err}, status=pdf_status)
+
+        # Lock student row to serialize identical pending offer checks & inserts cleanly
+        cursor.execute("SELECT USN FROM STUDENT WHERE Student_ID = %s FOR UPDATE", (student_id,))
+        stu_row = cursor.fetchone()
+        if not stu_row:
+            db.rollback()
+            return api_response(success=False, error={"message": "Student not found"}, status=404)
+
+        cursor.execute(
+            """
+            SELECT Offer_ID FROM DIRECT_OFFER
+            WHERE Student_ID = %s AND Status = 'Pending'
+              AND LOWER(TRIM(Company_Name)) = LOWER(%s)
+              AND LOWER(TRIM(Role)) = LOWER(%s)
+              AND Offer_Type = %s
+              AND ((Package_LPA IS NULL AND %s IS NULL) OR Package_LPA = %s)
+              AND ((Stipend_Monthly IS NULL AND %s IS NULL) OR Stipend_Monthly = %s)
+            LIMIT 1
+            """,
+            (student_id, company_name, role, offer_type, lpa_val, lpa_val, stipend_val, stipend_val),
+        )
+        if cursor.fetchone():
+            db.rollback()
+            return api_response(
+                success=False,
+                error={
+                    "message": "An identical verification request is already under review.",
+                    "code": "DUPLICATE_PENDING_REQUEST",
+                },
+                status=409,
+            )
+
+        usn_for_file = stu_row.get("USN") or f"STU{student_id}"
+        stored_name = _build_offer_proof_filename(usn_for_file, company_name)
         letter_path = _store_pdf_file(file_bytes, stored_name)
 
         cursor.execute(
@@ -2756,7 +3016,12 @@ def submit_direct_offer():
         return api_response(
             success=True,
             message="Direct offer submitted for TPO verification",
-            data={"offer_id": offer_id, "placement_tier": tier, "status": "Pending"},
+            data={
+                "offer_id": offer_id,
+                "placement_tier": tier,
+                "status": "Pending",
+                "filename": stored_name,
+            },
             status=201,
         )
     except Exception as e:
@@ -2900,13 +3165,30 @@ def admin_review_offer(offer_id):
 @jwt_required()
 def download_offer_letter(offer_id):
     try:
-        cursor.execute("SELECT Student_ID, Offer_Letter_Path FROM DIRECT_OFFER WHERE Offer_ID = %s", (offer_id,))
+        cursor.execute(
+            """
+            SELECT o.Student_ID, o.Company_Name, o.Offer_Letter_Path, o.Created_At, s.USN
+            FROM DIRECT_OFFER o
+            JOIN STUDENT s ON o.Student_ID = s.Student_ID
+            WHERE o.Offer_ID = %s
+            """,
+            (offer_id,),
+        )
         row = cursor.fetchone()
         if not row:
             return api_response(success=False, error={"message": "Offer not found"}, status=404)
         if not _can_access_student(row["Student_ID"]):
             return api_response(success=False, error={"message": "Forbidden"}, status=403)
-        return _send_stored_file(row["Offer_Letter_Path"], f"offer_letter_{offer_id}.pdf")
+        std_filename = _build_offer_proof_filename(
+            row.get("USN") or f"STU{row['Student_ID']}",
+            row.get("Company_Name"),
+            row.get("Created_At"),
+        )
+        return _send_stored_file(
+            row["Offer_Letter_Path"],
+            fallback_name=std_filename,
+            download_name=std_filename,
+        )
     except Exception as e:
         return api_response(success=False, error={"message": str(e)}, status=500)
 
@@ -3050,13 +3332,18 @@ def upload_report():
         faculty_id = request.form.get("faculty_id") or None
         if not student_id:
             return api_response(success=False, error={"message": "student_id is required"}, status=400)
+        if not _can_access_student(student_id):
+            return api_response(success=False, error={"message": "Forbidden"}, status=403)
 
         filename = secure_filename(file.filename)
-        if not _allowed_file(filename):
-            return api_response(success=False, error={"message": f"Allowed file types: {', '.join(sorted(ALLOWED_EXTENSIONS))}"}, status=400)
+        file_bytes, pdf_err, pdf_status = _read_and_validate_pdf(
+            file, MAX_REPORT_BYTES, "internship reports"
+        )
+        if pdf_err:
+            return api_response(success=False, error={"message": pdf_err}, status=pdf_status)
 
         stored_filename = f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{filename}"
-        rel_path = _store_pdf_file(file.read(), stored_filename)
+        rel_path = _store_pdf_file(file_bytes, stored_filename)
         cursor.execute(
             "INSERT INTO REPORT (Student_ID, Faculty_ID, File_Path, Submission_Date) VALUES (%s, %s, %s, CURDATE())",
             (student_id, faculty_id, rel_path),

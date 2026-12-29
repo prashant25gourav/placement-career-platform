@@ -16,6 +16,7 @@ import Layout from "../../components/Layout";
 import Modal from "../../components/Modal";
 import { CardSkeleton } from "../../components/TableSkeleton";
 import api, { getStoredUser } from "../../api";
+import { useToast } from "../../context/ToastContext";
 import {
   ADMIN_DEPARTMENTS,
   ALLOWED_BRANCHES,
@@ -39,6 +40,7 @@ const LABEL_CLS =
   "block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
 
 export default function ManageAdmins() {
+  const toast = useToast();
   const { data: currentUser } = getStoredUser();
   const currentEmail = String((currentUser && currentUser.Email) || "").trim().toLowerCase();
 
@@ -118,6 +120,14 @@ export default function ManageAdmins() {
       setFormError("Assign at least one branch to this Coordinator.");
       return;
     }
+    if (form.password.length < 8) {
+      setFormError("Password must be at least 8 characters.");
+      return;
+    }
+    if (form.password.length > 128) {
+      setFormError("Password must not exceed 128 characters.");
+      return;
+    }
     setSaving(true);
     try {
       await api.createAdmin({
@@ -130,9 +140,11 @@ export default function ManageAdmins() {
       });
       setModalOpen(false);
       setBanner({ type: "success", message: "New Coordinator account provisioned successfully." });
+      toast.success("New Coordinator account provisioned successfully.");
       await loadAdmins();
     } catch (err) {
       setFormError(err.message || "Failed to provision coordinator account.");
+      toast.error(err.message || "Failed to provision coordinator account.");
     } finally {
       setSaving(false);
     }
@@ -577,13 +589,17 @@ export default function ManageAdmins() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
+              maxLength={128}
               autoComplete="new-password"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="Minimum 6 characters"
+              placeholder="Minimum 8 characters"
               className="inst-input bg-[var(--bg-elevated)]"
             />
+            <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+              Use 8–128 characters.
+            </p>
           </div>
           <div className="pt-2 flex justify-end gap-2.5 border-t border-[var(--border-default)]">
             <button

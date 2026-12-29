@@ -25,6 +25,7 @@ import Layout from "../../components/Layout";
 import TableSkeleton from "../../components/TableSkeleton";
 import api from "../../api";
 import { useTheme } from "../../context/ThemeContext";
+import { useToast } from "../../context/ToastContext";
 import { formatTierLabel } from "../../constants/branches";
 
 const AUDIT_TYPES = [
@@ -101,10 +102,13 @@ const tooltipLabelStyle = { color: "var(--text-secondary)", fontWeight: 500, mar
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const { theme } = useTheme();
+  const toast = useToast();
   const [summary, setSummary] = useState(null);
   const [branches, setBranches] = useState([]);
   const [companies, setCompanies] = useState([]);
+  const [companyScope, setCompanyScope] = useState("top10"); // "top10" | "all"
   const [skillRadar, setSkillRadar] = useState([]);
+  const [skillScope, setSkillScope] = useState("top10"); // "top10" | "all"
   const [skillView, setSkillView] = useState("chart"); // "chart" | "table"
   const [drives, setDrives] = useState([]);
   const [selectedDriveId, setSelectedDriveId] = useState("");
@@ -154,12 +158,12 @@ export default function AdminDashboard() {
         api.analyticsSummary(null, opts),
         api.analyticsBranchBreakdown(opts),
         api.analyticsCompanyBreakdown(opts),
-        api.analyticsSkillRadar(12, opts),
+        api.analyticsSkillRadar(50, opts),
         api.getInternships(opts),
       ]);
       setSummary(sumRes.data || null);
       setBranches((brRes.data && brRes.data.breakdown) || []);
-      setCompanies(((coRes.data && coRes.data.breakdown) || []).slice(0, 10));
+      setCompanies((coRes.data && coRes.data.breakdown) || []);
       setSkillRadar(srRes.data || []);
       const driveList = drRes.data || [];
       setDrives(driveList);
@@ -196,8 +200,11 @@ export default function AdminDashboard() {
     setError("");
     try {
       await api.exportAnalyticsReport(format, exportType);
+      toast.success(`Exported ${exportType} report (${format.toUpperCase()}).`);
     } catch (err) {
-      setError(err.message || "Report export failed.");
+      const msg = err.message || "Report export failed.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setExporting("");
     }
@@ -242,7 +249,7 @@ export default function AdminDashboard() {
       icon: CheckCircle2,
       value: loading ? "—" : summary?.placed_students ?? 0,
       meta: `${summary?.placement_rate ?? 0}% placed`,
-      to: "/admin/applications",
+      to: "/admin/students?filter=placed",
     },
     {
       label: "Pending Verifications",
@@ -409,43 +416,120 @@ export default function AdminDashboard() {
         </section>
 
         <section className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] p-6">
-          <h2 className="font-serif-display text-[22px] font-medium leading-[1.25] text-[var(--text-primary)] mb-4">
-            Company-wise Hiring Activity
-          </h2>
-          <div className="h-[260px] min-w-0">
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <BarChart data={companies} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-default)" vertical={false} />
-                <XAxis
-                  dataKey="company_name"
-                  interval={0}
-                  angle={-25}
-                  textAnchor="end"
-                  height={48}
-                  tickFormatter={(v) => (v && v.length > 10 ? `${v.slice(0, 9)}…` : v)}
-                  tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                  axisLine={{ stroke: "var(--border-default)" }}
-                  tickLine={false}
-                />
-                <YAxis
-                  width={36}
-                  allowDecimals={false}
-                  tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  cursor={{ fill: "var(--chart-cursor)" }}
-                  contentStyle={tooltipStyle}
-                  itemStyle={tooltipItemStyle}
-                  labelStyle={tooltipLabelStyle}
-                />
-                <Legend wrapperStyle={{ fontSize: "13px", color: "var(--text-secondary)" }} />
-                <Bar dataKey="total_applications" name="Applications" fill={palette.baseline} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="selected_count" name="Selected" fill={palette.demand} radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 className="font-serif-display text-[22px] font-medium leading-[1.25] text-[var(--text-primary)]">
+              Company-wise Hiring Activity
+            </h2>
+            {companies.length > 10 && (
+              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)]">
+                {[
+                  { id: "top10", label: "Top 10" },
+                  { id: "all", label: `All (${companies.length})` },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setCompanyScope(opt.id)}
+                    className={`px-3 py-1 rounded-full text-[12.5px] font-medium transition-colors ${
+                      companyScope === opt.id
+                        ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
+          {(() => {
+            const sortedCompanies = [...companies].sort(
+              (a, b) =>
+                Number(b.selected_count || 0) - Number(a.selected_count || 0) ||
+                Number(b.total_applications || 0) - Number(a.total_applications || 0)
+            );
+            const chartCompanies =
+              companyScope === "top10" ? sortedCompanies.slice(0, 10) : sortedCompanies;
+            if (companyScope === "all") {
+              const dynamicHeight = Math.max(260, chartCompanies.length * 36);
+              return (
+                <div className="max-h-[360px] overflow-y-auto overscroll-y-contain pr-1 min-w-0">
+                  <div style={{ height: `${dynamicHeight}px` }} className="w-full min-w-0">
+                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                      <BarChart
+                        data={chartCompanies}
+                        layout="vertical"
+                        margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border-default)" horizontal={false} />
+                        <XAxis
+                          type="number"
+                          allowDecimals={false}
+                          tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                          axisLine={{ stroke: "var(--border-default)" }}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          type="category"
+                          dataKey="company_name"
+                          width={120}
+                          tickFormatter={(v) => (v && v.length > 16 ? `${v.slice(0, 15)}…` : v)}
+                          tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <Tooltip
+                          cursor={{ fill: "var(--chart-cursor)" }}
+                          contentStyle={tooltipStyle}
+                          itemStyle={tooltipItemStyle}
+                          labelStyle={tooltipLabelStyle}
+                        />
+                        <Legend wrapperStyle={{ fontSize: "13px", color: "var(--text-secondary)" }} />
+                        <Bar dataKey="total_applications" name="Applications" fill={palette.baseline} radius={[0, 4, 4, 0]} />
+                        <Bar dataKey="selected_count" name="Selected" fill={palette.demand} radius={[0, 4, 4, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <div className="h-[260px] min-w-0">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                  <BarChart data={chartCompanies} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-default)" vertical={false} />
+                    <XAxis
+                      dataKey="company_name"
+                      interval={0}
+                      angle={-25}
+                      textAnchor="end"
+                      height={48}
+                      tickFormatter={(v) => (v && v.length > 10 ? `${v.slice(0, 9)}…` : v)}
+                      tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                      axisLine={{ stroke: "var(--border-default)" }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      width={36}
+                      allowDecimals={false}
+                      tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      cursor={{ fill: "var(--chart-cursor)" }}
+                      contentStyle={tooltipStyle}
+                      itemStyle={tooltipItemStyle}
+                      labelStyle={tooltipLabelStyle}
+                    />
+                    <Legend wrapperStyle={{ fontSize: "13px", color: "var(--text-secondary)" }} />
+                    <Bar dataKey="total_applications" name="Applications" fill={palette.baseline} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="selected_count" name="Selected" fill={palette.demand} radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            );
+          })()}
         </section>
       </div>
 
@@ -509,24 +593,47 @@ export default function AdminDashboard() {
             <h2 className="font-serif-display text-[22px] font-medium leading-[1.25] text-[var(--text-primary)]">
               Skill Demand vs. Supply Gap
             </h2>
-            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)]">
-              {[
-                { id: "chart", label: "Chart" },
-                { id: "table", label: "Table" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setSkillView(tab.id)}
-                  className={`px-3.5 py-1 rounded-full text-[13px] font-medium transition-colors ${
-                    skillView === tab.id
-                      ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2">
+              {skillView === "chart" && skillRadar.length > 10 && (
+                <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)]">
+                  {[
+                    { id: "top10", label: "Top 10" },
+                    { id: "all", label: `All (${skillRadar.length})` },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setSkillScope(opt.id)}
+                      className={`px-3 py-1 rounded-full text-[12.5px] font-medium transition-colors ${
+                        skillScope === opt.id
+                          ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)]">
+                {[
+                  { id: "chart", label: "Chart" },
+                  { id: "table", label: "Table" },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setSkillView(tab.id)}
+                    className={`px-3.5 py-1 rounded-full text-[13px] font-medium transition-colors ${
+                      skillView === tab.id
+                        ? "bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -535,41 +642,96 @@ export default function AdminDashboard() {
               No skill gap data available yet.
             </div>
           ) : skillView === "chart" ? (
-            <div className="flex-1 min-h-[280px] min-w-0">
-              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                <BarChart data={skillRadar.slice(0, 8)} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-default)" vertical={false} />
-                  <XAxis
-                    dataKey="skill"
-                    interval={0}
-                    angle={-20}
-                    textAnchor="end"
-                    height={44}
-                    tickFormatter={(v) => (v && v.length > 10 ? `${v.slice(0, 9)}…` : v)}
-                    tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                    axisLine={{ stroke: "var(--border-default)" }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    width={44}
-                    domain={[0, 100]}
-                    unit="%"
-                    tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    cursor={{ fill: "var(--chart-cursor)" }}
-                    contentStyle={tooltipStyle}
-                    itemStyle={tooltipItemStyle}
-                    labelStyle={tooltipLabelStyle}
-                  />
-                  <Legend wrapperStyle={{ fontSize: "13px", color: "var(--text-secondary)" }} />
-                  <Bar dataKey="demand_pct" name="Drive Demand %" fill={palette.demand} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="supply_pct" name="Verified Supply %" fill={palette.verified} radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            (() => {
+              const sortedSkills = [...skillRadar].sort(
+                (a, b) =>
+                  Number(b.demand_pct || 0) - Number(a.demand_pct || 0) ||
+                  Number(b.gap_score || 0) - Number(a.gap_score || 0)
+              );
+              const chartSkills =
+                skillScope === "top10" ? sortedSkills.slice(0, 10) : sortedSkills;
+              if (skillScope === "all") {
+                const dynamicHeight = Math.max(260, chartSkills.length * 36);
+                return (
+                  <div className="flex-1 max-h-[360px] overflow-y-auto overscroll-y-contain pr-1 min-w-0">
+                    <div style={{ height: `${dynamicHeight}px` }} className="w-full min-w-0">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                        <BarChart
+                          data={chartSkills}
+                          layout="vertical"
+                          margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border-default)" horizontal={false} />
+                          <XAxis
+                            type="number"
+                            domain={[0, 100]}
+                            unit="%"
+                            tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                            axisLine={{ stroke: "var(--border-default)" }}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            type="category"
+                            dataKey="skill"
+                            width={110}
+                            tickFormatter={(v) => (v && v.length > 14 ? `${v.slice(0, 13)}…` : v)}
+                            tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            cursor={{ fill: "var(--chart-cursor)" }}
+                            contentStyle={tooltipStyle}
+                            itemStyle={tooltipItemStyle}
+                            labelStyle={tooltipLabelStyle}
+                          />
+                          <Legend wrapperStyle={{ fontSize: "13px", color: "var(--text-secondary)" }} />
+                          <Bar dataKey="demand_pct" name="Drive Demand %" fill={palette.demand} radius={[0, 4, 4, 0]} />
+                          <Bar dataKey="supply_pct" name="Verified Supply %" fill={palette.verified} radius={[0, 4, 4, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div className="flex-1 min-h-[280px] min-w-0">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                    <BarChart data={chartSkills} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-default)" vertical={false} />
+                      <XAxis
+                        dataKey="skill"
+                        interval={0}
+                        angle={-20}
+                        textAnchor="end"
+                        height={44}
+                        tickFormatter={(v) => (v && v.length > 10 ? `${v.slice(0, 9)}…` : v)}
+                        tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                        axisLine={{ stroke: "var(--border-default)" }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        width={44}
+                        domain={[0, 100]}
+                        unit="%"
+                        tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        cursor={{ fill: "var(--chart-cursor)" }}
+                        contentStyle={tooltipStyle}
+                        itemStyle={tooltipItemStyle}
+                        labelStyle={tooltipLabelStyle}
+                      />
+                      <Legend wrapperStyle={{ fontSize: "13px", color: "var(--text-secondary)" }} />
+                      <Bar dataKey="demand_pct" name="Drive Demand %" fill={palette.demand} radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="supply_pct" name="Verified Supply %" fill={palette.verified} radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              );
+            })()
           ) : (
             <div className="flex-1 max-h-[300px] overflow-auto overscroll-y-contain border border-[var(--border-default)] rounded-xl">
               <table className="w-full text-left border-collapse text-[14px]">

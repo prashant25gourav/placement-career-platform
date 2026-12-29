@@ -18,6 +18,7 @@ import Layout from "../../components/Layout";
 import Modal from "../../components/Modal";
 import { CardSkeleton } from "../../components/TableSkeleton";
 import api from "../../api";
+import { useToast } from "../../context/ToastContext";
 import { formatTierLabel, isPremierTier } from "../../constants/branches";
 
 function getInitials(name) {
@@ -91,6 +92,7 @@ function StatusDotPill({ status }) {
 }
 
 export default function VerificationQueue() {
+  const toast = useToast();
   const [tab, setTab] = useState("academics"); // academics | resumes | offers
   const [statusFilter, setStatusFilter] = useState("Pending");
   const [searchQuery, setSearchQuery] = useState("");
@@ -174,6 +176,7 @@ export default function VerificationQueue() {
         type: "success",
         message: `Submission marked as ${decision}. Student notification and audit event dispatched.`,
       });
+      toast.success(`Submission marked as ${decision}.`);
       await loadAllQueues(statusFilter);
     } catch (err) {
       if (err.status === 409) {
@@ -182,13 +185,13 @@ export default function VerificationQueue() {
           : "";
         setRejectModal(null);
         setRejectRemarks("");
-        setBanner({
-          type: "error",
-          message: `Decision already recorded${err.currentStatus ? ` (${err.currentStatus})` : ""}${err.reviewedBy ? ` by ${err.reviewedBy}` : ""}${whenStr}. Queue refreshed.`,
-        });
+        const msg = `Decision already recorded${err.currentStatus ? ` (${err.currentStatus})` : ""}${err.reviewedBy ? ` by ${err.reviewedBy}` : ""}${whenStr}. Queue refreshed.`;
+        setBanner({ type: "error", message: msg });
+        toast.warning(msg);
         await loadAllQueues(statusFilter);
       } else {
         setBanner({ type: "error", message: err.message });
+        toast.error(err.message || "Failed to record decision.");
       }
     } finally {
       setProcessing(false);

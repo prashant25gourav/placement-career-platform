@@ -9,6 +9,7 @@ import {
   Layers,
   Pencil,
   Plus,
+  Power,
   RefreshCw,
   Search,
   Trash2,
@@ -20,6 +21,7 @@ import Modal from "../../components/Modal";
 import ConfirmModal from "../../components/ConfirmModal";
 import TableSkeleton, { CardSkeleton } from "../../components/TableSkeleton";
 import api from "../../api";
+import { useToast } from "../../context/ToastContext";
 import {
   ALLOWED_BRANCHES,
   classifyPreviewTier,
@@ -127,6 +129,7 @@ const LABEL_CLS =
   "block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal";
 
 export default function ManageDrives() {
+  const toast = useToast();
   const [drives, setDrives] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -141,8 +144,20 @@ export default function ManageDrives() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [togglingDriveIds, setTogglingDriveIds] = useState(() => new Set());
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Inline quick-register company state inside Create Drive modal
+  const [quickCompanyOpen, setQuickCompanyOpen] = useState(false);
+  const [savingQuickCompany, setSavingQuickCompany] = useState(false);
+  const [quickCompanyForm, setQuickCompanyForm] = useState({
+    company_name: "",
+    industry: "",
+    location: "",
+    hr_email: "",
+    website: "",
+  });
 
   // Eligibility inspector modal
   const [inspectorDrive, setInspectorDrive] = useState(null);
@@ -169,8 +184,87 @@ export default function ManageDrives() {
 
   const openCreate = () => {
     setEditingId(null);
+    setQuickCompanyOpen(false);
+    setQuickCompanyForm({ company_name: "", industry: "", location: "", hr_email: "", website: "" });
     setForm({ ...EMPTY_FORM, company_id: companies[0] ? String(companies[0].Company_ID) : "" });
     setModalOpen(true);
+  };
+
+  const handleQuickCreateCompany = async () => {
+    const cleanName = quickCompanyForm.company_name.trim();
+    if (!cleanName) {
+      toast.error("Company name is required.");
+      return;
+    }
+    setSavingQuickCompany(true);
+    let newCompanyId = null;
+    try {
+      const res = await api.addCompany({
+        company_name: cleanName,
+        industry: quickCompanyForm.industry.trim(),
+        location: quickCompanyForm.location.trim(),
+        hr_email: quickCompanyForm.hr_email.trim(),
+        website: quickCompanyForm.website.trim(),
+      });
+      newCompanyId = res.data && res.data.company_id;
+    } catch (err) {
+      toast.error(err.message || "Failed to register company.");
+      setSavingQuickCompany(false);
+      return;
+    }
+
+    // Creation succeeded — clear quick-create form so retries cannot duplicate it
+    setQuickCompanyForm({ company_name: "", industry: "", location: "", hr_email: "", website: "" });
+    setQuickCompanyOpen(false);
+    if (newCompanyId) {
+      const optimisticCompany = { Company_ID: newCompanyId, Company_Name: cleanName };
+      setCompanies((prev) =>
+        prev.some((c) => Number(c.Company_ID) === Number(newCompanyId))
+          ? prev
+          : [...prev, optimisticCompany]
+      );
+      setForm((prev) => ({ ...prev, company_id: String(newCompanyId) }));
+    }
+
+    try {
+      const coRes = await api.getCompanies();
+      setCompanies(coRes.data || []);
+      toast.success(`Registered "${cleanName}" and selected it.`);
+    } catch (refreshErr) {
+      toast.warning(
+        `Registered "${cleanName}", but could not refresh the full company list: ${refreshErr.message || "network error"}`
+      );
+    } finally {
+      setSavingQuickCompany(false);
+    }
+  };
+
+  const handleToggleDriveStatus = async (drive) => {
+    const driveId = drive.Internship_ID;
+    const isCurrentlyOpen = String(drive.Status || "Open").toLowerCase() === "open";
+    const nextStatus = isCurrentlyOpen ? "Closed" : "Open";
+    setTogglingDriveIds((prev) => {
+      const next = new Set(prev);
+      next.add(driveId);
+      return next;
+    });
+    setBanner(null);
+    try {
+      await api.updateDriveStatus(driveId, nextStatus);
+      const msg = `Drive "${drive.Company_Name} — ${drive.Role}" marked as ${nextStatus}.`;
+      setBanner({ type: "success", message: msg });
+      toast.success(msg);
+      await loadData();
+    } catch (err) {
+      setBanner({ type: "error", message: err.message });
+      toast.error(err.message || "Failed to update drive status.");
+    } finally {
+      setTogglingDriveIds((prev) => {
+        const next = new Set(prev);
+        next.delete(driveId);
+        return next;
+      });
+    }
   };
 
   const openEdit = (d) => {
@@ -210,22 +304,21 @@ export default function ManageDrives() {
       if (editingId) {
         const res = await api.updateInternship(editingId, payload);
         const s = res.data && res.data.eligibility_summary;
-        setBanner({
-          type: "success",
-          message: `Drive updated (${res.data.placement_tier}). Re-evaluated ${s ? `${s.eligible_count} eligible / ${s.ineligible_count} ineligible` : "eligibility"}.`,
-        });
+        const msg = `Drive updated (${formatTierLabel(res.data.placement_tier, true)}). Re-evaluated ${s ? `${s.eligible_count} eligible / ${s.ineligible_count} ineligible` : "eligibility"}.`;
+        setBanner({ type: "success", message: msg });
+        toast.success(msg);
       } else {
         const res = await api.addInternship(payload);
         const s = res.data && res.data.eligibility_summary;
-        setBanner({
-          type: "success",
-          message: `Drive created (${res.data.placement_tier}). Evaluated ${s ? `${s.eligible_count} eligible / ${s.ineligible_count} ineligible` : "eligibility"}.`,
-        });
+        const msg = `Drive created (${formatTierLabel(res.data.placement_tier, true)}). Evaluated ${s ? `${s.eligible_count} eligible / ${s.ineligible_count} ineligible` : "eligibility"}.`;
+        setBanner({ type: "success", message: msg });
+        toast.success(msg);
       }
       setModalOpen(false);
       await loadData();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      toast.error(err.message || "Failed to save drive.");
     } finally {
       setSaving(false);
     }
@@ -238,10 +331,12 @@ export default function ManageDrives() {
     try {
       await api.deleteInternship(deleteTarget.Internship_ID);
       setBanner({ type: "success", message: "Drive and its eligibility records deleted." });
+      toast.success("Drive and its eligibility records deleted.");
       setDeleteTarget(null);
       await loadData();
     } catch (err) {
       setBanner({ type: "error", message: err.message });
+      toast.error(err.message || "Failed to delete drive.");
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -562,7 +657,7 @@ export default function ManageDrives() {
                     {formatCompensation(d)}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => openInspector(d, false)}
@@ -570,6 +665,24 @@ export default function ManageDrives() {
                     >
                       <Users className="w-3.5 h-3.5 text-[var(--text-secondary)]" strokeWidth={1.75} />
                       Eligibility
+                    </button>
+                    <button
+                      type="button"
+                      disabled={togglingDriveIds.has(d.Internship_ID)}
+                      onClick={() => handleToggleDriveStatus(d)}
+                      title={String(d.Status || "Open").toLowerCase() === "open" ? "Close drive" : "Reopen drive"}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium transition-colors disabled:opacity-50 ${
+                        String(d.Status || "Open").toLowerCase() === "open"
+                          ? "text-[var(--text-secondary)] hover:border-[var(--dot-rose)]/50 hover:text-[var(--dot-rose)]"
+                          : "text-[var(--text-secondary)] hover:border-[var(--dot-sage)]/50 hover:text-[var(--dot-sage)]"
+                      }`}
+                    >
+                      <Power className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                      {togglingDriveIds.has(d.Internship_ID)
+                        ? "Updating..."
+                        : String(d.Status || "Open").toLowerCase() === "open"
+                          ? "Close Drive"
+                          : "Reopen Drive"}
                     </button>
                     <button
                       type="button"
@@ -603,12 +716,26 @@ export default function ManageDrives() {
         onClose={() => setModalOpen(false)}
         title={editingId ? "Edit Recruitment Drive" : "Create Recruitment Drive"}
         maxWidth="max-w-[620px]"
-        busy={saving}
+        busy={saving || savingQuickCompany}
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className={LABEL_CLS}>Company</label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="text-[13.5px] font-medium text-[var(--text-secondary)] normal-case tracking-normal">
+                  Company
+                </label>
+                {!editingId && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickCompanyOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--brand-terracotta)] hover:underline whitespace-nowrap"
+                  >
+                    <Plus className="w-3 h-3" strokeWidth={2} />
+                    {quickCompanyOpen ? "Hide form" : "New Company"}
+                  </button>
+                )}
+              </div>
               <select
                 required
                 disabled={Boolean(editingId)}
@@ -635,6 +762,89 @@ export default function ManageDrives() {
               />
             </div>
           </div>
+
+          {!editingId && quickCompanyOpen && (
+            <div className="p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[13.5px] font-medium text-[var(--text-primary)]">
+                  Quick-Register Company
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuickCompanyOpen(false)}
+                  aria-label="Close new company form"
+                  className="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-0.5"
+                >
+                  <X className="w-4 h-4" strokeWidth={1.75} />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={quickCompanyForm.company_name}
+                  onChange={(e) =>
+                    setQuickCompanyForm({ ...quickCompanyForm, company_name: e.target.value })
+                  }
+                  placeholder="Company name *"
+                  className="inst-input bg-[var(--bg-surface)] text-[14px] py-2"
+                />
+                <input
+                  type="text"
+                  value={quickCompanyForm.industry}
+                  onChange={(e) =>
+                    setQuickCompanyForm({ ...quickCompanyForm, industry: e.target.value })
+                  }
+                  placeholder="Industry (e.g., FinTech)"
+                  className="inst-input bg-[var(--bg-surface)] text-[14px] py-2"
+                />
+                <input
+                  type="text"
+                  value={quickCompanyForm.location}
+                  onChange={(e) =>
+                    setQuickCompanyForm({ ...quickCompanyForm, location: e.target.value })
+                  }
+                  placeholder="Location (e.g., Bengaluru)"
+                  className="inst-input bg-[var(--bg-surface)] text-[14px] py-2"
+                />
+                <input
+                  type="email"
+                  value={quickCompanyForm.hr_email}
+                  onChange={(e) =>
+                    setQuickCompanyForm({ ...quickCompanyForm, hr_email: e.target.value })
+                  }
+                  placeholder="HR Email"
+                  className="inst-input bg-[var(--bg-surface)] text-[14px] py-2"
+                />
+                <input
+                  type="url"
+                  value={quickCompanyForm.website}
+                  onChange={(e) =>
+                    setQuickCompanyForm({ ...quickCompanyForm, website: e.target.value })
+                  }
+                  placeholder="Careers Website URL"
+                  className="inst-input bg-[var(--bg-surface)] text-[14px] py-2 sm:col-span-2"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={savingQuickCompany}
+                  onClick={() => setQuickCompanyOpen(false)}
+                  className="inst-btn-secondary py-1.5 px-3.5 text-[13.5px]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={savingQuickCompany}
+                  onClick={handleQuickCreateCompany}
+                  className="inst-btn-primary py-1.5 px-4 text-[13.5px]"
+                >
+                  {savingQuickCompany ? "Saving..." : "Add & Select"}
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
@@ -828,7 +1038,7 @@ export default function ManageDrives() {
           <div className="pt-2 flex justify-end gap-2.5 border-t border-[var(--border-default)]">
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || savingQuickCompany}
               onClick={() => setModalOpen(false)}
               className="inst-btn-secondary px-5 py-2 text-[14px]"
             >
@@ -836,7 +1046,7 @@ export default function ManageDrives() {
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || savingQuickCompany}
               className="inst-btn-primary px-5 py-2 text-[14px]"
             >
               {saving

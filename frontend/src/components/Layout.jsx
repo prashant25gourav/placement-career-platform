@@ -207,7 +207,7 @@ export default function Layout({
               <span className="text-[13px] text-[var(--text-muted)] leading-tight tracking-[0.015em]">
                 Placement Portal
               </span>
-              {isAdmin && (
+              {isAdmin ? (
                 <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[12px] font-medium text-[var(--text-secondary)] leading-none whitespace-nowrap">
                   <span
                     aria-hidden="true"
@@ -217,6 +217,15 @@ export default function Layout({
                     }}
                   />
                   {roleBadgeLabel}
+                </span>
+              ) : (
+                <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[12px] font-medium text-[var(--text-secondary)] leading-none whitespace-nowrap">
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: "var(--dot-sage)" }}
+                  />
+                  {user && user.Dept ? `Student · ${user.Dept}` : "Student"}
                 </span>
               )}
             </div>

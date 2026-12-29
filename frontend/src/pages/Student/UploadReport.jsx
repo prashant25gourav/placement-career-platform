@@ -11,8 +11,9 @@ import {
 } from "lucide-react";
 import Layout from "../../components/Layout";
 import api, { getStoredUser } from "../../api";
+import { useToast } from "../../context/ToastContext";
 
-const ALLOWED_EXTENSIONS = [".pdf", ".doc", ".docx"];
+const ALLOWED_EXTENSIONS = [".pdf"];
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
 function formatFileSize(bytes) {
@@ -28,7 +29,7 @@ function validateSelectedFile(candidate) {
   const lowerName = candidate.name.toLowerCase();
   const hasValidExt = ALLOWED_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
   if (!hasValidExt) {
-    return "Unsupported format. Upload a PDF, DOC, or DOCX file.";
+    return "Only PDF internship reports (.pdf) are allowed.";
   }
   if (candidate.size > MAX_FILE_SIZE_BYTES) {
     return "File exceeds the 10 MB limit.";
@@ -38,6 +39,7 @@ function validateSelectedFile(candidate) {
 
 export default function UploadReport() {
   const { data: student } = getStoredUser();
+  const toast = useToast();
   const fileInputRef = useRef(null);
 
   const [title, setTitle] = useState("");
@@ -97,7 +99,7 @@ export default function UploadReport() {
       return;
     }
     if (!file) {
-      setBanner({ type: "error", message: "Select a PDF, DOC, or DOCX report file." });
+      setBanner({ type: "error", message: "Select a PDF report file." });
       return;
     }
 
@@ -116,12 +118,13 @@ export default function UploadReport() {
       setTitle("");
       setNotes("");
       handleClearFile();
-      setBanner({
-        type: "success",
-        message: `Submitted "${submittedTitle || submittedFilename}" for TPO verification.`,
-      });
+      const msg = `Submitted "${submittedTitle || submittedFilename}" for TPO verification.`;
+      setBanner({ type: "success", message: msg });
+      toast.success(msg);
     } catch (err) {
-      setBanner({ type: "error", message: err.message || "Report upload failed." });
+      const msg = err.message || "Report upload failed.";
+      setBanner({ type: "error", message: msg });
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -155,7 +158,7 @@ export default function UploadReport() {
             ref={fileInputRef}
             id="report-file-input"
             type="file"
-            accept=".pdf,.doc,.docx"
+            accept=".pdf"
             onChange={(e) => applyFile(e.target.files[0] || null)}
             className="sr-only"
           />
@@ -190,7 +193,7 @@ export default function UploadReport() {
 
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-2 font-mono-data text-[12.5px] text-[var(--text-secondary)]">
                   <span className="px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)]">
-                    PDF · DOC · DOCX
+                    PDF Only
                   </span>
                   <span className="px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)]">
                     Max 10 MB

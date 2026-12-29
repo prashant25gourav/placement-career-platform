@@ -228,11 +228,24 @@ export async function downloadAuthenticatedFile(path, fallbackFilename = "docume
     }
     throw new Error(message);
   }
+  const disposition = res.headers.get("Content-Disposition") || "";
+  let resolvedFilename = fallbackFilename;
+  const utf8Match = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  const plainMatch = disposition.match(/filename\s*=\s*"?([^";]+)"?/i);
+  if (utf8Match && utf8Match[1]) {
+    try {
+      resolvedFilename = decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      resolvedFilename = utf8Match[1].trim();
+    }
+  } else if (plainMatch && plainMatch[1]) {
+    resolvedFilename = plainMatch[1].trim();
+  }
   const blob = await res.blob();
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = fallbackFilename;
+  a.download = resolvedFilename;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -414,6 +427,8 @@ export const addInternship = (payload, token = null) =>
   apiFetch("/add-internship", { method: "POST", body: JSON.stringify(payload) }, { overrideToken: token });
 export const updateInternship = (id, payload) =>
   apiFetch(`/internships/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+export const updateDriveStatus = (driveId, status) =>
+  apiFetch(`/drives/${driveId}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
 export const deleteInternship = (id, token = null) =>
   apiFetch(`/delete-internship/${id}`, { method: "DELETE" }, { overrideToken: token });
 export const getDriveEligibility = async (driveId, recompute = false, opts = {}) => {
@@ -507,6 +522,7 @@ export default {
   deleteCompany,
   addInternship,
   updateInternship,
+  updateDriveStatus,
   deleteInternship,
   getDriveEligibility,
   allocateInterviews,

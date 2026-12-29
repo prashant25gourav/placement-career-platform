@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   CheckCircle2,
@@ -77,29 +78,41 @@ const CLEAN_FILTERS = {
 };
 
 export default function StudentDirectory() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTier = searchParams.get("filter") === "placed" ? "placed" : "all";
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [sortBy, setSortBy] = useState("cgpa_desc"); // cgpa_desc | cgpa_asc | usn_asc | name_asc
-  const [filters, setFilters] = useState(CLEAN_FILTERS);
+  const [filters, setFilters] = useState(() => ({ ...CLEAN_FILTERS, tier: initialTier }));
+
+  const reqIdRef = useRef(0);
 
   const loadStudents = async (activeFilters = filters) => {
+    const currentReqId = ++reqIdRef.current;
     setLoading(true);
     setError("");
     try {
       const res = await api.getStudents(activeFilters);
+      if (currentReqId !== reqIdRef.current) return;
       setStudents(res.data || []);
     } catch (err) {
+      if (currentReqId !== reqIdRef.current) return;
       setError(err.message || "Failed to load student directory.");
     } finally {
-      setLoading(false);
+      if (currentReqId === reqIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    loadStudents(CLEAN_FILTERS);
+    const startTier = searchParams.get("filter") === "placed" ? "placed" : "all";
+    const startFilters = { ...CLEAN_FILTERS, tier: startTier };
+    setFilters(startFilters);
+    loadStudents(startFilters);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [searchParams]);
 
   const handleApplyFilters = (e) => {
     e.preventDefault();
@@ -108,7 +121,11 @@ export default function StudentDirectory() {
 
   const handleReset = () => {
     setFilters(CLEAN_FILTERS);
-    loadStudents(CLEAN_FILTERS);
+    if (searchParams.get("filter")) {
+      setSearchParams({});
+    } else {
+      loadStudents(CLEAN_FILTERS);
+    }
   };
 
   const hasActiveFilters =
@@ -278,9 +295,10 @@ export default function StudentDirectory() {
             className="inst-input w-auto py-2 pl-3.5 pr-8 text-[14px] rounded-xl"
           >
             <option value="all">All Tiers</option>
-            <option value="TIER_1">Tier 1 — Premier Offer</option>
-            <option value="TIER_2">Tier 2 — Standard Offer</option>
-            <option value="TIER_3">Tier 3 — Entry Offer</option>
+            <option value="placed">Placed (All Tiers)</option>
+            <option value="TIER_1">Tier 1 (Premier Offer)</option>
+            <option value="TIER_2">Tier 2 (Standard Offer)</option>
+            <option value="TIER_3">Tier 3 (Entry Offer)</option>
             <option value="unplaced">Unplaced</option>
           </select>
 
