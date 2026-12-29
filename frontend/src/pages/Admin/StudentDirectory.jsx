@@ -218,7 +218,7 @@ export default function StudentDirectory() {
             <span>Total Students</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : stats.total}
+            {loading ? "-" : stats.total}
           </div>
         </div>
 
@@ -228,7 +228,7 @@ export default function StudentDirectory() {
             <span>Placed</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : stats.placed}
+            {loading ? "-" : stats.placed}
           </div>
         </div>
 
@@ -238,7 +238,7 @@ export default function StudentDirectory() {
             <span>Unplaced</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : stats.unplaced}
+            {loading ? "-" : stats.unplaced}
           </div>
         </div>
 
@@ -248,7 +248,7 @@ export default function StudentDirectory() {
             <span>Avg CGPA</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : stats.avgCgpa}
+            {loading ? "-" : stats.avgCgpa}
           </div>
         </div>
       </div>
@@ -421,7 +421,7 @@ export default function StudentDirectory() {
                         {s.Name}
                       </h3>
                       <span className="font-mono-data text-[12.5px] bg-[var(--bg-elevated)] border border-[var(--border-default)] px-2.5 py-0.5 rounded-full text-[var(--text-secondary)]">
-                        {s.USN || "—"}
+                        {s.USN || "-"}
                       </span>
                       <OfferTierPill tier={s.Highest_Offer_Tier} />
                     </div>
@@ -448,7 +448,7 @@ export default function StudentDirectory() {
                       <span className="inline-flex items-center gap-1.5">
                         <GraduationCap className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                         <span className="font-mono-data font-medium text-[var(--text-primary)]">
-                          {s.CGPA != null ? Number(s.CGPA).toFixed(2) : "—"}
+                          {s.CGPA != null ? Number(s.CGPA).toFixed(2) : "-"}
                         </span>
                         <span className="text-[var(--text-muted)]">CGPA</span>
                       </span>

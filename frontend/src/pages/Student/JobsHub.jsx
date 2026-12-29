@@ -45,7 +45,7 @@ function getMonogram(name) {
 }
 
 function formatDisplayDate(val) {
-  if (!val) return "—";
+  if (!val) return "-";
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return String(val).slice(0, 10);
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -64,6 +64,7 @@ function offerStatusLabel(status) {
 }
 
 function StatusDotPill({ status, label }) {
+  const isRejected = status === "Rejected";
   let dotColor = "var(--text-muted)";
   if (["Eligible", "Selected", "Approved", "Verified"].includes(status)) {
     dotColor = "var(--dot-sage)";
@@ -71,6 +72,25 @@ function StatusDotPill({ status, label }) {
     dotColor = "var(--dot-ochre)";
   } else if (["Ineligible", "Rejected", "Closed"].includes(status)) {
     dotColor = "var(--dot-rose)";
+  }
+  if (isRejected) {
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12.5px] font-medium border whitespace-nowrap"
+        style={{
+          backgroundColor: "var(--rejected-bg)",
+          borderColor: "var(--rejected-border)",
+          color: "var(--rejected-text)",
+        }}
+      >
+        <span
+          aria-hidden="true"
+          className="w-1.5 h-1.5 rounded-full shrink-0"
+          style={{ backgroundColor: "var(--dot-rose)" }}
+        />
+        <span>{label || status}</span>
+      </span>
+    );
   }
   return (
     <span className="status-pill">
@@ -398,7 +418,7 @@ export default function JobsHub() {
       if (chosenResumeId) payload.resume_id = Number(chosenResumeId);
       const res = await api.applyInternship(payload);
       const match = res.data && res.data.match_score;
-      const successMsg = `Application submitted for ${drive.Company_Name} — ${drive.Role}${
+      const successMsg = `Application submitted for ${drive.Company_Name} - ${drive.Role}${
         match != null ? ` (Skill Match: ${match}%)` : ""
       }.`;
       setBanner({ type: "success", message: successMsg });
@@ -966,7 +986,7 @@ export default function JobsHub() {
         </div>
       )}
 
-      {/* TAB 2: APPLICATIONS — Independently Scrollable Cards */}
+      {/* TAB 2: APPLICATIONS - Independently Scrollable Cards */}
       {activeTab === "applications" && (
         <div className="relative">
           <div className="lg:max-h-[64vh] lg:overflow-y-auto lg:overscroll-y-contain lg:pr-2 space-y-4 pb-4">
@@ -1024,14 +1044,14 @@ export default function JobsHub() {
                       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[14px] text-[var(--text-secondary)]">
                         <span className="inline-flex items-center gap-1.5">
                           <FileText className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
-                          <span>{app.Resume_Label || "—"}</span>
+                          <span>{app.Resume_Label || "-"}</span>
                         </span>
                         <span className="inline-flex items-center gap-2">
                           <Target className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                           <span className="font-mono-data text-[var(--text-primary)]">
                             {app.Resume_Match_Score != null
                               ? `${Math.round(Number(app.Resume_Match_Score))}%`
-                              : "—"}
+                              : "-"}
                           </span>
                           {app.Resume_Match_Score != null && (
                             <span className="w-9 h-1.5 rounded-full bg-[var(--track-bg)] overflow-hidden inline-block">
@@ -1053,6 +1073,17 @@ export default function JobsHub() {
                           <span className="font-mono-data">{formatDisplayDate(app.Apply_Date)}</span>
                         </span>
                       </div>
+
+                      {isRejected && (app.Notes || app.Reviewed_At) && (
+                        <div className="mt-3 border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg text-[13px] text-[var(--text-secondary)] space-y-0.5">
+                          {app.Reviewed_At && (
+                            <div className="font-mono-data text-[12px] text-[var(--text-muted)]">
+                              Reviewed {formatDisplayDate(app.Reviewed_At)}
+                            </div>
+                          )}
+                          {app.Notes && <div>{app.Notes}</div>}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1130,7 +1161,7 @@ export default function JobsHub() {
         </div>
       )}
 
-      {/* TAB 3: OFFERS — Independently Scrollable Offer Cards */}
+      {/* TAB 3: OFFERS - Independently Scrollable Offer Cards */}
       {activeTab === "offers" && (
         <div className="relative">
           <div className="lg:max-h-[64vh] lg:overflow-y-auto lg:overscroll-y-contain lg:pr-2 space-y-7 pb-4">
@@ -1152,7 +1183,7 @@ export default function JobsHub() {
             ) : (
               <div className="space-y-4">
                 {onCampusOffers.map((o) => {
-                  const compText = formatComp(o.Package_LPA, o.Stipend) || "—";
+                  const compText = formatComp(o.Package_LPA, o.Stipend) || "-";
                   return (
                     <div
                       key={o.App_ID}
@@ -1218,7 +1249,7 @@ export default function JobsHub() {
             ) : (
               <div className="space-y-4">
                 {offers.map((off) => {
-                  const compText = formatComp(off.Package_LPA, off.Stipend_Monthly) || "—";
+                  const compText = formatComp(off.Package_LPA, off.Stipend_Monthly) || "-";
                   return (
                     <div
                       key={off.Offer_ID}
@@ -1270,10 +1301,21 @@ export default function JobsHub() {
                             </button>
                           </div>
 
-                          {off.Admin_Remarks && (
-                            <div className="mt-2 text-[14px] text-[var(--text-muted)]">
-                              {off.Admin_Remarks}
+                          {off.Status === "Rejected" ? (
+                            <div className="mt-3 border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg text-[13px] text-[var(--text-secondary)] space-y-0.5">
+                              {off.Reviewed_At && (
+                                <div className="font-mono-data text-[12px] text-[var(--text-muted)]">
+                                  Reviewed {formatDisplayDate(off.Reviewed_At)}
+                                </div>
+                              )}
+                              <div>{off.Admin_Remarks || "Rejected by placement cell."}</div>
                             </div>
+                          ) : (
+                            off.Admin_Remarks && (
+                              <div className="mt-2 text-[14px] text-[var(--text-muted)]">
+                                {off.Admin_Remarks}
+                              </div>
+                            )
                           )}
                         </div>
                       </div>

@@ -50,6 +50,9 @@
   --dot-sage: #63A884;
   --dot-ochre: #D4A359;
   --dot-rose: #C96868;
+  --rejected-text: #E09595;
+  --rejected-bg: rgba(201, 104, 104, 0.12);
+  --rejected-border: rgba(201, 104, 104, 0.30);
   --lock-text: #D48484;
   --track-bg: #242421;
   --grid-stroke: #2A2A27;
@@ -102,6 +105,9 @@
   --dot-sage: #3D805E;
   --dot-ochre: #B07D2D;
   --dot-rose: #A64444;
+  --rejected-text: #A94442;
+  --rejected-bg: rgba(169, 68, 66, 0.10);
+  --rejected-border: rgba(169, 68, 66, 0.28);
   --lock-text: #A64444;
   --track-bg: #E5E2D9;
   --grid-stroke: #E5E2D9;

@@ -76,7 +76,7 @@ function formatAuditEvent(type) {
 }
 
 function formatAuditTime(ts) {
-  if (!ts) return "—";
+  if (!ts) return "-";
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return String(ts);
   return d.toLocaleString("en-IN", {
@@ -233,28 +233,28 @@ export default function AdminDashboard() {
     {
       label: "Total Students",
       icon: Users,
-      value: loading ? "—" : summary?.total_students ?? 0,
+      value: loading ? "-" : summary?.total_students ?? 0,
       meta: "Directory",
       to: "/admin/students",
     },
     {
       label: "Active Drives",
       icon: Briefcase,
-      value: loading ? "—" : summary?.total_internships ?? 0,
+      value: loading ? "-" : summary?.total_internships ?? 0,
       meta: "Manage",
       to: "/admin/drives",
     },
     {
       label: "Placed Students",
       icon: CheckCircle2,
-      value: loading ? "—" : summary?.placed_students ?? 0,
+      value: loading ? "-" : summary?.placed_students ?? 0,
       meta: `${summary?.placement_rate ?? 0}% placed`,
       to: "/admin/students?filter=placed",
     },
     {
       label: "Pending Verifications",
       icon: ShieldAlert,
-      value: loading ? "—" : summary?.pending_verifications ?? 0,
+      value: loading ? "-" : summary?.pending_verifications ?? 0,
       meta: summary?.pending_breakdown
         ? `A:${summary.pending_breakdown.academics} · R:${summary.pending_breakdown.resumes} · O:${summary.pending_breakdown.offers}`
         : "Review",
@@ -549,7 +549,7 @@ export default function AdminDashboard() {
             {drives.length === 0 && <option value="">No drives available</option>}
             {drives.map((d) => (
               <option key={d.Internship_ID} value={d.Internship_ID}>
-                {d.Company_Name} — {d.Role} ({formatTierLabel(d.Placement_Tier, true)})
+                {d.Company_Name} - {d.Role} ({formatTierLabel(d.Placement_Tier, true)})
               </option>
             ))}
           </select>

@@ -289,7 +289,7 @@ export default function ManageAdmins() {
             <span>Total Admins</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : admins.length}
+            {loading ? "-" : admins.length}
           </div>
         </div>
 
@@ -299,7 +299,7 @@ export default function ManageAdmins() {
             <span>Departments</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : departments.length}
+            {loading ? "-" : departments.length}
           </div>
         </div>
 
@@ -309,7 +309,7 @@ export default function ManageAdmins() {
             <span>Active Access</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : activeCount}
+            {loading ? "-" : activeCount}
           </div>
         </div>
       </div>
@@ -625,7 +625,7 @@ export default function ManageAdmins() {
       <Modal
         open={Boolean(editTarget)}
         onClose={() => setEditTarget(null)}
-        title={editTarget ? `Assign Branches — ${editTarget.Name}` : "Assign Branches"}
+        title={editTarget ? `Assign Branches - ${editTarget.Name}` : "Assign Branches"}
         maxWidth="max-w-[460px]"
         busy={saving}
       >

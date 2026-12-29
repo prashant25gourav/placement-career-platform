@@ -41,7 +41,7 @@ function extractExtension(filename) {
 }
 
 function formatDisplayDate(val) {
-  if (!val) return "—";
+  if (!val) return "-";
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return String(val).slice(0, 10);
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -172,7 +172,7 @@ export default function ReviewReports() {
             <span>Total Reports</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : reports.length}
+            {loading ? "-" : reports.length}
           </div>
         </div>
 
@@ -182,7 +182,7 @@ export default function ReviewReports() {
             <span>Unique Students</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : uniqueStudentsCount}
+            {loading ? "-" : uniqueStudentsCount}
           </div>
         </div>
 
@@ -192,7 +192,7 @@ export default function ReviewReports() {
             <span>PDF Documents</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : pdfCount}
+            {loading ? "-" : pdfCount}
           </div>
         </div>
       </div>

@@ -168,7 +168,7 @@ async function apiFetch(
     }
 
     if (!res.ok) {
-      // On 409 conflict during a mutation, server state changed externally — invalidate GET cache
+      // On 409 conflict during a mutation, server state changed externally; invalidate GET cache
       if (method !== "GET" && res.status === 409) {
         clearApiCache();
       }
@@ -322,17 +322,17 @@ export const getDriveSkillGap = (internshipId, studentId) =>
 export const applyInternship = (payload, token = null) =>
   apiFetch("/apply", { method: "POST", body: JSON.stringify(payload) }, { overrideToken: token });
 
-export const getStudentApplications = (studentId) =>
-  apiFetch(`/student-applications/${studentId}`);
+export const getStudentApplications = (studentId, opts = {}) =>
+  apiFetch(`/student-applications/${studentId}`, {}, opts);
 
-export const getInterviews = (params = {}) => {
+export const getInterviews = (params = {}, opts = {}) => {
   const qs = new URLSearchParams(params).toString();
-  return apiFetch(`/interviews${qs ? `?${qs}` : ""}`);
+  return apiFetch(`/interviews${qs ? `?${qs}` : ""}`, {}, opts);
 };
 
 // --- Offers ---
-export const getOffers = (status = null) =>
-  apiFetch(`/offers${status ? `?status=${encodeURIComponent(status)}` : ""}`);
+export const getOffers = (status = null, opts = {}) =>
+  apiFetch(`/offers${status ? `?status=${encodeURIComponent(status)}` : ""}`, {}, opts);
 
 export const submitDirectOffer = (formData) =>
   apiFetch("/offers", { method: "POST", body: formData });
@@ -363,7 +363,7 @@ export const downloadReport = async (reportId) => {
 };
 
 // --- Admin Portal APIs ---
-export const getApplications = () => apiFetch("/applications");
+export const getApplications = (opts = {}) => apiFetch("/applications", {}, opts);
 export const updateApplicationStatus = (payload, token = null) =>
   apiFetch("/update-status", { method: "PUT", body: JSON.stringify(payload) }, { overrideToken: token });
 
@@ -394,13 +394,13 @@ export const exportAnalyticsReport = (format, type) =>
   );
 
 // Admin Verifications Queue
-export const adminListAcademicVerifications = (status = "Pending") =>
-  apiFetch(`/admin/verifications/academics${status ? `?status=${encodeURIComponent(status)}` : ""}`);
+export const adminListAcademicVerifications = (status = "Pending", opts = {}) =>
+  apiFetch(`/admin/verifications/academics${status ? `?status=${encodeURIComponent(status)}` : ""}`, {}, opts);
 export const adminReviewAcademicVerification = (reqId, payload) =>
   apiFetch(`/admin/verifications/academics/${reqId}`, { method: "PATCH", body: JSON.stringify(payload) });
 
-export const adminListResumes = (status = "Pending") =>
-  apiFetch(`/admin/verifications/resumes${status ? `?status=${encodeURIComponent(status)}` : ""}`);
+export const adminListResumes = (status = "Pending", opts = {}) =>
+  apiFetch(`/admin/verifications/resumes${status ? `?status=${encodeURIComponent(status)}` : ""}`, {}, opts);
 export const adminReviewResume = (resumeId, payload) =>
   apiFetch(`/admin/verifications/resumes/${resumeId}`, { method: "PATCH", body: JSON.stringify(payload) });
 

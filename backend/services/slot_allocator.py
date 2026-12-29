@@ -50,13 +50,14 @@ def _parse_end_datetime(end_time_str, base_start):
 
 
 def _find_slot_for_panel(panel, base_start, panel_cursor_time, duration, panel_busy, student_busy, student_id, window_end):
-    """Return `(start, end)` for the earliest conflict-free slot on `panel`, or `None` if it exceeds `window_end`."""
+    """Return `(start, end, had_conflict)` for the earliest conflict-free slot on `panel`, or `(None, None, had_conflict)`."""
     panel_key = str(panel).strip().lower()
     candidate_start = max(base_start, panel_cursor_time.get(panel_key, base_start))
+    had_conflict = False
     for _ in range(500):
         candidate_end = candidate_start + duration
         if window_end is not None and candidate_end > window_end:
-            return None
+            return (None, None, had_conflict)
         panel_conflict = any(
             _overlaps(candidate_start, candidate_end, b_start, b_end)
             for b_start, b_end in panel_busy.get(panel_key, [])
@@ -66,9 +67,10 @@ def _find_slot_for_panel(panel, base_start, panel_cursor_time, duration, panel_b
             for b_start, b_end in student_busy.get(student_id, [])
         )
         if not panel_conflict and not student_conflict:
-            return (candidate_start, candidate_end)
+            return (candidate_start, candidate_end, had_conflict)
+        had_conflict = True
         candidate_start += duration
-    return None
+    return (None, None, had_conflict)
 
 
 def allocate_interview_slots(
@@ -187,6 +189,7 @@ def allocate_interview_slots(
     allocated_slots = []
     unallocated_overflow = []
     skipped_count = 0
+    skipped_time_conflict = 0
     rr_index = 0
 
     insert_sql = """
@@ -206,9 +209,10 @@ def allocate_interview_slots(
         # Try preferred round-robin panel first; fall back to other panels in deterministic order
         chosen_panel = None
         chosen_window = None
+        saw_conflict = False
         for offset in range(len(panel_list)):
             panel_candidate = panel_list[(rr_index + offset) % len(panel_list)]
-            slot_window = _find_slot_for_panel(
+            s_start, s_end, had_conflict = _find_slot_for_panel(
                 panel=panel_candidate,
                 base_start=base_start,
                 panel_cursor_time=panel_cursor_time,
@@ -218,20 +222,26 @@ def allocate_interview_slots(
                 student_id=student_id,
                 window_end=window_end,
             )
-            if slot_window is not None:
+            if had_conflict:
+                saw_conflict = True
+            if s_start is not None:
                 chosen_panel = panel_candidate
-                chosen_window = slot_window
+                chosen_window = (s_start, s_end)
                 rr_index = (rr_index + offset + 1) % len(panel_list)
                 break
 
         if chosen_window is None:
+            if saw_conflict:
+                skipped_time_conflict += 1
             unallocated_overflow.append({
                 "app_id": app_id,
                 "student_id": student_id,
                 "usn": cand.get("USN"),
                 "student_name": cand.get("Student_Name"),
                 "reason": (
-                    f"Exceeds interview window end time ({window_end.strftime('%Y-%m-%d %H:%M')})"
+                    f"Time conflict or exceeds interview window end time ({window_end.strftime('%Y-%m-%d %H:%M')})"
+                    if window_end is not None and saw_conflict
+                    else f"Exceeds interview window end time ({window_end.strftime('%Y-%m-%d %H:%M')})"
                     if window_end is not None
                     else "No conflict-free slot found within safety bound"
                 ),
@@ -301,7 +311,9 @@ def allocate_interview_slots(
         "start_time": base_start.isoformat(),
         "end_time": window_end.isoformat() if window_end is not None else None,
         "allocated_count": len(allocated_slots),
+        "eligible_candidates_found": len(candidates),
         "skipped_already_scheduled": skipped_count,
+        "skipped_time_conflict": skipped_time_conflict,
         "unallocated_overflow_count": len(unallocated_overflow),
         "unallocated_overflow": unallocated_overflow,
     }

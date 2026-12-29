@@ -17,7 +17,7 @@ import {
 import Layout from "../../components/Layout";
 import Modal from "../../components/Modal";
 import { CardSkeleton } from "../../components/TableSkeleton";
-import api from "../../api";
+import api, { getStoredUser } from "../../api";
 import { useToast } from "../../context/ToastContext";
 import { formatTierLabel, isPremierTier } from "../../constants/branches";
 
@@ -50,7 +50,7 @@ function formatOfferComp(o) {
   if (o.Stipend_Monthly != null && o.Stipend_Monthly !== "") {
     return `₹${Number(o.Stipend_Monthly).toLocaleString("en-IN")}/mo`;
   }
-  return "—";
+  return "-";
 }
 
 function TierPill({ tier }) {
@@ -93,6 +93,9 @@ function StatusDotPill({ status }) {
 
 export default function VerificationQueue() {
   const toast = useToast();
+  const { data: currentUser } = getStoredUser();
+  const isSuperAdmin =
+    String((currentUser && currentUser.Admin_Role) || "").toUpperCase() === "SUPER_ADMIN";
   const [tab, setTab] = useState("academics"); // academics | resumes | offers
   const [statusFilter, setStatusFilter] = useState("Pending");
   const [searchQuery, setSearchQuery] = useState("");
@@ -105,18 +108,19 @@ export default function VerificationQueue() {
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState(null);
 
-  // Reject remarks modal
-  const [rejectModal, setRejectModal] = useState(null); // { type, id, label }
-  const [rejectRemarks, setRejectRemarks] = useState("");
+  // Reject / Override remarks modal
+  const [decisionModal, setDecisionModal] = useState(null); // { type, id, decision, override, title, ctaLabel, danger, placeholder, label }
+  const [decisionRemarks, setDecisionRemarks] = useState("");
   const [processing, setProcessing] = useState(false);
 
-  const loadAllQueues = useCallback(async (activeStatus = statusFilter) => {
+  const loadAllQueues = useCallback(async (activeStatus = statusFilter, force = false) => {
     setLoading(true);
+    const opts = force ? { force: true } : {};
     try {
       const [acadRes, resRes, offRes] = await Promise.all([
-        api.adminListAcademicVerifications(activeStatus),
-        api.adminListResumes(activeStatus === "Approved" ? "Verified" : activeStatus),
-        api.getOffers(activeStatus),
+        api.adminListAcademicVerifications(activeStatus, opts),
+        api.adminListResumes(activeStatus === "Approved" ? "Verified" : activeStatus, opts),
+        api.getOffers(activeStatus, opts),
       ]);
       const acads = acadRes.data || [];
       const ress = resRes.data || [];
@@ -134,9 +138,9 @@ export default function VerificationQueue() {
       } else {
         // Refresh pending counts separately so a background count failure never hides loaded queues
         Promise.allSettled([
-          api.adminListAcademicVerifications("Pending"),
-          api.adminListResumes("Pending"),
-          api.getOffers("Pending"),
+          api.adminListAcademicVerifications("Pending", opts),
+          api.adminListResumes("Pending", opts),
+          api.getOffers("Pending", opts),
         ]).then(([pAcad, pRes, pOff]) => {
           setPendingCounts((prev) => ({
             academics:
@@ -159,36 +163,72 @@ export default function VerificationQueue() {
     loadAllQueues(statusFilter);
   }, [loadAllQueues, statusFilter]);
 
-  const handleDecision = async (type, id, decision, remarks = "") => {
+  const openRejectModal = (type, id, label) => {
+    setDecisionRemarks("");
+    setDecisionModal({
+      type,
+      id,
+      decision: "Rejected",
+      override: false,
+      title: `Reject Submission - ${label}`,
+      ctaLabel: "Confirm Rejection",
+      danger: true,
+      placeholder: "Provide a specific reason visible to the student...",
+      label,
+    });
+  };
+
+  const openOverrideModal = (type, id, decision, label) => {
+    setDecisionRemarks("");
+    const isReapprove = decision === "Approved" || decision === "Verified";
+    setDecisionModal({
+      type,
+      id,
+      decision,
+      override: true,
+      title: isReapprove
+        ? `Re-approve (Override) - ${label}`
+        : `Revert / Reject (Override) - ${label}`,
+      ctaLabel: isReapprove ? "Confirm Re-approval" : "Confirm Revert",
+      danger: !isReapprove,
+      placeholder: isReapprove
+        ? "Provide mandatory remarks explaining the override approval..."
+        : "Provide mandatory remarks explaining why this decision is reverted...",
+      label,
+    });
+  };
+
+  const handleDecision = async (type, id, decision, remarks = "", override = false) => {
     setProcessing(true);
     setBanner(null);
     try {
+      const payload = override ? { status: decision, remarks, override: true } : { status: decision, remarks };
       if (type === "academics") {
-        await api.adminReviewAcademicVerification(id, { status: decision, remarks });
+        await api.adminReviewAcademicVerification(id, payload);
       } else if (type === "resumes") {
-        await api.adminReviewResume(id, { status: decision, remarks });
+        await api.adminReviewResume(id, payload);
       } else {
-        await api.adminReviewOffer(id, { status: decision, remarks });
+        await api.adminReviewOffer(id, payload);
       }
-      setRejectModal(null);
-      setRejectRemarks("");
-      setBanner({
-        type: "success",
-        message: `Submission marked as ${decision}. Student notification and audit event dispatched.`,
-      });
-      toast.success(`Submission marked as ${decision}.`);
-      await loadAllQueues(statusFilter);
+      setDecisionModal(null);
+      setDecisionRemarks("");
+      const msg = override
+        ? `Override applied: submission updated to ${decision}. Student notification and audit log recorded.`
+        : `Submission marked as ${decision}. Student notification and audit event dispatched.`;
+      setBanner({ type: "success", message: msg });
+      toast.success(override ? `Override applied (${decision}).` : `Submission marked as ${decision}.`);
+      await loadAllQueues(statusFilter, true);
     } catch (err) {
       if (err.status === 409) {
         const whenStr = err.reviewedAt
           ? ` on ${new Date(err.reviewedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}`
           : "";
-        setRejectModal(null);
-        setRejectRemarks("");
+        setDecisionModal(null);
+        setDecisionRemarks("");
         const msg = `Decision already recorded${err.currentStatus ? ` (${err.currentStatus})` : ""}${err.reviewedBy ? ` by ${err.reviewedBy}` : ""}${whenStr}. Queue refreshed.`;
         setBanner({ type: "error", message: msg });
         toast.warning(msg);
-        await loadAllQueues(statusFilter);
+        await loadAllQueues(statusFilter, true);
       } else {
         setBanner({ type: "error", message: err.message });
         toast.error(err.message || "Failed to record decision.");
@@ -236,7 +276,7 @@ export default function VerificationQueue() {
       id: "total",
       label: "Total Pending",
       icon: ShieldAlert,
-      count: loading && totalPending === 0 ? "—" : totalPending,
+      count: loading && totalPending === 0 ? "-" : totalPending,
       active: statusFilter === "Pending",
       onClick: () => setStatusFilter("Pending"),
     },
@@ -244,7 +284,7 @@ export default function VerificationQueue() {
       id: "academics",
       label: "Academics",
       icon: GraduationCap,
-      count: loading && totalPending === 0 ? "—" : pendingCounts.academics,
+      count: loading && totalPending === 0 ? "-" : pendingCounts.academics,
       active: tab === "academics",
       onClick: () => setTab("academics"),
     },
@@ -252,7 +292,7 @@ export default function VerificationQueue() {
       id: "resumes",
       label: "Resumes",
       icon: FileText,
-      count: loading && totalPending === 0 ? "—" : pendingCounts.resumes,
+      count: loading && totalPending === 0 ? "-" : pendingCounts.resumes,
       active: tab === "resumes",
       onClick: () => setTab("resumes"),
     },
@@ -260,7 +300,7 @@ export default function VerificationQueue() {
       id: "offers",
       label: "Direct Offers",
       icon: Award,
-      count: loading && totalPending === 0 ? "—" : pendingCounts.offers,
+      count: loading && totalPending === 0 ? "-" : pendingCounts.offers,
       active: tab === "offers",
       onClick: () => setTab("offers"),
     },
@@ -477,10 +517,28 @@ export default function VerificationQueue() {
                       )}
                     </div>
 
-                    {r.Admin_Remarks && (
-                      <div className="mt-2 inline-flex items-start gap-1.5 text-[13.5px] text-[var(--text-secondary)]">
-                        <MessageSquare className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5" strokeWidth={1.75} />
-                        <span>{r.Admin_Remarks}</span>
+                    {(r.Admin_Remarks || r.Reviewed_By_Name || r.Reviewed_At) && (
+                      <div
+                        className={`mt-2.5 text-[13px] text-[var(--text-secondary)] space-y-1 ${
+                          r.Status === "Rejected"
+                            ? "border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg"
+                            : "inline-flex items-start gap-1.5"
+                        }`}
+                      >
+                        {r.Status === "Rejected" && (r.Reviewed_By_Name || r.Reviewed_At) && (
+                          <div className="text-[12px] text-[var(--text-muted)] font-mono-data">
+                            {r.Reviewed_By_Name ? `Reviewed by ${r.Reviewed_By_Name}` : "Reviewed"}
+                            {r.Reviewed_At ? ` · ${formatDisplayDate(r.Reviewed_At)}` : ""}
+                          </div>
+                        )}
+                        {r.Admin_Remarks && (
+                          <div className="flex items-start gap-1.5">
+                            {r.Status !== "Rejected" && (
+                              <MessageSquare className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5" strokeWidth={1.75} />
+                            )}
+                            <span>{r.Admin_Remarks}</span>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -522,17 +580,37 @@ export default function VerificationQueue() {
                         type="button"
                         disabled={processing}
                         onClick={() =>
-                          setRejectModal({
-                            type: "academics",
-                            id: r.Request_ID,
-                            label: `${r.Student_Name} (${r.USN})`,
-                          })
+                          openRejectModal("academics", r.Request_ID, `${r.Student_Name} (${r.USN})`)
                         }
                         className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
                       >
                         Reject
                       </button>
                     </>
+                  )}
+                  {isSuperAdmin && r.Status === "Rejected" && (
+                    <button
+                      type="button"
+                      disabled={processing}
+                      onClick={() =>
+                        openOverrideModal("academics", r.Request_ID, "Approved", `${r.Student_Name} (${r.USN})`)
+                      }
+                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-50"
+                    >
+                      Re-approve (Override)
+                    </button>
+                  )}
+                  {isSuperAdmin && r.Status === "Approved" && (
+                    <button
+                      type="button"
+                      disabled={processing}
+                      onClick={() =>
+                        openOverrideModal("academics", r.Request_ID, "Rejected", `${r.Student_Name} (${r.USN})`)
+                      }
+                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
+                    >
+                      Revert / Reject (Override)
+                    </button>
                   )}
                 </div>
               </article>
@@ -608,10 +686,28 @@ export default function VerificationQueue() {
                         )}
                       </div>
 
-                      {r.Admin_Remarks && (
-                        <div className="mt-2 inline-flex items-start gap-1.5 text-[13.5px] text-[var(--text-secondary)]">
-                          <MessageSquare className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5" strokeWidth={1.75} />
-                          <span>{r.Admin_Remarks}</span>
+                      {(r.Admin_Remarks || r.Reviewed_By_Name || r.Verified_At) && (
+                        <div
+                          className={`mt-2.5 text-[13px] text-[var(--text-secondary)] space-y-1 ${
+                            r.Verification_Status === "Rejected"
+                              ? "border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg"
+                              : "inline-flex items-start gap-1.5"
+                          }`}
+                        >
+                          {r.Verification_Status === "Rejected" && (r.Reviewed_By_Name || r.Verified_At) && (
+                            <div className="text-[12px] text-[var(--text-muted)] font-mono-data">
+                              {r.Reviewed_By_Name ? `Reviewed by ${r.Reviewed_By_Name}` : "Reviewed"}
+                              {r.Verified_At ? ` · ${formatDisplayDate(r.Verified_At)}` : ""}
+                            </div>
+                          )}
+                          {r.Admin_Remarks && (
+                            <div className="flex items-start gap-1.5">
+                              {r.Verification_Status !== "Rejected" && (
+                                <MessageSquare className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5" strokeWidth={1.75} />
+                              )}
+                              <span>{r.Admin_Remarks}</span>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -648,17 +744,37 @@ export default function VerificationQueue() {
                           type="button"
                           disabled={processing}
                           onClick={() =>
-                            setRejectModal({
-                              type: "resumes",
-                              id: r.Resume_ID,
-                              label: `${r.Label} (${r.USN})`,
-                            })
+                            openRejectModal("resumes", r.Resume_ID, `${r.Label} (${r.USN})`)
                           }
                           className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
                         >
                           Reject
                         </button>
                       </>
+                    )}
+                    {isSuperAdmin && r.Verification_Status === "Rejected" && (
+                      <button
+                        type="button"
+                        disabled={processing}
+                        onClick={() =>
+                          openOverrideModal("resumes", r.Resume_ID, "Verified", `${r.Label} (${r.USN})`)
+                        }
+                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-50"
+                      >
+                        Re-approve (Override)
+                      </button>
+                    )}
+                    {isSuperAdmin && r.Verification_Status === "Verified" && (
+                      <button
+                        type="button"
+                        disabled={processing}
+                        onClick={() =>
+                          openOverrideModal("resumes", r.Resume_ID, "Rejected", `${r.Label} (${r.USN})`)
+                        }
+                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
+                      >
+                        Revert / Reject (Override)
+                      </button>
                     )}
                   </div>
                 </article>
@@ -710,10 +826,28 @@ export default function VerificationQueue() {
                     )}
                   </div>
 
-                  {o.Admin_Remarks && (
-                    <div className="mt-2 inline-flex items-start gap-1.5 text-[13.5px] text-[var(--text-secondary)]">
-                      <MessageSquare className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5" strokeWidth={1.75} />
-                      <span>{o.Admin_Remarks}</span>
+                  {(o.Admin_Remarks || o.Reviewed_By_Name || o.Reviewed_At) && (
+                    <div
+                      className={`mt-2.5 text-[13px] text-[var(--text-secondary)] space-y-1 ${
+                        o.Status === "Rejected"
+                          ? "border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg"
+                          : "inline-flex items-start gap-1.5"
+                      }`}
+                    >
+                      {o.Status === "Rejected" && (o.Reviewed_By_Name || o.Reviewed_At) && (
+                        <div className="text-[12px] text-[var(--text-muted)] font-mono-data">
+                          {o.Reviewed_By_Name ? `Reviewed by ${o.Reviewed_By_Name}` : "Reviewed"}
+                          {o.Reviewed_At ? ` · ${formatDisplayDate(o.Reviewed_At)}` : ""}
+                        </div>
+                      )}
+                      {o.Admin_Remarks && (
+                        <div className="flex items-start gap-1.5">
+                          {o.Status !== "Rejected" && (
+                            <MessageSquare className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5" strokeWidth={1.75} />
+                          )}
+                          <span>{o.Admin_Remarks}</span>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -760,17 +894,37 @@ export default function VerificationQueue() {
                         type="button"
                         disabled={processing}
                         onClick={() =>
-                          setRejectModal({
-                            type: "offers",
-                            id: o.Offer_ID,
-                            label: `${o.Company_Name} (${o.USN})`,
-                          })
+                          openRejectModal("offers", o.Offer_ID, `${o.Company_Name} (${o.USN})`)
                         }
                         className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
                       >
                         Reject
                       </button>
                     </>
+                  )}
+                  {isSuperAdmin && o.Status === "Rejected" && (
+                    <button
+                      type="button"
+                      disabled={processing}
+                      onClick={() =>
+                        openOverrideModal("offers", o.Offer_ID, "Approved", `${o.Company_Name} (${o.USN})`)
+                      }
+                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-50"
+                    >
+                      Re-approve (Override)
+                    </button>
+                  )}
+                  {isSuperAdmin && o.Status === "Approved" && (
+                    <button
+                      type="button"
+                      disabled={processing}
+                      onClick={() =>
+                        openOverrideModal("offers", o.Offer_ID, "Rejected", `${o.Company_Name} (${o.USN})`)
+                      }
+                      className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] font-medium text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-50"
+                    >
+                      Revert / Reject (Override)
+                    </button>
                   )}
                 </div>
               </div>
@@ -779,32 +933,38 @@ export default function VerificationQueue() {
         )}
       </div>
 
-      {/* Reject Modal (mandatory remarks) */}
+      {/* Reject / Override Modal (mandatory remarks) */}
       <Modal
-        open={Boolean(rejectModal)}
-        onClose={() => setRejectModal(null)}
-        title={rejectModal ? `Reject Submission — ${rejectModal.label}` : "Reject Submission"}
+        open={Boolean(decisionModal)}
+        onClose={() => setDecisionModal(null)}
+        title={decisionModal ? decisionModal.title : "Update Submission"}
         maxWidth="max-w-[440px]"
         busy={processing}
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!rejectRemarks.trim() || !rejectModal) return;
-            handleDecision(rejectModal.type, rejectModal.id, "Rejected", rejectRemarks.trim());
+            if (!decisionRemarks.trim() || !decisionModal) return;
+            handleDecision(
+              decisionModal.type,
+              decisionModal.id,
+              decisionModal.decision,
+              decisionRemarks.trim(),
+              Boolean(decisionModal.override)
+            );
           }}
           className="space-y-4"
         >
           <div>
             <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
-              Rejection Reason
+              {decisionModal && decisionModal.override ? "Override Remarks (Required)" : "Rejection Reason"}
             </label>
             <textarea
               rows={3}
               required
-              value={rejectRemarks}
-              onChange={(e) => setRejectRemarks(e.target.value)}
-              placeholder="Provide a specific reason visible to the student..."
+              value={decisionRemarks}
+              onChange={(e) => setDecisionRemarks(e.target.value)}
+              placeholder={decisionModal ? decisionModal.placeholder : "Provide remarks..."}
               className="inst-input bg-[var(--bg-elevated)] resize-y"
             />
           </div>
@@ -812,7 +972,7 @@ export default function VerificationQueue() {
             <button
               type="button"
               disabled={processing}
-              onClick={() => setRejectModal(null)}
+              onClick={() => setDecisionModal(null)}
               className="inst-btn-secondary px-5 py-2 text-[14px]"
             >
               Cancel
@@ -820,9 +980,13 @@ export default function VerificationQueue() {
             <button
               type="submit"
               disabled={processing}
-              className="inst-btn-danger rounded-full px-5 py-2 text-[14px]"
+              className={
+                decisionModal && !decisionModal.danger
+                  ? "inst-btn-primary px-5 py-2 text-[14px]"
+                  : "inst-btn-danger rounded-full px-5 py-2 text-[14px]"
+              }
             >
-              {processing ? "Submitting..." : "Confirm Rejection"}
+              {processing ? "Submitting..." : decisionModal ? decisionModal.ctaLabel : "Confirm"}
             </button>
           </div>
         </form>

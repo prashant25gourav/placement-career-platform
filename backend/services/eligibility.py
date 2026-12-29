@@ -3,9 +3,9 @@
 Single source of truth for:
   - ALLOWED_BRANCHES: ('CSE', 'CY', 'AIML', 'DS', 'ECE', 'EEE', 'MECH', 'CIVIL')
   - Standardized Offer Tiers:
-      * TIER_1 — Premier Offer   (> 12 LPA)
-      * TIER_2 — Standard Offer  (6 - 12 LPA)
-      * TIER_3 — Entry Offer     (< 6 LPA)
+      * TIER_1: Premier Offer   (> 12 LPA)
+      * TIER_2: Standard Offer  (6 - 12 LPA)
+      * TIER_3: Entry Offer     (< 6 LPA)
       * Internship               (does not block Full-Time drives)
       * None                     (Unplaced)
 
@@ -132,7 +132,7 @@ def evaluate_student_for_drive(student, drive):
         if TIER_RANK.get(highest_offer_tier, 0) >= TIER_RANK.get(drive_tier, 0):
             blocked_by_tier = True
             reasons.append(
-                f"Already placed in {format_tier_label(highest_offer_tier)} — eligible only for higher-tier Full-Time drives (Internships remain open)"
+                f"Already placed in {format_tier_label(highest_offer_tier)}: eligible only for higher-tier Full-Time drives (Internships remain open)"
             )
 
     return (len(reasons) == 0, reasons, blocked_by_tier)

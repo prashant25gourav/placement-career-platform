@@ -20,7 +20,7 @@ BORDER = colors.HexColor("#DDE2E9")
 SUBTLE = colors.HexColor("#EEF2F6")
 
 
-def _safe_text(val, fallback="—"):
+def _safe_text(val, fallback="-"):
     cleaned = str(val).strip() if val is not None else ""
     return cleaned if cleaned else fallback
 
@@ -121,12 +121,12 @@ def generate_standardized_resume_pdf(student, skills_list=None, offers=None):
     story.append(HRFlowable(width="100%", thickness=0.5, color=BORDER, spaceAfter=5))
     cgpa_str = f"{float(student['CGPA']):.2f} / 10.00" if student.get("CGPA") is not None else "Not Recorded"
     backlogs_str = str(int(student.get("Active_Backlogs") or 0))
-    sem_str = str(student.get("Semester")) if student.get("Semester") else "—"
+    sem_str = str(student.get("Semester")) if student.get("Semester") else "-"
 
     acad_table = Table(
         [
             ["Institution", "Degree / Branch", "Semester", "Verified CGPA", "Active Backlogs"],
-            ["RNSIT, Bengaluru", f"B.E. — {_safe_text(student.get('Dept'))}", sem_str, cgpa_str, backlogs_str],
+            ["RNSIT, Bengaluru", f"B.E. {_safe_text(student.get('Dept'))}", sem_str, cgpa_str, backlogs_str],
         ],
         colWidths=[42 * mm, 42 * mm, 24 * mm, 33 * mm, 33 * mm],
     )
@@ -167,7 +167,7 @@ def generate_standardized_resume_pdf(student, skills_list=None, offers=None):
             role = _safe_text(off.get("Role"))
             otype = _safe_text(off.get("Offer_Type"), "Placement")
             tier = _safe_text(off.get("Placement_Tier"), "")
-            story.append(Paragraph(f"<b>{comp}</b> — {role} ({otype}, {tier})", body_style))
+            story.append(Paragraph(f"<b>{comp}</b> - {role} ({otype}, {tier})", body_style))
 
     # Verification Footer
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M")

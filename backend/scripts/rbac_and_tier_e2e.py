@@ -634,6 +634,143 @@ def run_suite():
         f"branches={sorted(exp_branches)}",
     )
 
+    # 10. Interview Allocator diagnostics + Rejected Offer round-trip & SUPER_ADMIN bidirectional override
+    # 10a-10c: Allocate on d_t2 (move st_cy_id's app to Interview first)
+    t2_apps = [a for a in requests.get(f"{BASE}/student-applications/{st_cy_id}", headers=st_cy_hdr, timeout=30).json()["data"] if a["Internship_ID"] == d_t2]
+    t2_app_id = t2_apps[0]["App_ID"]
+    r_shortlist = requests.put(f"{BASE}/update-status", headers=sa_hdr, json={"app_id": t2_app_id, "status": "Interview"}, timeout=30)
+    check("10a. Move CY TIER_2 app to Shortlisted/Interview (200)", r_shortlist.status_code == 200)
+
+    r_alloc1 = requests.post(f"{BASE}/interviews/allocate", headers=sa_hdr, json={
+        "internship_id": d_t2, "round_type": "Technical", "start_time": "2027-02-15T10:00",
+        "end_time": "2027-02-15T12:00", "slot_duration_minutes": 30, "panels": ["E2E Interviewer A"],
+    }, timeout=30)
+    a1 = r_alloc1.json()["data"]
+    check(
+        "10b. Allocator returns diagnostic counts and creates slot",
+        r_alloc1.status_code == 201
+        and a1["allocated_count"] == 1
+        and all(k in a1 for k in ("eligible_candidates_found", "skipped_already_scheduled", "skipped_time_conflict")),
+        str({k: a1.get(k) for k in ("allocated_count", "eligible_candidates_found", "skipped_already_scheduled", "skipped_time_conflict")}),
+    )
+
+    r_alloc2 = requests.post(f"{BASE}/interviews/allocate", headers=sa_hdr, json={
+        "internship_id": d_t2, "round_type": "Technical", "start_time": "2027-02-15T10:00",
+        "end_time": "2027-02-15T12:00", "slot_duration_minutes": 30, "panels": ["E2E Interviewer A"],
+    }, timeout=30)
+    a2 = r_alloc2.json()["data"]
+    check(
+        "10c. Re-running allocator reports 0 allocated and skipped_already_scheduled >= 1",
+        r_alloc2.status_code == 201 and a2["allocated_count"] == 0 and a2["skipped_already_scheduled"] >= 1,
+    )
+
+    r_slots = requests.get(f"{BASE}/interviews", headers=sa_hdr, timeout=30)
+    matching_slots = [s for s in r_slots.json()["data"] if s["Internship_ID"] == d_t2]
+    check(
+        "10d. GET /interviews includes Slot_ID, Created_At, and Application_Status",
+        len(matching_slots) >= 1
+        and all(k in matching_slots[0] for k in ("Slot_ID", "Created_At", "Application_Status")),
+    )
+
+    # 10e-10j: Rejected direct offer persistence, student visibility & SUPER_ADMIN bidirectional override
+    r_ece_off = requests.post(
+        f"{BASE}/offers",
+        headers=st_ece_hdr,
+        files={"offer_letter_pdf": ("ece_offer.pdf", valid_pdf, "application/pdf")},
+        data={"company_name": "E2E Revert Corp", "role": "Platform Engineer", "offer_type": "Full-Time", "package_lpa": "9.5"},
+        timeout=30,
+    )
+    check("10e. ECE submits TIER_2 direct offer (201)", r_ece_off.status_code == 201)
+    ece_off_id = r_ece_off.json()["data"]["offer_id"]
+    created_offer_ids.append(ece_off_id)
+
+    r_rej = requests.patch(
+        f"{BASE}/admin/offers/{ece_off_id}",
+        headers=sa_hdr,
+        json={"status": "Rejected", "remarks": "CTC mismatch in PDF"},
+        timeout=30,
+    )
+    check("10f. SUPER_ADMIN rejects offer with remarks (200)", r_rej.status_code == 200)
+
+    admin_rej_list = requests.get(f"{BASE}/offers?status=Rejected", headers=sa_hdr, timeout=30).json()["data"]
+    admin_rej_row = next((o for o in admin_rej_list if o["Offer_ID"] == ece_off_id), None)
+    stu_off_row = next((o for o in requests.get(f"{BASE}/offers", headers=st_ece_hdr, timeout=30).json()["data"] if o["Offer_ID"] == ece_off_id), None)
+    ece_prof_after_rej = requests.get(f"{BASE}/students/{st_ece_id}", headers=st_ece_hdr, timeout=30).json()["data"]
+    check(
+        "10g. Rejected offer stays persisted in admin & student GET and excluded from Highest_Offer_Tier",
+        admin_rej_row is not None
+        and admin_rej_row.get("Admin_Remarks") == "CTC mismatch in PDF"
+        and bool(admin_rej_row.get("Reviewed_At"))
+        and bool(admin_rej_row.get("Reviewed_By_Name"))
+        and stu_off_row is not None
+        and stu_off_row["Status"] == "Rejected"
+        and stu_off_row.get("Admin_Remarks") == "CTC mismatch in PDF"
+        and ece_prof_after_rej["Highest_Offer_Tier"] == "None",
+    )
+
+    # Coordinator (reactivate c1? No, c1 deactivated in step 7; c2 is CY/CSE so blocked 403 either way!)
+    r_coord_ov = requests.patch(
+        f"{BASE}/admin/offers/{ece_off_id}",
+        headers=c2_hdr,
+        json={"status": "Approved", "override": True, "remarks": "Unauthorized attempt"},
+        timeout=30,
+    )
+    check(
+        "10h. COORDINATOR blocked from overriding rejected offer (403 SUPER_ADMIN_REQUIRED)",
+        r_coord_ov.status_code == 403
+        and r_coord_ov.json().get("error", {}).get("code") == "SUPER_ADMIN_REQUIRED",
+        str(r_coord_ov.json()),
+    )
+
+    r_reapp = requests.patch(
+        f"{BASE}/admin/offers/{ece_off_id}",
+        headers=sa_hdr,
+        json={"status": "Approved", "override": True, "remarks": "Verified revised annexure PDF"},
+        timeout=30,
+    )
+    ece_prof_after_app = requests.get(f"{BASE}/students/{st_ece_id}", headers=st_ece_hdr, timeout=30).json()["data"]
+    check(
+        "10i. SUPER_ADMIN overrides Rejected -> Approved and upgrades Highest_Offer_Tier to TIER_2",
+        r_reapp.status_code == 200 and ece_prof_after_app["Highest_Offer_Tier"] == "TIER_2",
+    )
+
+    if activity_collection is not None:
+        ov_off_doc = activity_collection.find_one(
+            {
+                "activity_type": "DECISION_OVERRIDE",
+                "entity_type": "offer",
+                "entity_id": ece_off_id,
+                "timestamp": {"$gte": run_start_iso},
+            },
+            sort=[("timestamp", -1)],
+        )
+        ometa = (ov_off_doc or {}).get("metadata") or {}
+        check(
+            "10j. MongoDB DECISION_OVERRIDE logged for offer Rejected -> Approved",
+            ov_off_doc is not None and ometa.get("previousStatus") == "Rejected" and ometa.get("newStatus") == "Approved",
+        )
+
+    r_revert = requests.patch(
+        f"{BASE}/admin/offers/{ece_off_id}",
+        headers=sa_hdr,
+        json={"status": "Rejected", "override": True, "remarks": "Reverted after HR withdrawal"},
+        timeout=30,
+    )
+    ece_prof_after_rev = requests.get(f"{BASE}/students/{st_ece_id}", headers=st_ece_hdr, timeout=30).json()["data"]
+    check(
+        "10k. SUPER_ADMIN reverts Approved -> Rejected and recalculates Highest_Offer_Tier back to None",
+        r_revert.status_code == 200 and ece_prof_after_rev["Highest_Offer_Tier"] == "None",
+    )
+
+    # Also verify student-applications returns Notes & Reviewed_At
+    r_sa_apps = requests.get(f"{BASE}/student-applications/{st_cy_id}", headers=st_cy_hdr, timeout=30)
+    check(
+        "10l. GET /student-applications includes Notes and Reviewed_At",
+        r_sa_apps.status_code == 200
+        and len(r_sa_apps.json()["data"]) > 0
+        and all(k in r_sa_apps.json()["data"][0] for k in ("Notes", "Reviewed_At")),
+    )
+
     passed = sum(1 for _, ok, _ in results if ok)
     print(f"\n=== ALL {passed}/{len(results)} CHECKS PASSED ===")
 

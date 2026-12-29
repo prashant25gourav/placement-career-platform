@@ -214,7 +214,7 @@ export default function CompanyDirectory() {
             <span>Total Partners</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : companies.length}
+            {loading ? "-" : companies.length}
           </div>
         </div>
 
@@ -224,7 +224,7 @@ export default function CompanyDirectory() {
             <span>Industries</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : industries.length}
+            {loading ? "-" : industries.length}
           </div>
         </div>
 
@@ -234,7 +234,7 @@ export default function CompanyDirectory() {
             <span>Locations</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : locations.length}
+            {loading ? "-" : locations.length}
           </div>
         </div>
 
@@ -244,7 +244,7 @@ export default function CompanyDirectory() {
             <span>Careers Portals</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : portalsCount}
+            {loading ? "-" : portalsCount}
           </div>
         </div>
       </div>
@@ -372,7 +372,7 @@ export default function CompanyDirectory() {
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13.5px] text-[var(--text-secondary)]">
                     <span className="inline-flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
-                      <span>{c.Location || "—"}</span>
+                      <span>{c.Location || "-"}</span>
                     </span>
 
                     {c.HR_Email ? (

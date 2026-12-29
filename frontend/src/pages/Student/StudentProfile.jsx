@@ -31,7 +31,7 @@ function getInitials(name) {
 }
 
 function formatDisplayDate(val) {
-  if (!val) return "—";
+  if (!val) return "-";
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return String(val).slice(0, 10);
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -310,7 +310,7 @@ export default function StudentProfile() {
           <div className="flex flex-col items-start sm:items-end gap-2 shrink-0">
             <div className="flex items-baseline gap-2">
               <span className="font-serif-display text-[28px] font-medium leading-none text-[var(--text-primary)] tabular-nums">
-                {readiness ? `${readiness.score}%` : "—"}
+                {readiness ? `${readiness.score}%` : "-"}
               </span>
               <span className="text-[13.5px] text-[var(--text-muted)]">Readiness</span>
             </div>
@@ -472,13 +472,13 @@ export default function StudentProfile() {
               <div>
                 <div className="text-[13px] text-[var(--text-muted)]">Verified CGPA</div>
                 <div className="font-serif-display text-[30px] leading-none font-medium text-[var(--text-primary)] tabular-nums mt-1.5">
-                  {student && student.CGPA != null ? Number(student.CGPA).toFixed(2) : "—"}
+                  {student && student.CGPA != null ? Number(student.CGPA).toFixed(2) : "-"}
                 </div>
               </div>
               <div className="pl-4">
                 <div className="text-[13px] text-[var(--text-muted)]">Active Backlogs</div>
                 <div className="font-serif-display text-[30px] leading-none font-medium text-[var(--text-primary)] tabular-nums mt-1.5">
-                  {student ? student.Active_Backlogs ?? 0 : "—"}
+                  {student ? student.Active_Backlogs ?? 0 : "-"}
                 </div>
               </div>
             </div>

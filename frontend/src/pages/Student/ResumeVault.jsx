@@ -22,7 +22,7 @@ import api, { getStoredUser } from "../../api";
 import { useToast } from "../../context/ToastContext";
 
 function formatDisplayDate(val) {
-  if (!val) return "—";
+  if (!val) return "-";
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return String(val).slice(0, 10);
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -236,13 +236,13 @@ export default function ResumeVault() {
           <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1">
             <div className="inline-flex items-baseline gap-1.5">
               <span className="font-serif-display text-[36px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
-                {student && student.CGPA != null ? Number(student.CGPA).toFixed(2) : "—"}
+                {student && student.CGPA != null ? Number(student.CGPA).toFixed(2) : "-"}
               </span>
               <span className="text-[13.5px] text-[var(--text-muted)]">CGPA</span>
             </div>
             <div className="inline-flex items-baseline gap-1.5 border-l border-[var(--border-default)] pl-5">
               <span className="font-serif-display text-[36px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
-                {student ? backlogsCount : "—"}
+                {student ? backlogsCount : "-"}
               </span>
               <span className="text-[13.5px] text-[var(--text-muted)]">
                 {backlogsCount === 1 ? "Backlog" : "Backlogs"}
@@ -378,7 +378,7 @@ export default function ResumeVault() {
                   {r.is_outdated && (
                     <div className="mt-3 inline-flex items-center gap-1.5 text-[13.5px] text-[var(--lock-text)]">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                      <span>Academic snapshot changed — upload or generate a new resume</span>
+                      <span>Academic snapshot changed: upload or generate a new resume</span>
                     </div>
                   )}
 

@@ -62,10 +62,32 @@ function formatTimeRange(startIso, endIso) {
 }
 
 function formatDisplayDate(iso) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function getSlotCreatedTs(sl) {
+  if (sl && sl.Created_At) {
+    const t = new Date(sl.Created_At).getTime();
+    if (!Number.isNaN(t)) return t;
+  }
+  return 0;
+}
+
+function compareSlotsNewest(a, b) {
+  const ta = getSlotCreatedTs(a);
+  const tb = getSlotCreatedTs(b);
+  if (tb !== ta) return tb - ta;
+  return Number(b.Slot_ID || 0) - Number(a.Slot_ID || 0);
+}
+
+function compareSlotsUpcoming(a, b) {
+  const ta = new Date(a.Start_Time || 0).getTime() || 0;
+  const tb = new Date(b.Start_Time || 0).getTime() || 0;
+  if (ta !== tb) return ta - tb;
+  return Number(a.Slot_ID || 0) - Number(b.Slot_ID || 0);
 }
 
 const LABEL_CLS =
@@ -75,6 +97,8 @@ export default function InterviewAllocator() {
   const [drives, setDrives] = useState([]);
   const [slots, setSlots] = useState([]);
   const [filterDriveId, setFilterDriveId] = useState("");
+  const [sortMode, setSortMode] = useState("latest_allotment"); // latest_allotment | upcoming | latest_drive
+  const [latestBatchIds, setLatestBatchIds] = useState(() => new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [allocating, setAllocating] = useState(false);
@@ -94,10 +118,11 @@ export default function InterviewAllocator() {
     include_applied: false,
   }));
 
-  const loadData = async () => {
+  const loadData = async (force = false) => {
     setLoading(true);
     try {
-      const [drRes, slRes] = await Promise.all([api.getInternships(), api.getInterviews()]);
+      const opts = force ? { force: true } : {};
+      const [drRes, slRes] = await Promise.all([api.getInternships(opts), api.getInterviews({}, opts)]);
       const dList = drRes.data || [];
       setDrives(dList);
       setSlots(slRes.data || []);
@@ -127,7 +152,7 @@ export default function InterviewAllocator() {
     );
     const companyName = selectedDrive ? selectedDrive.Company_Name : "";
     const driveLabel = selectedDrive
-      ? `${selectedDrive.Company_Name} — ${selectedDrive.Role}`
+      ? `${selectedDrive.Company_Name} - ${selectedDrive.Role}`
       : "selected drive";
     const panelList = parsePanelMembers(form.panel_members, companyName);
 
@@ -145,7 +170,9 @@ export default function InterviewAllocator() {
       const res = await api.allocateInterviews(payload);
       const d = res.data || {};
       const allocatedCount = Number(d.allocated_count || 0);
+      const eligibleFound = Number(d.eligible_candidates_found ?? allocatedCount);
       const skippedCount = Number(d.skipped_already_scheduled || 0);
+      const conflictCount = Number(d.skipped_time_conflict || 0);
       const overflow = d.unallocated_overflow || [];
       const roundName = d.round_type || form.round_type;
       const slotWord = allocatedCount === 1 ? "slot" : "slots";
@@ -157,20 +184,36 @@ export default function InterviewAllocator() {
         )
       );
 
+      if (allocatedCount > 0) {
+        setLatestBatchIds(new Set((d.slots || []).map((s) => s.slot_id).filter(Boolean)));
+      }
+
       if (overflow.length > 0) {
         const names = overflow
           .map((o) => o.usn || o.student_name || "Unassigned candidate")
           .join(", ");
+        const conflictNote =
+          conflictCount > 0 ? ` (${conflictCount} had a time conflict)` : "";
         setBanner({
           type: "warning",
-          message: `Scheduled ${allocatedCount} ${roundName} ${slotWord} for ${driveLabel}. ${overflow.length} candidate${overflow.length === 1 ? "" : "s"} could not fit before ${form.end_time} (${names}).`,
+          message: `Scheduled ${allocatedCount} ${roundName} ${slotWord} for ${driveLabel}. ${overflow.length} candidate${overflow.length === 1 ? "" : "s"} could not fit before ${form.end_time}${conflictNote} (${names}).`,
         });
       } else if (allocatedCount === 0) {
-        const skippedPart = skippedCount > 0 ? ` · ${skippedCount} already scheduled` : "";
-        setBanner({
-          type: "warning",
-          message: `No eligible unscheduled candidates available for ${driveLabel}${skippedPart}`,
-        });
+        let zeroMsg;
+        if (eligibleFound === 0) {
+          zeroMsg = form.include_applied
+            ? `No Shortlisted or Applied candidates found for ${driveLabel}. Verify that students have applied to this drive.`
+            : `No unscheduled Shortlisted candidates found for ${driveLabel}. Shortlist candidates in Applications or tick "Include un-shortlisted Applied candidates".`;
+        } else if (skippedCount > 0 && conflictCount > 0) {
+          zeroMsg = `All ${eligibleFound} eligible candidate(s) for ${driveLabel} are either already scheduled (${skippedCount}) or hit a time conflict (${conflictCount}) in this window.`;
+        } else if (skippedCount > 0) {
+          zeroMsg = `All ${skippedCount} eligible candidate(s) for ${driveLabel} already have a ${roundName} slot scheduled.`;
+        } else if (conflictCount > 0) {
+          zeroMsg = `All ${conflictCount} eligible candidate(s) for ${driveLabel} had a panel or student time conflict in this window.`;
+        } else {
+          zeroMsg = `No eligible unscheduled candidates available for ${driveLabel}.`;
+        }
+        setBanner({ type: "warning", message: zeroMsg });
       } else {
         const panelPart = usedPanels.length > 0 ? ` · ${usedPanels.join(", ")}` : "";
         const skippedPart = skippedCount > 0 ? ` · ${skippedCount} already scheduled` : "";
@@ -179,7 +222,7 @@ export default function InterviewAllocator() {
           message: `Scheduled ${allocatedCount} ${roundName} ${slotWord} for ${driveLabel}${panelPart}${skippedPart}`,
         });
       }
-      await loadData();
+      await loadData(true);
     } catch (err) {
       setBanner({ type: "error", message: err.message });
     } finally {
@@ -195,7 +238,7 @@ export default function InterviewAllocator() {
       await api.deleteInterviewSlot(deleteTarget.Slot_ID);
       setBanner({ type: "success", message: "Interview slot removed from schedule." });
       setDeleteTarget(null);
-      await loadData();
+      await loadData(true);
     } catch (err) {
       setBanner({ type: "error", message: err.message });
       setDeleteTarget(null);
@@ -233,29 +276,60 @@ export default function InterviewAllocator() {
     });
   }, [slots, filterDriveId, searchQuery]);
 
-  // Group strictly by Drive + Interviewer so companies never collide under one panel
+  // Group strictly by Drive + Interviewer (or Drive when sorting Latest Drive First)
   const groupedSchedule = useMemo(() => {
     const map = new Map();
     for (const sl of filteredSlots) {
       const rawPanel = sl.Panel_Name || "Panel A";
-      const key = `${sl.Internship_ID || "0"}::${rawPanel}`;
+      const key =
+        sortMode === "latest_drive"
+          ? `drive::${sl.Internship_ID || "0"}`
+          : `${sl.Internship_ID || "0"}::${rawPanel}`;
       if (!map.has(key)) {
         map.set(key, {
           key,
-          panelLabel: formatPanelLabel(rawPanel, sl.Company_Name),
-          driveLabel: `${sl.Company_Name || "Drive"} — ${sl.Role || ""}`.replace(/ — $/, ""),
+          panelLabel:
+            sortMode === "latest_drive"
+              ? `${sl.Company_Name || "Drive"}`
+              : formatPanelLabel(rawPanel, sl.Company_Name),
+          driveLabel:
+            sortMode === "latest_drive"
+              ? sl.Role || ""
+              : `${sl.Company_Name || "Drive"} - ${sl.Role || ""}`.replace(/ - $/, ""),
           companyName: sl.Company_Name || "",
           slots: [],
+          newestTs: 0,
+          newestSlotId: 0,
+          earliestStartTs: Infinity,
         });
       }
-      map.get(key).slots.push(sl);
+      const g = map.get(key);
+      g.slots.push(sl);
+      const cTs = getSlotCreatedTs(sl);
+      const sId = Number(sl.Slot_ID || 0);
+      if (cTs > g.newestTs || (cTs === g.newestTs && sId > g.newestSlotId)) {
+        g.newestTs = cTs;
+        g.newestSlotId = sId;
+      }
+      const stTs = new Date(sl.Start_Time || 0).getTime() || Infinity;
+      if (stTs < g.earliestStartTs) g.earliestStartTs = stTs;
     }
-    return Array.from(map.values()).sort((a, b) => {
-      const c = a.companyName.localeCompare(b.companyName);
-      if (c !== 0) return c;
-      return a.panelLabel.localeCompare(b.panelLabel);
+
+    const groups = Array.from(map.values());
+    for (const g of groups) {
+      g.slots.sort(sortMode === "upcoming" ? compareSlotsUpcoming : compareSlotsNewest);
+    }
+
+    return groups.sort((a, b) => {
+      if (sortMode === "upcoming") {
+        if (a.earliestStartTs !== b.earliestStartTs) return a.earliestStartTs - b.earliestStartTs;
+        return a.companyName.localeCompare(b.companyName);
+      }
+      if (b.newestTs !== a.newestTs) return b.newestTs - a.newestTs;
+      if (b.newestSlotId !== a.newestSlotId) return b.newestSlotId - a.newestSlotId;
+      return a.companyName.localeCompare(b.companyName);
     });
-  }, [filteredSlots]);
+  }, [filteredSlots, sortMode]);
 
   const bannerAccent =
     banner?.type === "error"
@@ -274,7 +348,7 @@ export default function InterviewAllocator() {
             <span>Scheduled Slots</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : slots.length}
+            {loading ? "-" : slots.length}
           </div>
         </div>
 
@@ -284,7 +358,7 @@ export default function InterviewAllocator() {
             <span>Interviewers</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : interviewersCount}
+            {loading ? "-" : interviewersCount}
           </div>
         </div>
 
@@ -294,7 +368,7 @@ export default function InterviewAllocator() {
             <span>Drives Covered</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : drivesCoveredCount}
+            {loading ? "-" : drivesCoveredCount}
           </div>
         </div>
 
@@ -304,7 +378,7 @@ export default function InterviewAllocator() {
             <span>Candidates Scheduled</span>
           </div>
           <div className="font-serif-display text-[38px] font-medium leading-none tracking-[-0.02em] text-[var(--text-primary)] tabular-nums mt-3">
-            {loading ? "—" : candidatesScheduledCount}
+            {loading ? "-" : candidatesScheduledCount}
           </div>
         </div>
       </div>
@@ -364,7 +438,7 @@ export default function InterviewAllocator() {
               >
                 {drives.map((d) => (
                   <option key={d.Internship_ID} value={d.Internship_ID}>
-                    {d.Company_Name} — {d.Role}
+                    {d.Company_Name} - {d.Role}
                   </option>
                 ))}
               </select>
@@ -489,6 +563,17 @@ export default function InterviewAllocator() {
 
             <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
               <select
+                aria-label="Sort schedule"
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value)}
+                className="inst-input w-full sm:w-auto py-1.5 pl-3.5 pr-8 text-[13.5px] rounded-xl"
+              >
+                <option value="latest_allotment">Latest Allotment</option>
+                <option value="upcoming">Upcoming Schedule</option>
+                <option value="latest_drive">Latest Drive First</option>
+              </select>
+
+              <select
                 aria-label="Filter schedule by drive"
                 value={filterDriveId}
                 onChange={(e) => setFilterDriveId(e.target.value)}
@@ -497,7 +582,7 @@ export default function InterviewAllocator() {
                 <option value="">All Drives</option>
                 {drives.map((d) => (
                   <option key={d.Internship_ID} value={d.Internship_ID}>
-                    {d.Company_Name} — {d.Role}
+                    {d.Company_Name} - {d.Role}
                   </option>
                 ))}
               </select>
@@ -586,9 +671,46 @@ export default function InterviewAllocator() {
                                     {sl.Round_Type}
                                   </span>
                                 )}
+                                {latestBatchIds.has(sl.Slot_ID) && (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium border bg-[var(--super-dream-bg)] border-[var(--super-dream-border)] text-[var(--super-dream-text)]">
+                                    Latest
+                                  </span>
+                                )}
+                                {(sl.Application_Status === "Selected" || sl.Application_Status === "Rejected") && (
+                                  <span
+                                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[12px] font-medium border"
+                                    style={
+                                      sl.Application_Status === "Selected"
+                                        ? {
+                                            backgroundColor: "var(--verified-bg)",
+                                            borderColor: "var(--verified-border)",
+                                            color: "var(--verified-text)",
+                                          }
+                                        : {
+                                            backgroundColor: "var(--rejected-bg)",
+                                            borderColor: "var(--rejected-border)",
+                                            color: "var(--rejected-text)",
+                                          }
+                                    }
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                                      style={{
+                                        backgroundColor:
+                                          sl.Application_Status === "Selected"
+                                            ? "var(--dot-sage)"
+                                            : "var(--dot-rose)",
+                                      }}
+                                    />
+                                    {sl.Application_Status}
+                                  </span>
+                                )}
                               </div>
                               <div className="text-[13.5px] text-[var(--text-secondary)] mt-0.5 truncate">
-                                {sl.Company_Name} · {sl.Role}
+                                {sortMode === "latest_drive"
+                                  ? `${formatPanelLabel(sl.Panel_Name, sl.Company_Name)} · ${sl.Role}`
+                                  : `${sl.Company_Name} · ${sl.Role}`}
                               </div>
                             </div>
                           </div>

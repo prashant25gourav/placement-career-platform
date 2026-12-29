@@ -25,7 +25,7 @@ function formatAudienceLabel(raw) {
 }
 
 function formatDisplayDate(val) {
-  if (!val) return "—";
+  if (!val) return "-";
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return String(val).slice(0, 10);
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -231,7 +231,7 @@ export default function Broadcasts() {
                 maxLength={150}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Pre-Placement Talk Schedule — Friday"
+                placeholder="Pre-Placement Talk Schedule - Friday"
                 className="inst-input bg-[var(--bg-elevated)]"
               />
             </div>

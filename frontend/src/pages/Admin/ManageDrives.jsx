@@ -48,7 +48,7 @@ function formatCompensation(d) {
   if (d.Stipend != null && d.Stipend !== "") {
     return `₹${Number(d.Stipend).toLocaleString("en-IN")}/mo`;
   }
-  return "—";
+  return "-";
 }
 
 function formatBranches(raw) {
@@ -213,7 +213,7 @@ export default function ManageDrives() {
       return;
     }
 
-    // Creation succeeded — clear quick-create form so retries cannot duplicate it
+    // Creation succeeded; clear quick-create form so retries cannot duplicate it
     setQuickCompanyForm({ company_name: "", industry: "", location: "", hr_email: "", website: "" });
     setQuickCompanyOpen(false);
     if (newCompanyId) {
@@ -251,7 +251,7 @@ export default function ManageDrives() {
     setBanner(null);
     try {
       await api.updateDriveStatus(driveId, nextStatus);
-      const msg = `Drive "${drive.Company_Name} — ${drive.Role}" marked as ${nextStatus}.`;
+      const msg = `Drive "${drive.Company_Name} - ${drive.Role}" marked as ${nextStatus}.`;
       setBanner({ type: "success", message: msg });
       toast.success(msg);
       await loadData();
@@ -411,7 +411,7 @@ export default function ManageDrives() {
       id: "total",
       label: "Total Drives",
       icon: Briefcase,
-      count: loading ? "—" : drives.length,
+      count: loading ? "-" : drives.length,
       active: statusFilter === "all" && tierFilter === "all",
       onClick: () => {
         setStatusFilter("all");
@@ -422,7 +422,7 @@ export default function ManageDrives() {
       id: "open",
       label: "Open Drives",
       icon: CheckCircle2,
-      count: loading ? "—" : openCount,
+      count: loading ? "-" : openCount,
       active: statusFilter === "open" && tierFilter === "all",
       onClick: () => {
         setStatusFilter("open");
@@ -433,7 +433,7 @@ export default function ManageDrives() {
       id: "premier",
       label: "Tier 1 & Tier 2",
       icon: Award,
-      count: loading ? "—" : dreamCount,
+      count: loading ? "-" : dreamCount,
       active: tierFilter === "premier_group",
       onClick: () => {
         setStatusFilter("all");
@@ -444,7 +444,7 @@ export default function ManageDrives() {
       id: "internships",
       label: "Internships",
       icon: GraduationCap,
-      count: loading ? "—" : internshipCount,
+      count: loading ? "-" : internshipCount,
       active: tierFilter === "Internship",
       onClick: () => {
         setStatusFilter("all");
@@ -1066,7 +1066,7 @@ export default function ManageDrives() {
         title="Delete Recruitment Drive"
         message={
           deleteTarget
-            ? `Delete "${deleteTarget.Company_Name} — ${deleteTarget.Role}"? All computed eligibility records for this drive will also be removed.`
+            ? `Delete "${deleteTarget.Company_Name} - ${deleteTarget.Role}"? All computed eligibility records for this drive will also be removed.`
             : ""
         }
         confirmLabel="Delete Drive"
@@ -1079,7 +1079,7 @@ export default function ManageDrives() {
         onClose={() => setInspectorDrive(null)}
         title={
           inspectorDrive
-            ? `${inspectorDrive.Company_Name} — ${inspectorDrive.Role}`
+            ? `${inspectorDrive.Company_Name} - ${inspectorDrive.Role}`
             : "Eligibility Matrix"
         }
         subtitle={
@@ -1176,7 +1176,7 @@ export default function ManageDrives() {
                       </div>
                     </td>
                     <td className="px-4 py-3 font-mono-data text-[13.5px] text-[var(--text-primary)] whitespace-nowrap">
-                      {s.CGPA != null ? Number(s.CGPA).toFixed(2) : "—"} / {s.Active_Backlogs ?? 0}
+                      {s.CGPA != null ? Number(s.CGPA).toFixed(2) : "-"} / {s.Active_Backlogs ?? 0}
                     </td>
                     <td className="px-4 py-3">
                       {s.Highest_Offer_Tier && s.Highest_Offer_Tier !== "None" ? (

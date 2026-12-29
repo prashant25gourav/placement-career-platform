@@ -34,7 +34,7 @@ function tierBadgeClass(tier) {
 }
 
 function formatSlotTime(startIso, endIso) {
-  if (!startIso) return { datePart: "—", timePart: "" };
+  if (!startIso) return { datePart: "-", timePart: "" };
   const s = new Date(startIso);
   const e = endIso ? new Date(endIso) : null;
   if (Number.isNaN(s.getTime())) return { datePart: String(startIso), timePart: "" };
@@ -228,28 +228,28 @@ export default function StudentDashboard() {
   const kpiCards = [
     {
       label: "Active Drives",
-      value: loading || loadFailed ? "—" : activeDrives.length,
+      value: loading || loadFailed ? "-" : activeDrives.length,
       meta: "View all",
       icon: Briefcase,
       to: "/student/jobs",
     },
     {
       label: "Eligible Drives",
-      value: loading || loadFailed ? "—" : eligibleDrivesCount,
+      value: loading || loadFailed ? "-" : eligibleDrivesCount,
       meta: activeDrives.length > 0 && !loadFailed ? `${eligibilityPct}% match` : "View eligible",
       icon: Sparkles,
       to: "/student/jobs?tab=eligible",
     },
     {
       label: "Applications",
-      value: loading || loadFailed ? "—" : applications.length,
+      value: loading || loadFailed ? "-" : applications.length,
       meta: "Track status",
       icon: ClipboardCheck,
       to: "/student/jobs?tab=applications",
     },
     {
       label: "Approved Offers",
-      value: loading || loadFailed ? "—" : approvedOffersCount,
+      value: loading || loadFailed ? "-" : approvedOffersCount,
       meta: "View offers",
       icon: Award,
       to: "/student/jobs?tab=offers",
@@ -337,7 +337,7 @@ export default function StudentDashboard() {
         })}
       </div>
 
-      {/* Band 2: 12-Col Main Workspace — Notifications (7 cols, height-locked on lg+) + Student Record & Interview Slots (5 cols) */}
+      {/* Band 2: 12-Col Main Workspace: Notifications (7 cols, height-locked on lg+) + Student Record & Interview Slots (5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left 7 Cols: Reference-Style Notifications Panel */}
         <div className="lg:col-span-7 relative min-h-[420px]">
@@ -502,7 +502,7 @@ export default function StudentDashboard() {
                   title={student ? student.Email : undefined}
                   className="text-[15px] text-[var(--text-primary)] truncate mt-0.5"
                 >
-                  {student ? student.Email : "—"}
+                  {student ? student.Email : "-"}
                 </div>
               </div>
 
@@ -512,7 +512,7 @@ export default function StudentDashboard() {
                     Branch
                   </div>
                   <div className="text-[16px] font-medium text-[var(--text-primary)] mt-1">
-                    {student ? student.Dept : "—"}
+                    {student ? student.Dept : "-"}
                   </div>
                 </div>
                 <div>
@@ -520,7 +520,7 @@ export default function StudentDashboard() {
                     Batch
                   </div>
                   <div className="font-mono-data text-[16px] font-medium text-[var(--text-primary)] mt-1">
-                    {student && student.Batch_Year ? student.Batch_Year : "—"}
+                    {student && student.Batch_Year ? student.Batch_Year : "-"}
                   </div>
                 </div>
                 <div>
@@ -528,7 +528,7 @@ export default function StudentDashboard() {
                     CGPA
                   </div>
                   <div className="font-mono-data text-[17px] font-medium text-[var(--text-primary)] mt-1">
-                    {student && student.CGPA != null ? Number(student.CGPA).toFixed(2) : "—"}
+                    {student && student.CGPA != null ? Number(student.CGPA).toFixed(2) : "-"}
                   </div>
                 </div>
                 <div>
@@ -536,7 +536,7 @@ export default function StudentDashboard() {
                     Backlogs
                   </div>
                   <div className="font-mono-data text-[17px] font-medium text-[var(--text-primary)] mt-1">
-                    {student ? student.Active_Backlogs ?? 0 : "—"}
+                    {student ? student.Active_Backlogs ?? 0 : "-"}
                   </div>
                 </div>
               </div>
@@ -547,7 +547,7 @@ export default function StudentDashboard() {
                 <span className="text-[14.5px] font-medium text-[var(--text-secondary)]">
                   Profile Readiness{" "}
                   <span className="font-mono-data text-[var(--text-primary)] ml-1">
-                    {loading || loadFailed ? "—" : `${score}%`}
+                    {loading || loadFailed ? "-" : `${score}%`}
                   </span>
                 </span>
                 <button
@@ -620,9 +620,41 @@ export default function StudentDashboard() {
                               {sl.Role}
                             </div>
                           </div>
-                          <span className="badge-base badge-neutral text-[13px] shrink-0">
-                            {sl.Round_Type}
-                          </span>
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                            <span className="badge-base badge-neutral text-[13px]">
+                              {sl.Round_Type}
+                            </span>
+                            {(sl.Application_Status === "Selected" || sl.Application_Status === "Rejected") && (
+                              <span
+                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium border whitespace-nowrap"
+                                style={
+                                  sl.Application_Status === "Selected"
+                                    ? {
+                                        backgroundColor: "var(--verified-bg)",
+                                        borderColor: "var(--verified-border)",
+                                        color: "var(--verified-text)",
+                                      }
+                                    : {
+                                        backgroundColor: "var(--rejected-bg)",
+                                        borderColor: "var(--rejected-border)",
+                                        color: "var(--rejected-text)",
+                                      }
+                                }
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                                  style={{
+                                    backgroundColor:
+                                      sl.Application_Status === "Selected"
+                                        ? "var(--dot-sage)"
+                                        : "var(--dot-rose)",
+                                  }}
+                                />
+                                {sl.Application_Status}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className="pt-2.5 border-t border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
                           <span className="font-mono-data text-[14.5px] text-[var(--text-primary)]">
@@ -647,6 +679,102 @@ export default function StudentDashboard() {
               )}
             </div>
           </section>
+
+          {/* Persistent Rejected Status Summary (only when any exist) */}
+          {(() => {
+            const rejectedItems = [
+              ...offers
+                .filter((o) => o.Status === "Rejected")
+                .map((o) => ({
+                  key: `off-${o.Offer_ID}`,
+                  company: o.Company_Name,
+                  role: o.Role,
+                  kind: "Direct Offer",
+                  reviewedAt: o.Reviewed_At,
+                  remarks: o.Admin_Remarks,
+                  to: "/student/jobs?tab=offers",
+                })),
+              ...applications
+                .filter((a) => a.Status === "Rejected")
+                .map((a) => ({
+                  key: `app-${a.App_ID}`,
+                  company: a.Company_Name,
+                  role: a.Role,
+                  kind: "Application",
+                  reviewedAt: a.Reviewed_At,
+                  remarks: a.Notes,
+                  to: "/student/jobs?tab=applications",
+                })),
+            ].sort(
+              (a, b) =>
+                (new Date(b.reviewedAt || 0).getTime() || 0) -
+                (new Date(a.reviewedAt || 0).getTime() || 0)
+            );
+            if (rejectedItems.length === 0) return null;
+            return (
+              <section className="bg-[var(--bg-surface)] rounded-[20px] p-6 border border-[var(--border-default)]">
+                <div className="flex items-center justify-between gap-3 pb-4 border-b border-[var(--border-default)]">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-serif-display text-[22px] font-medium leading-[1.2] text-[var(--text-primary)]">
+                      Rejected Decisions
+                    </h2>
+                    <span className="font-mono-data text-[12.5px] px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-secondary)]">
+                      {rejectedItems.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/student/jobs?tab=offers")}
+                    className="text-[14px] font-medium text-[var(--brand-terracotta)] hover:underline inline-flex items-center gap-1 shrink-0"
+                  >
+                    Offers <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+                  </button>
+                </div>
+                <div className="pt-4 space-y-3">
+                  {rejectedItems.slice(0, 4).map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => navigate(item.to)}
+                      className="w-full text-left bg-[var(--bg-elevated)]/60 hover:bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-xl p-3.5 transition-colors space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[14.5px] font-medium text-[var(--text-primary)] truncate">
+                            {item.company} - {item.role}
+                          </div>
+                          <div className="text-[12.5px] text-[var(--text-muted)]">
+                            {item.kind}
+                            {item.reviewedAt ? ` · ${formatAlertDate(item.reviewedAt)}` : ""}
+                          </div>
+                        </div>
+                        <span
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium border whitespace-nowrap shrink-0"
+                          style={{
+                            backgroundColor: "var(--rejected-bg)",
+                            borderColor: "var(--rejected-border)",
+                            color: "var(--rejected-text)",
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                            style={{ backgroundColor: "var(--dot-rose)" }}
+                          />
+                          Rejected
+                        </span>
+                      </div>
+                      {item.remarks && (
+                        <div className="border-l-2 border-l-[#C96868] bg-[var(--bg-surface)]/70 px-3 py-1.5 rounded-r-lg text-[13px] text-[var(--text-secondary)]">
+                          {item.remarks}
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            );
+          })()}
         </div>
       </div>
     </Layout>

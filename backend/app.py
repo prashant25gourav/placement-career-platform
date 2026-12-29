@@ -2376,7 +2376,7 @@ def update_drive_status(drive_id):
             actor_id=ctx["user_id"],
             entity_type="drive",
             entity_id=drive_id,
-            summary=f"Drive #{drive_id} ({drive.get('Company_Name')} — {drive.get('Role')}) status changed {previous_status} -> {new_status}",
+            summary=f"Drive #{drive_id} ({drive.get('Company_Name')} - {drive.get('Role')}) status changed {previous_status} -> {new_status}",
             metadata={
                 "internship_id": drive_id,
                 "previousStatus": previous_status,
@@ -2561,7 +2561,8 @@ def get_student_applications(student_id):
             SELECT
                 a.App_ID, i.Internship_ID, c.Company_Name, i.Role, i.Job_Type,
                 i.Package_LPA, i.Placement_Tier, a.Resume_ID, r.Label AS Resume_Label,
-                a.Status, a.Resume_Match_Score, a.Missing_Skills, a.Apply_Date
+                a.Status, a.Resume_Match_Score, a.Missing_Skills, a.Apply_Date,
+                a.Notes, a.Reviewed_At
             FROM APPLICATION a
             JOIN INTERNSHIP i ON a.Internship_ID = i.Internship_ID
             JOIN COMPANY c ON i.Company_ID = c.Company_ID
@@ -2743,6 +2744,55 @@ def apply_internship():
         return api_response(success=False, error={"message": str(e)}, status=500)
 
 
+def _recalculate_highest_offer_tier(cursor, student_id):
+    """Recalculate Highest_Offer_Tier strictly from Approved offers and Selected applications.
+
+    Uses locking reads (`FOR UPDATE`) on STUDENT, DIRECT_OFFER, and APPLICATION so
+    overlapping approvals/overrides for the same student serialize cleanly and
+    never overwrite a higher committed tier with a stale snapshot.
+    """
+    cursor.execute("SELECT Student_ID FROM STUDENT WHERE Student_ID = %s FOR UPDATE", (student_id,))
+    cursor.execute(
+        """
+        SELECT Placement_Tier
+        FROM DIRECT_OFFER
+        WHERE Student_ID = %s
+          AND Status = 'Approved'
+          AND Placement_Tier IN ('TIER_3', 'TIER_2', 'TIER_1')
+        FOR UPDATE
+        """,
+        (student_id,),
+    )
+    offer_rows = cursor.fetchall()
+    cursor.execute(
+        """
+        SELECT i.Placement_Tier
+        FROM APPLICATION a
+        JOIN INTERNSHIP i ON a.Internship_ID = i.Internship_ID
+        WHERE a.Student_ID = %s
+          AND a.Status = 'Selected'
+          AND i.Placement_Tier IN ('TIER_3', 'TIER_2', 'TIER_1')
+        FOR UPDATE
+        """,
+        (student_id,),
+    )
+    app_rows = cursor.fetchall()
+
+    best_tier = "None"
+    best_rank = 0
+    for row in offer_rows + app_rows:
+        tier = (row.get("Placement_Tier") or "None").strip()
+        rank = TIER_RANK.get(tier, 0)
+        if rank > best_rank:
+            best_rank = rank
+            best_tier = tier
+    cursor.execute(
+        "UPDATE STUDENT SET Highest_Offer_Tier = %s WHERE Student_ID = %s",
+        (best_tier, student_id),
+    )
+    return best_tier
+
+
 @app.route("/update-status", methods=["PUT"])
 @admin_required
 def update_application_status():
@@ -2842,15 +2892,13 @@ def update_application_status():
                 (status_val, remarks, ctx["user_id"], app_id),
             )
 
-        # Upgrade student's Highest_Offer_Tier + sync eligibility atomically before commit
-        if status_val == "Selected" and app_row.get("Placement_Tier") in FULL_TIME_TIERS:
-            cur_rank = TIER_RANK.get(app_row.get("Highest_Offer_Tier") or "None", 0)
-            new_rank = TIER_RANK.get(app_row["Placement_Tier"], 0)
-            if new_rank > cur_rank:
-                cursor.execute(
-                    "UPDATE STUDENT SET Highest_Offer_Tier = %s WHERE Student_ID = %s",
-                    (app_row["Placement_Tier"], app_row["Student_ID"]),
-                )
+        # Recalculate Highest_Offer_Tier in both directions (upgrades and overrides/reverts)
+        new_highest_tier = None
+        if (
+            (status_val == "Selected" or previous_status == "Selected")
+            and app_row.get("Placement_Tier") in FULL_TIME_TIERS
+        ):
+            new_highest_tier = _recalculate_highest_offer_tier(cursor, app_row["Student_ID"])
             sync_student_eligibility_all_drives(
                 app_row["Student_ID"], cursor=cursor, db=db, actor_role="admin", actor_id=ctx["user_id"], commit=False
             )
@@ -2878,7 +2926,13 @@ def update_application_status():
         return api_response(
             success=True,
             message="Application status updated successfully",
-            data={"app_id": app_id, "status": status_val, "previous_status": previous_status, "reviewedBy": ctx["name"]},
+            data={
+                "app_id": app_id,
+                "status": status_val,
+                "previous_status": previous_status,
+                "highest_offer_tier": new_highest_tier,
+                "reviewedBy": ctx["name"],
+            },
         )
     except Exception as e:
         db.rollback()
@@ -3116,31 +3170,43 @@ def admin_review_offer(offer_id):
 
         elig_summary = None
         offer_tier = offer["Placement_Tier"]
-        if decision == "Approved":
+        new_highest_tier = None
+        if decision == "Approved" or previous_status == "Approved":
             if offer_tier in FULL_TIME_TIERS:
-                cursor.execute("SELECT Highest_Offer_Tier FROM STUDENT WHERE Student_ID = %s", (student_id,))
-                cur_tier = (cursor.fetchone() or {}).get("Highest_Offer_Tier") or "None"
-                if TIER_RANK.get(offer_tier, 0) > TIER_RANK.get(cur_tier, 0):
-                    cursor.execute(
-                        "UPDATE STUDENT SET Highest_Offer_Tier = %s WHERE Student_ID = %s",
-                        (offer_tier, student_id),
-                    )
+                new_highest_tier = _recalculate_highest_offer_tier(cursor, student_id)
             elig_summary = sync_student_eligibility_all_drives(
                 student_id, cursor=cursor, db=db, actor_role="admin", actor_id=admin_id, commit=False
             )
-            db.commit()
+        db.commit()
+        if decision == "Approved":
             create_notification(
                 cursor, db, category="Offer",
-                title=f"Direct Offer Approved: {offer['Company_Name']}",
-                message=f"Your {format_tier_label(offer_tier)} offer ({offer['Role']}) has been verified. Drive eligibility has been updated.",
+                title=(
+                    f"Direct Offer Re-approved: {offer['Company_Name']}"
+                    if is_override and previous_status == "Rejected"
+                    else f"Direct Offer Approved: {offer['Company_Name']}"
+                ),
+                message=(
+                    f"Your {format_tier_label(offer_tier)} offer ({offer['Role']}) has been "
+                    f"{'re-approved by Super Admin' if is_override and previous_status == 'Rejected' else 'verified'}. "
+                    f"Drive eligibility has been updated."
+                    + (f" Remarks: {remarks}" if is_override and remarks else "")
+                ),
                 target_student_id=student_id,
             )
         else:
-            db.commit()
             create_notification(
                 cursor, db, category="Offer",
-                title=f"Direct Offer Rejected: {offer['Company_Name']}",
-                message=f"Your submitted offer #{offer_id} was rejected. Reason: {remarks}",
+                title=(
+                    f"Direct Offer Reverted: {offer['Company_Name']}"
+                    if is_override and previous_status == "Approved"
+                    else f"Direct Offer Rejected: {offer['Company_Name']}"
+                ),
+                message=(
+                    f"Your submitted offer ({offer['Role']}) was "
+                    f"{'reverted to Rejected by Super Admin' if is_override and previous_status == 'Approved' else 'rejected'}. "
+                    f"Reason: {remarks}"
+                ),
                 target_student_id=student_id,
             )
 
@@ -3153,14 +3219,21 @@ def admin_review_offer(offer_id):
             remarks=remarks,
             entity_type="offer",
             entity_id=offer_id,
-            summary=f"{'Override: ' if is_override else ''}{format_tier_label(offer_tier)} offer {decision.lower()} for {offer.get('USN') or student_id}: {offer['Company_Name']} — {offer['Role']}",
+            summary=f"{'Override: ' if is_override else ''}{format_tier_label(offer_tier)} offer {decision.lower()} for {offer.get('USN') or student_id}: {offer['Company_Name']} - {offer['Role']}",
             extra_metadata={"offer_id": offer_id, "branch": offer.get("Branch"), "placement_tier": offer_tier, "company_name": offer["Company_Name"]},
         )
 
         return api_response(
             success=True,
             message=f"Offer {decision.lower()}",
-            data={"offer_id": offer_id, "status": decision, "previous_status": previous_status, "reviewedBy": ctx["name"], "eligibility_summary": elig_summary},
+            data={
+                "offer_id": offer_id,
+                "status": decision,
+                "previous_status": previous_status,
+                "highest_offer_tier": new_highest_tier,
+                "reviewedBy": ctx["name"],
+                "eligibility_summary": elig_summary,
+            },
         )
     except Exception as e:
         db.rollback()
@@ -3265,13 +3338,15 @@ def list_interviews():
                 sl.Slot_ID, sl.App_ID, sl.Internship_ID, sl.Student_ID,
                 s.USN, s.Name AS Student_Name, s.Dept AS Branch,
                 c.Company_Name, i.Role, sl.Round_Type, sl.Panel_Name,
-                sl.Start_Time, sl.End_Time, sl.Location_Or_Link
+                sl.Start_Time, sl.End_Time, sl.Location_Or_Link, sl.Created_At,
+                a.Status AS Application_Status
             FROM INTERVIEW_SLOT sl
             JOIN STUDENT s ON sl.Student_ID = s.Student_ID
             JOIN INTERNSHIP i ON sl.Internship_ID = i.Internship_ID
             JOIN COMPANY c ON i.Company_ID = c.Company_ID
+            LEFT JOIN APPLICATION a ON sl.App_ID = a.App_ID
             {where_clause}
-            ORDER BY sl.Start_Time ASC, sl.Panel_Name ASC
+            ORDER BY sl.Created_At DESC, sl.Slot_ID DESC
             """,
             tuple(params),
         )

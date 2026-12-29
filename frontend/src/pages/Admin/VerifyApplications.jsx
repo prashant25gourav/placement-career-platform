@@ -17,7 +17,7 @@ import {
 import Layout from "../../components/Layout";
 import Modal from "../../components/Modal";
 import { CardSkeleton } from "../../components/TableSkeleton";
-import api from "../../api";
+import api, { getStoredUser } from "../../api";
 import { useToast } from "../../context/ToastContext";
 import { formatTierLabel, isPremierTier } from "../../constants/branches";
 
@@ -84,6 +84,9 @@ function StageDotPill({ status }) {
 
 export default function VerifyApplications() {
   const toast = useToast();
+  const { data: currentUser } = getStoredUser();
+  const isSuperAdmin =
+    String((currentUser && currentUser.Admin_Role) || "").toUpperCase() === "SUPER_ADMIN";
   const [applications, setApplications] = useState([]);
   const [drives, setDrives] = useState([]);
   const [driveFilter, setDriveFilter] = useState("");
@@ -93,13 +96,14 @@ export default function VerifyApplications() {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [banner, setBanner] = useState(null);
-  const [rejectModal, setRejectModal] = useState(null); // { appId, label }
-  const [rejectRemarks, setRejectRemarks] = useState("");
+  const [actionModal, setActionModal] = useState(null); // { appId, status, override, title, ctaLabel, danger, placeholder }
+  const [actionRemarks, setActionRemarks] = useState("");
 
-  const loadAll = async () => {
+  const loadAll = async (force = false) => {
     setLoading(true);
+    const opts = force ? { force: true } : {};
     try {
-      const [appRes, drRes] = await Promise.all([api.getApplications(), api.getInternships()]);
+      const [appRes, drRes] = await Promise.all([api.getApplications(opts), api.getInternships(opts)]);
       setApplications(appRes.data || []);
       setDrives(drRes.data || []);
     } catch (err) {
@@ -159,35 +163,39 @@ export default function VerifyApplications() {
       });
   }, [applications, driveFilter, stageFilter, sortBy, searchQuery]);
 
-  const handleStageChange = async (appId, newStatus, remarks = "") => {
+  const handleStageChange = async (appId, newStatus, remarks = "", override = false) => {
     setUpdatingId(appId);
     setBanner(null);
     try {
-      await api.updateApplicationStatus({
+      const payload = {
         app_id: appId,
         status: newStatus,
         remarks: remarks || undefined,
-      });
-      setRejectModal((prev) => (prev && prev.appId === appId ? null : prev));
-      setRejectRemarks((prev) => (rejectModal && rejectModal.appId === appId ? "" : prev));
+      };
+      if (override) payload.override = true;
+      await api.updateApplicationStatus(payload);
+      setActionModal((prev) => (prev && prev.appId === appId ? null : prev));
+      setActionRemarks("");
       const label = newStatus === "Interview" ? "Shortlisted" : newStatus;
       setBanner({
         type: "success",
-        message: `Application status updated to '${label}'.`,
+        message: override
+          ? `Override applied: application moved to '${label}'.`
+          : `Application status updated to '${label}'.`,
       });
-      toast.success(`Application updated to ${label}.`);
-      await loadAll();
+      toast.success(override ? `Override applied (${label}).` : `Application updated to ${label}.`);
+      await loadAll(true);
     } catch (err) {
       if (err.status === 409) {
         const whenStr = err.reviewedAt
           ? ` on ${new Date(err.reviewedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}`
           : "";
-        setRejectModal((prev) => (prev && prev.appId === appId ? null : prev));
-        setRejectRemarks((prev) => (rejectModal && rejectModal.appId === appId ? "" : prev));
+        setActionModal((prev) => (prev && prev.appId === appId ? null : prev));
+        setActionRemarks("");
         const msg = `Decision already recorded${err.currentStatus ? ` (${err.currentStatus})` : ""}${err.reviewedBy ? ` by ${err.reviewedBy}` : ""}${whenStr}. Queue refreshed.`;
         setBanner({ type: "error", message: msg });
         toast.warning(msg);
-        await loadAll();
+        await loadAll(true);
       } else {
         setBanner({ type: "error", message: err.message });
         toast.error(err.message || "Failed to update application status.");
@@ -202,25 +210,25 @@ export default function VerifyApplications() {
       id: "ALL",
       label: "Total Applications",
       icon: ClipboardList,
-      count: loading ? "—" : stageCounts.total,
+      count: loading ? "-" : stageCounts.total,
     },
     {
       id: "Applied",
       label: "Applied",
       icon: Clock,
-      count: loading ? "—" : stageCounts.Applied,
+      count: loading ? "-" : stageCounts.Applied,
     },
     {
       id: "Interview",
       label: "Shortlisted",
       icon: UserCheck,
-      count: loading ? "—" : stageCounts.Interview,
+      count: loading ? "-" : stageCounts.Interview,
     },
     {
       id: "Selected",
       label: "Selected",
       icon: Award,
-      count: loading ? "—" : stageCounts.Selected,
+      count: loading ? "-" : stageCounts.Selected,
     },
   ];
 
@@ -326,7 +334,7 @@ export default function VerifyApplications() {
           <option value="">All Drives</option>
           {drives.map((d) => (
             <option key={d.Internship_ID} value={d.Internship_ID}>
-              {d.Company_Name} — {d.Role}
+              {d.Company_Name} - {d.Role}
             </option>
           ))}
         </select>
@@ -420,7 +428,7 @@ export default function VerifyApplications() {
                       <span className="inline-flex items-center gap-1.5">
                         <GraduationCap className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
                         <span className="font-mono-data font-medium text-[var(--text-primary)]">
-                          {app.CGPA != null ? Number(app.CGPA).toFixed(2) : "—"}
+                          {app.CGPA != null ? Number(app.CGPA).toFixed(2) : "-"}
                         </span>
                         <span className="text-[var(--text-muted)]">CGPA</span>
                       </span>
@@ -476,6 +484,27 @@ export default function VerifyApplications() {
                         </span>
                       )}
                     </div>
+
+                    {(app.Notes || app.Reviewed_By_Name || app.Reviewed_At) &&
+                      (app.Status === "Rejected" || app.Notes) && (
+                        <div
+                          className={`mt-2.5 text-[13px] text-[var(--text-secondary)] space-y-1 ${
+                            app.Status === "Rejected"
+                              ? "border-l-2 border-l-[#C96868] bg-[var(--bg-elevated)]/50 px-3 py-2 rounded-r-lg"
+                              : ""
+                          }`}
+                        >
+                          {app.Status === "Rejected" && (app.Reviewed_By_Name || app.Reviewed_At) && (
+                            <div className="text-[12px] text-[var(--text-muted)] font-mono-data">
+                              {app.Reviewed_By_Name ? `Reviewed by ${app.Reviewed_By_Name}` : "Reviewed"}
+                              {app.Reviewed_At
+                                ? ` · ${new Date(app.Reviewed_At).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`
+                                : ""}
+                            </div>
+                          )}
+                          {app.Notes && <div>{app.Notes}</div>}
+                        </div>
+                      )}
                   </div>
                 </div>
 
@@ -513,16 +542,65 @@ export default function VerifyApplications() {
                     type="button"
                     disabled={rejectDisabled}
                     onClick={() => {
-                      setRejectRemarks("");
-                      setRejectModal({
+                      setActionRemarks("");
+                      setActionModal({
                         appId: app.App_ID,
-                        label: `${app.Student_Name} (${app.Company_Name})`,
+                        status: "Rejected",
+                        override: false,
+                        title: `Reject Application - ${app.Student_Name} (${app.Company_Name})`,
+                        ctaLabel: "Confirm Rejection",
+                        danger: true,
+                        placeholder: "Provide a reason visible to the candidate...",
                       });
                     }}
                     className="px-3.5 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[var(--text-muted)] disabled:hover:border-[var(--border-default)]"
                   >
                     Reject
                   </button>
+
+                  {isSuperAdmin && app.Status === "Rejected" && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setActionRemarks("");
+                        setActionModal({
+                          appId: app.App_ID,
+                          status: "Selected",
+                          override: true,
+                          title: `Re-approve / Select (Override) - ${app.Student_Name} (${app.Company_Name})`,
+                          ctaLabel: "Confirm Override",
+                          danger: false,
+                          placeholder: "Provide mandatory remarks explaining this override...",
+                        });
+                      }}
+                      className="px-3.5 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[var(--dot-sage)]/60 hover:text-[var(--verified-text)] transition-colors disabled:opacity-40"
+                    >
+                      Re-select (Override)
+                    </button>
+                  )}
+
+                  {isSuperAdmin && app.Status === "Selected" && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setActionRemarks("");
+                        setActionModal({
+                          appId: app.App_ID,
+                          status: "Rejected",
+                          override: true,
+                          title: `Revert / Reject (Override) - ${app.Student_Name} (${app.Company_Name})`,
+                          ctaLabel: "Confirm Revert",
+                          danger: true,
+                          placeholder: "Provide mandatory remarks explaining why selection is reverted...",
+                        });
+                      }}
+                      className="px-3.5 py-2 rounded-xl text-[13.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--dot-rose)] hover:border-[var(--dot-rose)]/40 transition-colors disabled:opacity-40"
+                    >
+                      Revert / Reject (Override)
+                    </button>
+                  )}
                 </div>
               </article>
             );
@@ -530,32 +608,37 @@ export default function VerifyApplications() {
         )}
       </div>
 
-      {/* Reject Application Remarks Modal */}
+      {/* Reject / Override Application Remarks Modal */}
       <Modal
-        open={Boolean(rejectModal)}
-        onClose={() => setRejectModal(null)}
-        title={rejectModal ? `Reject Application — ${rejectModal.label}` : "Reject Application"}
+        open={Boolean(actionModal)}
+        onClose={() => setActionModal(null)}
+        title={actionModal ? actionModal.title : "Update Application"}
         maxWidth="max-w-[440px]"
         busy={Boolean(updatingId)}
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!rejectRemarks.trim() || !rejectModal) return;
-            handleStageChange(rejectModal.appId, "Rejected", rejectRemarks.trim());
+            if (!actionRemarks.trim() || !actionModal) return;
+            handleStageChange(
+              actionModal.appId,
+              actionModal.status,
+              actionRemarks.trim(),
+              Boolean(actionModal.override)
+            );
           }}
           className="space-y-4"
         >
           <div>
             <label className="block text-[13.5px] font-medium text-[var(--text-secondary)] mb-1.5 normal-case tracking-normal">
-              Rejection Remarks
+              {actionModal && actionModal.override ? "Override Remarks (Required)" : "Rejection Remarks"}
             </label>
             <textarea
               rows={3}
               required
-              value={rejectRemarks}
-              onChange={(e) => setRejectRemarks(e.target.value)}
-              placeholder="Provide a reason visible to the candidate..."
+              value={actionRemarks}
+              onChange={(e) => setActionRemarks(e.target.value)}
+              placeholder={actionModal ? actionModal.placeholder : "Provide remarks..."}
               className="inst-input bg-[var(--bg-elevated)] resize-y"
             />
           </div>
@@ -563,7 +646,7 @@ export default function VerifyApplications() {
             <button
               type="button"
               disabled={Boolean(updatingId)}
-              onClick={() => setRejectModal(null)}
+              onClick={() => setActionModal(null)}
               className="inst-btn-secondary px-5 py-2 text-[14px]"
             >
               Cancel
@@ -571,9 +654,13 @@ export default function VerifyApplications() {
             <button
               type="submit"
               disabled={Boolean(updatingId)}
-              className="inst-btn-danger rounded-full px-5 py-2 text-[14px]"
+              className={
+                actionModal && !actionModal.danger
+                  ? "inst-btn-primary px-5 py-2 text-[14px]"
+                  : "inst-btn-danger rounded-full px-5 py-2 text-[14px]"
+              }
             >
-              {updatingId ? "Submitting..." : "Confirm Rejection"}
+              {updatingId ? "Submitting..." : actionModal ? actionModal.ctaLabel : "Confirm"}
             </button>
           </div>
         </form>
