@@ -34,7 +34,8 @@ load_dotenv(os.path.join(BASE_DIR, "backend", ".env"))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 import db_config  # noqa: E402
-from mongo_config import activity_collection  # noqa: E402
+from mongo_config import activity_collection, delete_file_from_mongo  # noqa: E402
+from PIL import Image  # noqa: E402
 
 BASE = os.getenv("TEST_API_BASE_URL", "http://127.0.0.1:5000")
 
@@ -53,6 +54,13 @@ def make_valid_pdf(text="Python Flask SQL React Docker Resume"):
     c = canvas.Canvas(buf)
     c.drawString(72, 720, text)
     c.save()
+    return buf.getvalue()
+
+
+def make_valid_png(size=(160, 100), color=(217, 119, 87)):
+    buf = io.BytesIO()
+    img = Image.new("RGB", size, color=color)
+    img.save(buf, format="PNG")
     return buf.getvalue()
 
 
@@ -91,6 +99,19 @@ def cleanup():
             cur.execute("DELETE FROM APPLICATION WHERE Internship_ID = %s", (did,))
             cur.execute("DELETE FROM INTERNSHIP WHERE Internship_ID = %s", (did,))
         for sid in created_student_ids:
+            cur.execute("SELECT Photo_Path FROM STUDENT WHERE Student_ID = %s", (sid,))
+            prow = cur.fetchone()
+            if prow and prow.get("Photo_Path"):
+                pp = prow["Photo_Path"]
+                if pp.startswith("mongodb://"):
+                    try:
+                        delete_file_from_mongo(pp.replace("mongodb://", "", 1))
+                    except Exception:
+                        pass
+                else:
+                    abs_pp = os.path.join(BASE_DIR, pp)
+                    if os.path.exists(abs_pp):
+                        os.remove(abs_pp)
             cur.execute("DELETE FROM NOTIFICATION WHERE Target_Student_ID = %s", (sid,))
             cur.execute("DELETE FROM DRIVE_ELIGIBILITY WHERE Student_ID = %s", (sid,))
             cur.execute("DELETE FROM ACADEMIC_VERIFICATION_REQUEST WHERE Student_ID = %s", (sid,))
@@ -99,6 +120,19 @@ def cleanup():
             cur.execute("DELETE FROM APPLICATION WHERE Student_ID = %s", (sid,))
             cur.execute("DELETE FROM STUDENT WHERE Student_ID = %s", (sid,))
         for fid in created_faculty_ids:
+            cur.execute("SELECT Photo_Path FROM FACULTY WHERE Faculty_ID = %s", (fid,))
+            frow = cur.fetchone()
+            if frow and frow.get("Photo_Path"):
+                pp = frow["Photo_Path"]
+                if pp.startswith("mongodb://"):
+                    try:
+                        delete_file_from_mongo(pp.replace("mongodb://", "", 1))
+                    except Exception:
+                        pass
+                else:
+                    abs_pp = os.path.join(BASE_DIR, pp)
+                    if os.path.exists(abs_pp):
+                        os.remove(abs_pp)
             cur.execute("DELETE FROM FACULTY WHERE Faculty_ID = %s", (fid,))
         conn.commit()
     finally:
@@ -769,6 +803,137 @@ def run_suite():
         r_sa_apps.status_code == 200
         and len(r_sa_apps.json()["data"]) > 0
         and all(k in r_sa_apps.json()["data"][0] for k in ("Notes", "Reviewed_At")),
+    )
+
+    # 11. Admin Student Placement Summary endpoint & branch RBAC
+    r_sum_ok = requests.get(f"{BASE}/admin/students/{st_cy_id}/summary", headers=sa_hdr, timeout=30)
+    sum_data = (r_sum_ok.json() or {}).get("data") or {}
+    sum_counts = sum_data.get("counts") or {}
+    required_count_keys = ("applied", "shortlisted", "selected", "rejected", "interview_callups", "eligible_drives")
+    check(
+        "11a. SUPER_ADMIN GET /admin/students/<id>/summary returns 200 with all counts and detail arrays",
+        r_sum_ok.status_code == 200
+        and all(k in sum_counts for k in required_count_keys)
+        and sum_counts["applied"] == len(sum_data.get("applications") or [])
+        and sum_counts["interview_callups"] == len(sum_data.get("interviews") or [])
+        and sum_counts["eligible_drives"] == len(sum_data.get("eligible_drives") or [])
+        and sum_data.get("student", {}).get("Student_ID") == st_cy_id,
+        str(sum_counts),
+    )
+
+    # Out-of-scope Coordinator (c2 covers CY,CSE) requesting ECE student summary must get 403
+    r_sum_403 = requests.get(f"{BASE}/admin/students/{st_ece_id}/summary", headers=c2_hdr, timeout=30)
+    check("11b. Out-of-scope COORDINATOR blocked from ECE student summary (403)", r_sum_403.status_code == 403)
+
+    # Non-existent student ID must return 404
+    r_sum_404 = requests.get(f"{BASE}/admin/students/999999/summary", headers=sa_hdr, timeout=30)
+    check("11c. Non-existent student summary returns 404", r_sum_404.status_code == 404)
+
+    # 12. Profile photo upload, validation, RBAC serving, metadata & deletion
+    png_bytes = make_valid_png()
+    r_stu_ph_up = requests.post(
+        f"{BASE}/student/photo",
+        headers=st_ece_hdr,
+        files={"photo": ("avatar.png", png_bytes, "image/png")},
+        timeout=30,
+    )
+    sp_data = (r_stu_ph_up.json() or {}).get("data") or {}
+    check(
+        "12a. Student PNG upload returns 200 with has_photo=True",
+        r_stu_ph_up.status_code == 200 and sp_data.get("has_photo") is True and bool(sp_data.get("photo_updated_at")),
+        str(r_stu_ph_up.text[:200]),
+    )
+
+    r_stu_ph_get = requests.get(f"{BASE}/students/{st_ece_id}/photo", headers=st_ece_hdr, timeout=30)
+    check(
+        "12b. Student fetches own photo (200 image/webp, nosniff, private no-cache, ETag)",
+        r_stu_ph_get.status_code == 200
+        and r_stu_ph_get.headers.get("X-Content-Type-Options") == "nosniff"
+        and r_stu_ph_get.headers.get("Cache-Control") == "private, no-cache"
+        and "image/webp" in (r_stu_ph_get.headers.get("Content-Type") or "")
+        and bool(r_stu_ph_get.headers.get("ETag"))
+        and r_stu_ph_get.content[:4] == b"RIFF"
+        and r_stu_ph_get.content[8:12] == b"WEBP",
+    )
+
+    r_stu_ph_unauth = requests.get(f"{BASE}/students/{st_ece_id}/photo", timeout=30)
+    check("12c. Unauthenticated GET /students/<id>/photo returns 401", r_stu_ph_unauth.status_code == 401)
+
+    r_stu_ph_403 = requests.get(f"{BASE}/students/{st_ece_id}/photo", headers=c2_hdr, timeout=30)
+    check("12d. Out-of-scope COORDINATOR GET ECE student photo returns 403", r_stu_ph_403.status_code == 403)
+
+    # Confirm metadata reflected in profile & summary responses
+    r_ece_prof = requests.get(f"{BASE}/students/{st_ece_id}", headers=st_ece_hdr, timeout=30).json().get("data") or {}
+    r_ece_sum = requests.get(f"{BASE}/admin/students/{st_ece_id}/summary", headers=sa_hdr, timeout=30).json().get("data") or {}
+    check(
+        "12e. Student profile & summary expose has_photo=True and hide Photo_Path",
+        r_ece_prof.get("has_photo") is True
+        and "Photo_Path" not in r_ece_prof
+        and (r_ece_sum.get("student") or {}).get("has_photo") is True
+        and "Photo_Path" not in (r_ece_sum.get("student") or {}),
+    )
+
+    # Validation edge cases: SVG, fake .png, oversized >2 MB
+    r_svg = requests.post(
+        f"{BASE}/student/photo",
+        headers=st_ece_hdr,
+        files={"photo": ("evil.svg", b"<svg xmlns='http://www.w3.org/2000/svg'></svg>", "image/svg+xml")},
+        timeout=30,
+    )
+    check("12f. SVG upload rejected with 400", r_svg.status_code == 400)
+
+    r_fake_png = requests.post(
+        f"{BASE}/student/photo",
+        headers=st_ece_hdr,
+        files={"photo": ("fake.png", b"not actually a png file", "image/png")},
+        timeout=30,
+    )
+    check("12g. Fake .png upload rejected with 400", r_fake_png.status_code == 400)
+
+    oversized = b"\x89PNG\r\n\x1a\n" + (b"0" * (2 * 1024 * 1024 + 1024))
+    r_big = requests.post(
+        f"{BASE}/student/photo",
+        headers=st_ece_hdr,
+        files={"photo": ("big.png", oversized, "image/png")},
+        timeout=30,
+    )
+    check("12h. Oversized >2 MB photo upload rejected with 413", r_big.status_code == 413)
+
+    # Admin photo upload, GET, metadata & DELETE round-trip (using coord2_id / c2_hdr)
+    r_adm_up = requests.post(
+        f"{BASE}/admin/photo",
+        headers=c2_hdr,
+        files={"photo": ("admin.png", png_bytes, "image/png")},
+        timeout=30,
+    )
+    r_adm_list = requests.get(f"{BASE}/admin/admins", headers=sa_hdr, timeout=30).json().get("data") or []
+    c2_row = next((a for a in r_adm_list if a.get("Faculty_ID") == coord2_id), None)
+    r_adm_get = requests.get(f"{BASE}/admins/{coord2_id}/photo", headers=sa_hdr, timeout=30)
+    r_adm_stu_403 = requests.get(f"{BASE}/admins/{coord2_id}/photo", headers=st_ece_hdr, timeout=30)
+    r_adm_del = requests.delete(f"{BASE}/admin/photo", headers=c2_hdr, timeout=30)
+    r_adm_after = requests.get(f"{BASE}/admins/{coord2_id}/photo", headers=sa_hdr, timeout=30)
+    check(
+        "12i. Admin photo upload, metadata in /admin/admins, GET (200 nosniff), student 403, DELETE (200), GET after delete (404)",
+        r_adm_up.status_code == 200
+        and c2_row is not None
+        and c2_row.get("has_photo") is True
+        and "Photo_Path" not in c2_row
+        and r_adm_get.status_code == 200
+        and r_adm_get.headers.get("X-Content-Type-Options") == "nosniff"
+        and r_adm_stu_403.status_code == 403
+        and r_adm_del.status_code == 200
+        and r_adm_after.status_code == 404,
+        f"up={r_adm_up.status_code} get={r_adm_get.status_code} stu403={r_adm_stu_403.status_code} del={r_adm_del.status_code} after={r_adm_after.status_code}",
+    )
+
+    # Student photo DELETE clears has_photo and restores 404
+    r_stu_del = requests.delete(f"{BASE}/student/photo", headers=st_ece_hdr, timeout=30)
+    r_stu_after = requests.get(f"{BASE}/students/{st_ece_id}/photo", headers=st_ece_hdr, timeout=30)
+    check(
+        "12j. Student DELETE /student/photo clears has_photo and restores 404",
+        r_stu_del.status_code == 200
+        and r_stu_del.json()["data"]["has_photo"] is False
+        and r_stu_after.status_code == 404,
     )
 
     passed = sum(1 for _, ok, _ in results if ok)

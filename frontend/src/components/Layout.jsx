@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import api, { clearSession, getStoredToken, getStoredUser } from "../api";
 import { useTheme } from "../context/ThemeContext";
+import UserAvatar from "./UserAvatar";
+import AdminProfileModal from "./AdminProfileModal";
 
 const STUDENT_NAV = [
   { to: "/student/dashboard", label: "Overview", icon: LayoutGrid },
@@ -50,16 +52,6 @@ const ADMIN_MORE_NAV = [
   { to: "/admin/admins", label: "Manage Admins", icon: UserCog },
 ];
 
-function getInitials(name) {
-  if (!name) return "ST";
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0].toUpperCase())
-    .join("");
-}
-
 function formatNotifTime(ts) {
   if (!ts) return "";
   const d = new Date(ts);
@@ -83,15 +75,27 @@ export default function Layout({
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifFilter, setNotifFilter] = useState("all"); // "all" | "unread"
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [adminProfileOpen, setAdminProfileOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [sessionState, setSessionState] = useState(() => getStoredUser());
 
   const moreRef = useRef(null);
   const notifRef = useRef(null);
   const userRef = useRef(null);
 
   const token = getStoredToken();
-  const { role, data: user } = getStoredUser();
+  const { role, data: user } = sessionState;
+
+  useEffect(() => {
+    const syncUser = () => setSessionState(getStoredUser());
+    window.addEventListener("rnsit:user-updated", syncUser);
+    window.addEventListener("storage", syncUser);
+    return () => {
+      window.removeEventListener("rnsit:user-updated", syncUser);
+      window.removeEventListener("storage", syncUser);
+    };
+  }, []);
 
   useEffect(() => {
     if (!token || (requiredRole && role !== requiredRole)) {
@@ -446,9 +450,15 @@ export default function Layout({
                 aria-expanded={userMenuOpen}
                 aria-haspopup="menu"
               >
-                <div className="w-8 h-8 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] text-[13.5px] font-medium flex items-center justify-center shrink-0">
-                  {getInitials(displayName)}
-                </div>
+                <UserAvatar
+                  kind={isAdmin ? "admin" : "student"}
+                  id={isAdmin ? user && user.Faculty_ID : user && user.Student_ID}
+                  name={displayName}
+                  hasPhoto={Boolean(user && user.has_photo)}
+                  photoVersion={(user && user.photo_updated_at) || ""}
+                  size="sm"
+                  className="border-[var(--border-strong)]"
+                />
                 <span
                   title={displayName}
                   className="text-[15px] font-medium text-[var(--text-primary)] max-w-[150px] truncate"
@@ -471,7 +481,7 @@ export default function Layout({
                       {displayMeta}
                     </div>
                   </div>
-                  {role === "student" && (
+                  {role === "student" ? (
                     <button
                       type="button"
                       role="menuitem"
@@ -483,6 +493,19 @@ export default function Layout({
                     >
                       <User className="w-4 h-4 text-[var(--text-secondary)]" strokeWidth={1.75} />
                       Profile
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        setAdminProfileOpen(true);
+                      }}
+                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[14.5px] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] rounded-lg"
+                    >
+                      <User className="w-4 h-4 text-[var(--text-secondary)]" strokeWidth={1.75} />
+                      Profile &amp; Photo
                     </button>
                   )}
                   <button
@@ -544,18 +567,43 @@ export default function Layout({
               })}
             </div>
             <div className="pt-3 border-t border-[var(--border-default)] flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[14.5px] font-medium text-[var(--text-primary)] truncate">{displayName}</div>
-                <div className="font-mono-data text-xs text-[var(--text-muted)]">{displayMeta}</div>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <UserAvatar
+                  kind={isAdmin ? "admin" : "student"}
+                  id={isAdmin ? user && user.Faculty_ID : user && user.Student_ID}
+                  name={displayName}
+                  hasPhoto={Boolean(user && user.has_photo)}
+                  photoVersion={(user && user.photo_updated_at) || ""}
+                  size="sm"
+                  className="border-[var(--border-strong)]"
+                />
+                <div className="min-w-0">
+                  <div className="text-[14.5px] font-medium text-[var(--text-primary)] truncate">{displayName}</div>
+                  <div className="font-mono-data text-xs text-[var(--text-muted)]">{displayMeta}</div>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inst-btn-danger py-2 px-4 text-[14.5px] shrink-0"
-              >
-                <LogOut className="w-4 h-4" strokeWidth={1.75} />
-                Sign Out
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setAdminProfileOpen(true);
+                    }}
+                    className="inst-btn-secondary py-2 px-3 text-[13.5px]"
+                  >
+                    Photo
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inst-btn-danger py-2 px-4 text-[14.5px]"
+                >
+                  <LogOut className="w-4 h-4" strokeWidth={1.75} />
+                  Sign Out
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -583,6 +631,13 @@ export default function Layout({
         )}
         {children}
       </main>
+      {isAdmin && (
+        <AdminProfileModal
+          open={adminProfileOpen}
+          user={user}
+          onClose={() => setAdminProfileOpen(false)}
+        />
+      )}
     </div>
   );
 }

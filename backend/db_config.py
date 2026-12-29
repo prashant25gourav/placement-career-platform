@@ -44,11 +44,41 @@ def _build_conn_kwargs():
         autocommit=False,
     )
 
+    ssl_mode = (os.getenv("DB_SSL_MODE") or "").strip().upper()
+    ssl_ca = (os.getenv("DB_SSL_CA") or "").strip()
     is_remote = host and host.strip() not in ("localhost", "127.0.0.1")
-    if is_remote:
+
+    if ssl_mode:
+        if ssl_mode == "DISABLED":
+            kwargs["ssl_disabled"] = True
+        elif ssl_mode == "REQUIRED":
+            kwargs["ssl_disabled"] = False
+            kwargs["ssl_verify_cert"] = False
+            kwargs["ssl_verify_identity"] = False
+        elif ssl_mode == "VERIFY_CA":
+            kwargs["ssl_disabled"] = False
+            kwargs["ssl_verify_cert"] = True
+            kwargs["ssl_verify_identity"] = False
+        elif ssl_mode == "VERIFY_IDENTITY":
+            kwargs["ssl_disabled"] = False
+            kwargs["ssl_verify_cert"] = True
+            kwargs["ssl_verify_identity"] = True
+        else:
+            raise ValueError(
+                f"Unsupported DB_SSL_MODE '{ssl_mode}'. Expected DISABLED, REQUIRED, VERIFY_CA, or VERIFY_IDENTITY."
+            )
+        if ssl_ca and ssl_mode != "DISABLED":
+            kwargs["ssl_ca"] = ssl_ca
+    elif is_remote:
+        # Enforce TLS for remote hosts (such as Azure Database for MySQL Flexible Server)
         kwargs["ssl_disabled"] = False
-        kwargs["ssl_verify_cert"] = False
-        kwargs["ssl_verify_identity"] = False
+        if ssl_ca:
+            kwargs["ssl_ca"] = ssl_ca
+            kwargs["ssl_verify_cert"] = True
+            kwargs["ssl_verify_identity"] = True
+        else:
+            kwargs["ssl_verify_cert"] = False
+            kwargs["ssl_verify_identity"] = False
 
     return kwargs
 
@@ -71,9 +101,52 @@ def _get_pool():
     return _pool
 
 
+def _requires_tls():
+    """Return True if the active configuration demands an encrypted MySQL session."""
+    ssl_mode = (os.getenv("DB_SSL_MODE") or "").strip().upper()
+    if ssl_mode:
+        return ssl_mode in ("REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY")
+    host = os.getenv("DB_HOST", "localhost")
+    return bool(host and host.strip() not in ("localhost", "127.0.0.1"))
+
+
+def _verify_tls_active(conn):
+    """Fail closed if TLS is required but MySQL negotiated a plaintext session."""
+    if not _requires_tls():
+        return
+    check_cur = None
+    try:
+        check_cur = conn.cursor(buffered=True)
+        check_cur.execute("SHOW SESSION STATUS LIKE 'Ssl_cipher'")
+        row = check_cur.fetchone()
+        cipher = row[1] if row and len(row) > 1 else ""
+    except Exception as exc:
+        try:
+            conn.close()
+        except Exception:
+            pass
+        raise RuntimeError(f"Failed to verify MySQL TLS session: {exc}") from exc
+    finally:
+        if check_cur is not None:
+            try:
+                check_cur.close()
+            except Exception:
+                pass
+    if not cipher:
+        try:
+            conn.close()
+        except Exception:
+            pass
+        raise RuntimeError(
+            "TLS encryption is required (DB_SSL_MODE=REQUIRED) but the MySQL server did not negotiate SSL."
+        )
+
+
 def _connect():
     """Create a standalone MySQL connection (used by maintenance/CLI scripts)."""
-    return mysql.connector.connect(**_build_conn_kwargs())
+    conn = mysql.connector.connect(**_build_conn_kwargs())
+    _verify_tls_active(conn)
+    return conn
 
 
 def get_db():
@@ -115,6 +188,7 @@ def get_db():
             pass
 
         conn = _get_pool().get_connection()
+        _verify_tls_active(conn)
         conn.autocommit = False
         _thread_state.conn = conn
         _thread_state.cursor = conn.cursor(dictionary=True, buffered=True)

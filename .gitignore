@@ -1,15 +1,22 @@
 # Node (React)
 node_modules/
 build/
+dist/
+frontend/dist/
 
 # Python (Flask)
 __pycache__/
 *.pyc
+.pytest_cache/
 venv/
 .venv/
 
 # Environment variables (IMPORTANT)
 .env
+backend/.env
+frontend/.env
+frontend/.env.local
+.env.local
 
 # OS files
 .DS_Store
@@ -18,9 +25,10 @@ Thumbs.db
 # Uploads (user files)
 uploads/
 
-# Logs
+# Logs & temp artifacts
 *.log
-
+*.bak
+*.tmp
 test.html
 
 PROJECT_DEEP_DIVE.md

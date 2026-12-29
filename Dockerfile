@@ -56,6 +56,10 @@ USER appuser
 # Documents that the container process listens on port 5000
 EXPOSE 5000
 
+# Container health probe (Azure Container Apps can also probe HTTP GET /health)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD python -c "import os, urllib.request; port = os.getenv('PORT', '5000'); urllib.request.urlopen(f'http://127.0.0.1:{port}/health', timeout=4)" || exit 1
+
 # Step 10: Entrypoint / Execution Command
 # Use Gunicorn as the production WSGI HTTP server (Flask's built-in server is dev-only).
 # -b 0.0.0.0:${PORT}: Listens on all network interfaces

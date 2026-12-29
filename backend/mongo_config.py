@@ -72,6 +72,15 @@ def get_file_from_mongo(file_id):
     return fs.get(ObjectId(file_id))
 
 
+def delete_file_from_mongo(file_id):
+    """Delete a GridFS file by string ObjectId (best-effort helper)."""
+    if fs is None:
+        return False
+    from bson.objectid import ObjectId
+    fs.delete(ObjectId(file_id))
+    return True
+
+
 def log_automation_event(
     activity_type,
     actor_role="system",

@@ -14,16 +14,20 @@ Integrates:
 """
 
 import csv
+import hashlib
 import io
 import json
 import logging
 import os
 import re
+import uuid
 import zlib
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from urllib.parse import quote
 
 from cryptography.fernet import Fernet, InvalidToken
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from flask import Flask, Response, jsonify, request, send_file, send_from_directory
 from flask_cors import CORS
@@ -41,9 +45,11 @@ from auth import (
     jwt_required,
     parse_assigned_branches,
     set_admin_status_checker,
+    student_required,
     super_admin_required,
 )
 from mongo_config import (
+    delete_file_from_mongo,
     get_activity_count,
     get_file_from_mongo,
     get_recent_activities,
@@ -83,26 +89,33 @@ _raw_cors_origins = os.getenv(
     "http://localhost:5173,http://127.0.0.1:5173",
 ).strip()
 if _raw_cors_origins == "*":
-    CORS(app, expose_headers=["Content-Disposition"])
+    CORS(app, expose_headers=["Content-Disposition", "ETag"])
 else:
     _allowed_origins = [o.strip().rstrip("/") for o in _raw_cors_origins.split(",") if o.strip()]
-    CORS(app, origins=_allowed_origins, expose_headers=["Content-Disposition"])
+    CORS(app, origins=_allowed_origins, expose_headers=["Content-Disposition", "ETag"])
 
 ALLOWED_EXTENSIONS = {"pdf"}
+ALLOWED_PHOTO_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 MAX_RESUME_BYTES = 5 * 1024 * 1024       # 5 MB
 MAX_OFFER_PROOF_BYTES = 5 * 1024 * 1024  # 5 MB
 MAX_ACAD_PROOF_BYTES = 5 * 1024 * 1024   # 5 MB
 MAX_REPORT_BYTES = 10 * 1024 * 1024      # 10 MB
+MAX_PHOTO_BYTES = 2 * 1024 * 1024        # 2 MB
+PHOTO_MAX_DIM = 400
+Image.MAX_IMAGE_PIXELS = 25_000_000
 MIN_PASSWORD_LEN = 8
 MAX_PASSWORD_LEN = 128
 
 app.config["MAX_CONTENT_LENGTH"] = MAX_REPORT_BYTES
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
+PHOTOS_FOLDER = os.path.join(UPLOAD_FOLDER, "photos")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(PHOTOS_FOLDER, exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
 ENVELOPE_ENC_PREFIX = b"RNSIT_ENC_ZLIB_V1\n"
 ENVELOPE_ZLIB_PREFIX = b"RNSIT_ZLIB_V1\n"
+ENVELOPE_PHOTO_ENC_PREFIX = b"RNSIT_PHOTO_ENC_V1\n"
 
 _raw_file_key = (os.getenv("FILE_ENCRYPTION_KEY") or "").strip()
 _FILE_FERNET = None
@@ -317,6 +330,177 @@ def _decode_file_bytes(stored_bytes):
     if stored_bytes.startswith(ENVELOPE_ZLIB_PREFIX):
         return zlib.decompress(stored_bytes[len(ENVELOPE_ZLIB_PREFIX):])
     return stored_bytes
+
+
+def _format_photo_timestamp(val):
+    """Format a DATETIME value as a canonical ISO-8601 UTC string."""
+    if not val:
+        return None
+    if isinstance(val, datetime):
+        dt = val if val.tzinfo else val.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    if isinstance(val, date):
+        return val.isoformat()
+    return str(val)
+
+
+def _attach_photo_meta(row, kind="student"):
+    """Expose safe photo metadata and strip internal Photo_Path storage keys."""
+    if not row:
+        return row
+    photo_path = row.pop("Photo_Path", None)
+    raw_updated = row.pop("Photo_Updated_At", None)
+    has_photo = bool(photo_path)
+    ts_str = _format_photo_timestamp(raw_updated) if has_photo else None
+    entity_id = row.get("Student_ID") if kind == "student" else row.get("Faculty_ID")
+    prefix = "students" if kind == "student" else "admins"
+    version_q = f"?v={quote(ts_str, safe='')}" if ts_str else ""
+    row["has_photo"] = has_photo
+    row["photo_updated_at"] = ts_str
+    row["photo_url"] = f"/{prefix}/{entity_id}/photo{version_q}" if (has_photo and entity_id) else None
+    return row
+
+
+def _validate_and_normalize_photo(file_storage):
+    """Validate JPG/PNG/WebP magic bytes, block decompression bombs, normalize to <=400x400 WebP.
+
+    Returns (webp_bytes, error_message, http_status).
+    """
+    filename = secure_filename(file_storage.filename or "")
+    if not _allowed_file(filename, ALLOWED_PHOTO_EXTENSIONS):
+        return (None, "Profile photo must be a JPG, PNG, or WebP image", 400)
+
+    raw_bytes = file_storage.read(MAX_PHOTO_BYTES + 1)
+    if not raw_bytes:
+        return (None, "Uploaded photo is empty", 400)
+    if len(raw_bytes) > MAX_PHOTO_BYTES:
+        return (None, "Photo size exceeds 2 MB limit", 413)
+
+    is_jpeg = raw_bytes.startswith(b"\xff\xd8\xff")
+    is_png = raw_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+    is_webp = len(raw_bytes) >= 12 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP"
+    if not (is_jpeg or is_png or is_webp):
+        return (None, "Uploaded file is not a valid JPG, PNG, or WebP image", 400)
+
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            if img.format not in ("JPEG", "PNG", "WEBP"):
+                return (None, "Unsupported image format. Use JPG, PNG, or WebP", 400)
+            img.load()
+            img = ImageOps.exif_transpose(img)
+            if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+                clean = img.convert("RGBA")
+            else:
+                clean = img.convert("RGB")
+            side = max(1, min(clean.width, clean.height, PHOTO_MAX_DIM))
+            fitted = ImageOps.fit(clean, (side, side), method=Image.Resampling.LANCZOS)
+            out_buf = io.BytesIO()
+            fitted.save(out_buf, format="WEBP", quality=82, method=4)
+            return (out_buf.getvalue(), None, 200)
+    except Image.DecompressionBombError:
+        return (None, "Image dimensions exceed safe processing limits", 400)
+    except (UnidentifiedImageError, OSError, ValueError):
+        return (None, "Uploaded image appears corrupted or unreadable", 400)
+
+
+def _encode_photo_bytes(raw_bytes):
+    """Fernet-encrypt normalized WebP bytes when FILE_ENCRYPTION_KEY is configured."""
+    if _FILE_FERNET is not None:
+        return ENVELOPE_PHOTO_ENC_PREFIX + _FILE_FERNET.encrypt(raw_bytes)
+    return raw_bytes
+
+
+def _decode_photo_bytes(stored_bytes):
+    """Transparently decrypt Fernet-encrypted photo bytes; pass through unencrypted WebP."""
+    if not stored_bytes:
+        return b""
+    if stored_bytes.startswith(ENVELOPE_PHOTO_ENC_PREFIX):
+        if _FILE_FERNET is None:
+            raise RuntimeError("FILE_ENCRYPTION_KEY is required to decrypt this stored photo")
+        token = stored_bytes[len(ENVELOPE_PHOTO_ENC_PREFIX):]
+        try:
+            return _FILE_FERNET.decrypt(token)
+        except InvalidToken as exc:
+            raise RuntimeError("Failed to decrypt stored photo (invalid encryption key or corrupted data)") from exc
+    return stored_bytes
+
+
+def _store_photo_file(webp_bytes, stored_name):
+    """Store normalized photo bytes in MongoDB GridFS (or exclusive local uploads/photos/ fallback)."""
+    encoded = _encode_photo_bytes(webp_bytes)
+    if is_mongo_connected():
+        file_id = save_file_to_mongo(
+            io.BytesIO(encoded),
+            stored_name,
+            content_type="application/octet-stream",
+        )
+        return f"mongodb://{file_id}"
+    base, ext = os.path.splitext(stored_name)
+    local_name = stored_name
+    for attempt in range(25):
+        local_path = os.path.join(PHOTOS_FOLDER, local_name)
+        try:
+            with open(local_path, "xb") as f:
+                f.write(encoded)
+            return os.path.join("uploads", "photos", local_name)
+        except FileExistsError:
+            local_name = f"{base}_{uuid.uuid4().hex[:8]}_{attempt}{ext}"
+    raise RuntimeError("Could not allocate a unique filename for profile photo")
+
+
+def _delete_stored_file(file_path):
+    """Best-effort deletion of a replaced or removed GridFS/local file without raising."""
+    if not file_path:
+        return
+    try:
+        if file_path.startswith("mongodb://"):
+            file_id = file_path.replace("mongodb://", "", 1)
+            delete_file_from_mongo(file_id)
+            return
+        file_abspath = os.path.abspath(os.path.join(os.path.dirname(os.path.dirname(__file__)), file_path))
+        uploads_abs = os.path.abspath(app.config["UPLOAD_FOLDER"])
+        if os.path.commonpath([uploads_abs, file_abspath]) == uploads_abs and os.path.exists(file_abspath):
+            os.remove(file_abspath)
+    except Exception as exc:
+        app.logger.warning("Best-effort cleanup failed for stored file %s: %s", file_path, exc)
+
+
+def _send_stored_image(file_path, updated_at=None, etag_seed=None):
+    """Read, decrypt if needed, and serve a normalized profile image with safe headers."""
+    if not file_path:
+        return api_response(success=False, error={"message": "Profile photo not found"}, status=404)
+
+    if file_path.startswith("mongodb://"):
+        file_id = file_path.replace("mongodb://", "", 1)
+        try:
+            grid_out = get_file_from_mongo(file_id)
+            raw_stored = grid_out.read()
+        except Exception:
+            return api_response(success=False, error={"message": "Profile photo not found"}, status=404)
+    else:
+        file_abspath = os.path.abspath(os.path.join(os.path.dirname(os.path.dirname(__file__)), file_path))
+        uploads_abs = os.path.abspath(app.config["UPLOAD_FOLDER"])
+        if os.path.commonpath([uploads_abs, file_abspath]) != uploads_abs or not os.path.exists(file_abspath):
+            return api_response(success=False, error={"message": "Profile photo not found"}, status=404)
+        with open(file_abspath, "rb") as f:
+            raw_stored = f.read()
+
+    decoded = _decode_photo_bytes(raw_stored)
+    etag_input = f"{etag_seed or ''}:{updated_at or ''}:{len(decoded)}:{file_path}".encode("utf-8")
+    etag = f'"{hashlib.sha256(etag_input).hexdigest()[:24]}"'
+    headers = {
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-cache",
+        "ETag": etag,
+    }
+
+    inm = request.headers.get("If-None-Match", "")
+    if inm:
+        tokens = [t.strip().removeprefix("W/") for t in inm.split(",")]
+        if "*" in tokens or etag in tokens:
+            return Response(status=304, headers=headers)
+
+    return Response(decoded, mimetype="image/webp", headers=headers)
 
 
 def _branch_scope_clause(column_sql, requested_branch=None):
@@ -654,8 +838,9 @@ def login_student():
             cursor.execute(
                 """
                 SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
-                       GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
-                       CGPA, Active_Backlogs, Highest_Offer_Tier, Password
+                       GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Photo_Path,
+                       Photo_Updated_At, Parsed_Skills, CGPA, Active_Backlogs,
+                       Highest_Offer_Tier, Password
                 FROM STUDENT
                 WHERE LOWER(Email) = %s
                 """,
@@ -666,8 +851,9 @@ def login_student():
             cursor.execute(
                 """
                 SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
-                       GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
-                       CGPA, Active_Backlogs, Highest_Offer_Tier, Password
+                       GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Photo_Path,
+                       Photo_Updated_At, Parsed_Skills, CGPA, Active_Backlogs,
+                       Highest_Offer_Tier, Password
                 FROM STUDENT
                 WHERE UPPER(USN) = %s
                 """,
@@ -683,6 +869,7 @@ def login_student():
             return api_response(success=False, error={"message": "Invalid password"}, status=401)
 
         student.pop("Password", None)
+        _attach_photo_meta(student, kind="student")
         token = create_token(role="student", user_id=student["Student_ID"], email=student["Email"], usn=student.get("USN"))
         return api_response(success=True, data={"student": student, "token": token}, message="Login successful")
     except Exception as e:
@@ -744,6 +931,7 @@ def login_faculty():
         faculty["Assigned_Branches"] = ",".join(assigned_branches)
         faculty["assigned_branches"] = assigned_branches
         faculty["Is_Active"] = bool(faculty.get("Is_Active", 1))
+        _attach_photo_meta(faculty, kind="admin")
 
         token = create_token(
             role="admin",
@@ -764,7 +952,8 @@ def list_admins():
     try:
         cursor.execute(
             """
-            SELECT Faculty_ID, Name, Dept, Email, Admin_Role, Assigned_Branches, Is_Active
+            SELECT Faculty_ID, Name, Dept, Email, Admin_Role, Assigned_Branches, Is_Active,
+                   Photo_Path, Photo_Updated_At
             FROM FACULTY
             ORDER BY FIELD(Admin_Role, 'SUPER_ADMIN', 'COORDINATOR'), Faculty_ID ASC
             """
@@ -777,6 +966,7 @@ def list_admins():
                 if r.get("Admin_Role") == "SUPER_ADMIN"
                 else parse_assigned_branches(r.get("Assigned_Branches") or r.get("Dept"))
             )
+            _attach_photo_meta(r, kind="admin")
         return api_response(success=True, data=rows)
     except Exception as e:
         return _internal_error_response(e)
@@ -1013,7 +1203,11 @@ def get_auth_token():
             admin_role="SUPER_ADMIN",
             assigned_branches=["ALL"],
         )
-        return api_response(success=True, data={"token": token}, message="Token issued")
+        return api_response(
+            success=True,
+            data={"token": token, "has_photo": False, "photo_updated_at": None},
+            message="Token issued",
+        )
     except Exception as e:
         return _internal_error_response(e)
 
@@ -1110,15 +1304,19 @@ def get_students():
         cursor.execute(
             f"""
             SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
-                   GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
-                   CGPA, Active_Backlogs, Highest_Offer_Tier, Updated_At
+                   GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Photo_Path,
+                   Photo_Updated_At, Parsed_Skills, CGPA, Active_Backlogs, Highest_Offer_Tier,
+                   Updated_At
             FROM STUDENT
             {where_clause}
             ORDER BY Student_ID ASC
             """,
             tuple(params),
         )
-        return api_response(success=True, data=cursor.fetchall())
+        rows = cursor.fetchall()
+        for r in rows:
+            _attach_photo_meta(r, kind="student")
+        return api_response(success=True, data=rows)
     except Exception as e:
         return _internal_error_response(e)
 
@@ -1132,8 +1330,9 @@ def get_student_profile(student_id):
         cursor.execute(
             """
             SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
-                   GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
-                   CGPA, Active_Backlogs, Highest_Offer_Tier, Updated_At
+                   GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Photo_Path,
+                   Photo_Updated_At, Parsed_Skills, CGPA, Active_Backlogs, Highest_Offer_Tier,
+                   Updated_At
             FROM STUDENT
             WHERE Student_ID = %s
             """,
@@ -1142,7 +1341,227 @@ def get_student_profile(student_id):
         student = cursor.fetchone()
         if not student:
             return api_response(success=False, error={"message": "Student not found"}, status=404)
+        _attach_photo_meta(student, kind="student")
         return api_response(success=True, data=student)
+    except Exception as e:
+        return _internal_error_response(e)
+
+
+@app.route("/admin/students/<int:student_id>/summary", methods=["GET"])
+@admin_required
+def get_admin_student_summary(student_id):
+    """Return a single batched placement intelligence summary for a student."""
+    try:
+        cursor.execute(
+            """
+            SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
+                   Skills, Parsed_Skills, CGPA, Active_Backlogs, Highest_Offer_Tier,
+                   Photo_Path, Photo_Updated_At
+            FROM STUDENT
+            WHERE Student_ID = %s
+            """,
+            (student_id,),
+        )
+        student = cursor.fetchone()
+        if not student:
+            return api_response(success=False, error={"message": "Student not found"}, status=404)
+
+        if not can_access_branch(student.get("Dept")):
+            return api_response(
+                success=False,
+                error={"message": f"Forbidden: branch '{student.get('Dept')}' is outside your assigned branches"},
+                status=403,
+            )
+
+        # Resume verification snapshot (1 query)
+        cursor.execute(
+            """
+            SELECT
+                COUNT(*) AS resume_count,
+                COALESCE(SUM(CASE WHEN Verification_Status = 'Verified' THEN 1 ELSE 0 END), 0) AS verified_resumes,
+                COALESCE(SUM(CASE WHEN Verification_Status = 'Pending' THEN 1 ELSE 0 END), 0) AS pending_resumes
+            FROM STUDENT_RESUME
+            WHERE Student_ID = %s
+            """,
+            (student_id,),
+        )
+        res_stats = cursor.fetchone() or {}
+        merged_skills = _combined_student_skills(student)
+        student_payload = {
+            "Student_ID": student["Student_ID"],
+            "Name": student["Name"],
+            "USN": student.get("USN"),
+            "Email": student.get("Email"),
+            "Dept": student.get("Dept"),
+            "Batch_Year": student.get("Batch_Year"),
+            "Semester": student.get("Semester"),
+            "CGPA": student.get("CGPA"),
+            "Active_Backlogs": int(student.get("Active_Backlogs") or 0),
+            "Highest_Offer_Tier": student.get("Highest_Offer_Tier") or "None",
+            "Skills": merged_skills,
+            "resume_count": int(res_stats.get("resume_count") or 0),
+            "verified_resumes": int(res_stats.get("verified_resumes") or 0),
+            "pending_resumes": int(res_stats.get("pending_resumes") or 0),
+            "has_verified_resume": int(res_stats.get("verified_resumes") or 0) > 0,
+            "Photo_Path": student.get("Photo_Path"),
+            "Photo_Updated_At": student.get("Photo_Updated_At"),
+        }
+        _attach_photo_meta(student_payload, kind="student")
+
+        # On-campus applications (1 batched query)
+        cursor.execute(
+            """
+            SELECT
+                a.App_ID AS Application_ID,
+                a.Internship_ID,
+                c.Company_Name,
+                i.Role,
+                i.Job_Type AS Drive_Type,
+                i.Placement_Tier,
+                i.Package_LPA,
+                i.Stipend,
+                a.Status,
+                a.Resume_Match_Score AS Match_Score,
+                a.Apply_Date AS Applied_At,
+                a.Reviewed_At,
+                f.Name AS Reviewed_By_Name,
+                a.Notes
+            FROM APPLICATION a
+            JOIN INTERNSHIP i ON a.Internship_ID = i.Internship_ID
+            JOIN COMPANY c ON i.Company_ID = c.Company_ID
+            LEFT JOIN FACULTY f ON a.Reviewed_By = f.Faculty_ID
+            WHERE a.Student_ID = %s
+            ORDER BY a.Apply_Date DESC, a.App_ID DESC
+            """,
+            (student_id,),
+        )
+        applications = cursor.fetchall()
+        applied_drive_ids = {int(a["Internship_ID"]) for a in applications if a.get("Internship_ID") is not None}
+
+        # Interview call-ups (1 batched query)
+        cursor.execute(
+            """
+            SELECT
+                sl.Slot_ID,
+                sl.Internship_ID,
+                c.Company_Name,
+                i.Role,
+                sl.Round_Type AS Round_Name,
+                DATE(sl.Start_Time) AS Date,
+                sl.Start_Time,
+                sl.End_Time,
+                sl.Panel_Name,
+                sl.Location_Or_Link,
+                a.Status AS Application_Status,
+                sl.Created_At
+            FROM INTERVIEW_SLOT sl
+            JOIN INTERNSHIP i ON sl.Internship_ID = i.Internship_ID
+            JOIN COMPANY c ON i.Company_ID = c.Company_ID
+            LEFT JOIN APPLICATION a ON sl.App_ID = a.App_ID
+            WHERE sl.Student_ID = %s
+            ORDER BY sl.Start_Time DESC, sl.Slot_ID DESC
+            """,
+            (student_id,),
+        )
+        interviews = cursor.fetchall()
+
+        # Direct / off-campus offers (1 batched query)
+        cursor.execute(
+            """
+            SELECT
+                o.Offer_ID,
+                o.Company_Name,
+                o.Role,
+                o.Offer_Type,
+                o.Package_LPA,
+                o.Stipend_Monthly,
+                o.Placement_Tier,
+                o.Status,
+                o.Admin_Remarks,
+                o.Reviewed_At,
+                f.Name AS Reviewed_By_Name,
+                o.Created_At
+            FROM DIRECT_OFFER o
+            LEFT JOIN FACULTY f ON o.Reviewed_By = f.Faculty_ID
+            WHERE o.Student_ID = %s
+            ORDER BY o.Created_At DESC, o.Offer_ID DESC
+            """,
+            (student_id,),
+        )
+        direct_offers = cursor.fetchall()
+
+        # Open eligible drives (1 batched query)
+        cursor.execute(
+            """
+            SELECT
+                i.Internship_ID,
+                c.Company_Name,
+                i.Role,
+                i.Job_Type AS Drive_Type,
+                i.Placement_Tier,
+                i.Package_LPA,
+                i.Stipend,
+                i.Deadline,
+                i.Status AS Drive_Status
+            FROM DRIVE_ELIGIBILITY e
+            JOIN INTERNSHIP i ON e.Internship_ID = i.Internship_ID
+            JOIN COMPANY c ON i.Company_ID = c.Company_ID
+            WHERE e.Student_ID = %s
+              AND e.Is_Eligible = 1
+              AND i.Status = 'Open'
+            ORDER BY (i.Deadline IS NULL) ASC, i.Deadline ASC, i.Internship_ID DESC
+            """,
+            (student_id,),
+        )
+        eligible_drives = cursor.fetchall()
+        for d in eligible_drives:
+            d["Has_Applied"] = int(d["Internship_ID"]) in applied_drive_ids
+
+        # Aggregate KPI counts accurately
+        now_dt = datetime.now()
+        shortlisted_count = sum(1 for a in applications if a.get("Status") == "Interview")
+        selected_on_campus = sum(1 for a in applications if a.get("Status") == "Selected")
+        applications_rejected = sum(1 for a in applications if a.get("Status") == "Rejected")
+        direct_offers_approved = sum(1 for o in direct_offers if o.get("Status") == "Approved")
+        direct_offers_rejected = sum(1 for o in direct_offers if o.get("Status") == "Rejected")
+        direct_offers_pending = sum(1 for o in direct_offers if o.get("Status") == "Pending")
+
+        upcoming_interviews = 0
+        for sl in interviews:
+            st = sl.get("Start_Time")
+            app_st = sl.get("Application_Status")
+            if isinstance(st, datetime) and st >= now_dt and app_st not in ("Selected", "Rejected"):
+                upcoming_interviews += 1
+
+        eligible_unapplied = sum(1 for d in eligible_drives if not d["Has_Applied"])
+
+        counts = {
+            "applied": len(applications),
+            "shortlisted": shortlisted_count,
+            "selected": selected_on_campus + direct_offers_approved,
+            "selected_on_campus": selected_on_campus,
+            "direct_offers_approved": direct_offers_approved,
+            "rejected": applications_rejected + direct_offers_rejected,
+            "applications_rejected": applications_rejected,
+            "direct_offers_rejected": direct_offers_rejected,
+            "direct_offers_pending": direct_offers_pending,
+            "interview_callups": len(interviews),
+            "upcoming_interviews": upcoming_interviews,
+            "eligible_drives": len(eligible_drives),
+            "eligible_unapplied": eligible_unapplied,
+        }
+
+        return api_response(
+            success=True,
+            data={
+                "student": student_payload,
+                "counts": counts,
+                "applications": applications,
+                "interviews": interviews,
+                "direct_offers": direct_offers,
+                "eligible_drives": eligible_drives,
+            },
+        )
     except Exception as e:
         return _internal_error_response(e)
 
@@ -1212,19 +1631,308 @@ def update_student_profile(student_id):
         cursor.execute(
             """
             SELECT Student_ID, USN, Name, Dept, Semester, Batch_Year, Email, Phone,
-                   GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Parsed_Skills,
-                   CGPA, Active_Backlogs, Highest_Offer_Tier, Updated_At
+                   GitHub_URL, LinkedIn_URL, Bio, Skills, Resume_File_Path, Photo_Path,
+                   Photo_Updated_At, Parsed_Skills, CGPA, Active_Backlogs, Highest_Offer_Tier,
+                   Updated_At
             FROM STUDENT WHERE Student_ID = %s
             """,
             (student_id,),
         )
+        updated_student = cursor.fetchone()
+        _attach_photo_meta(updated_student, kind="student")
         return api_response(
             success=True,
             message="Profile updated successfully",
-            data={"student": cursor.fetchone()},
+            data={"student": updated_student},
         )
     except Exception as e:
         db.rollback()
+        return _internal_error_response(e)
+
+
+# ================================================================
+# PROFILE PHOTO UPLOAD, SERVING & REMOVAL (STUDENTS & ADMINS)
+# ================================================================
+@app.route("/student/photo", methods=["POST"])
+@student_required
+def upload_student_photo():
+    """Upload or replace the authenticated student's own profile photo."""
+    new_path = None
+    try:
+        payload = getattr(request, "jwt_payload", {}) or {}
+        student_id = payload.get("user_id")
+        if not student_id:
+            return api_response(success=False, error={"message": "Student session invalid"}, status=401)
+
+        file_storage = request.files.get("photo") or request.files.get("file")
+        if not file_storage or not file_storage.filename:
+            return api_response(success=False, error={"message": "Please select an image file to upload"}, status=400)
+
+        webp_bytes, err_msg, err_status = _validate_and_normalize_photo(file_storage)
+        if err_msg:
+            return api_response(success=False, error={"message": err_msg}, status=err_status)
+
+        stored_name = f"student_{int(student_id)}_{uuid.uuid4().hex}.webp"
+        new_path = _store_photo_file(webp_bytes, stored_name)
+        now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+
+        cursor.execute(
+            "SELECT Photo_Path FROM STUDENT WHERE Student_ID = %s FOR UPDATE",
+            (student_id,),
+        )
+        row = cursor.fetchone()
+        if not row:
+            db.rollback()
+            _delete_stored_file(new_path)
+            return api_response(success=False, error={"message": "Student not found"}, status=404)
+        old_path = row.get("Photo_Path")
+
+        cursor.execute(
+            "UPDATE STUDENT SET Photo_Path = %s, Photo_Updated_At = %s WHERE Student_ID = %s",
+            (new_path, now_utc, student_id),
+        )
+        cursor.execute(
+            "SELECT Photo_Updated_At FROM STUDENT WHERE Student_ID = %s",
+            (student_id,),
+        )
+        persisted = cursor.fetchone() or {}
+        ts_str = _format_photo_timestamp(persisted.get("Photo_Updated_At") or now_utc)
+        db.commit()
+
+        # Best-effort cleanup strictly after DB commit succeeds
+        if old_path and old_path != new_path:
+            _delete_stored_file(old_path)
+
+        return api_response(
+            success=True,
+            message="Profile photo updated",
+            data={
+                "has_photo": True,
+                "photo_updated_at": ts_str,
+                "photo_url": f"/students/{int(student_id)}/photo?v={quote(ts_str, safe='')}",
+            },
+        )
+    except Exception as e:
+        db.rollback()
+        if new_path:
+            _delete_stored_file(new_path)
+        return _internal_error_response(e)
+
+
+@app.route("/student/photo", methods=["DELETE"])
+@student_required
+def delete_student_photo():
+    """Remove the authenticated student's own profile photo."""
+    try:
+        payload = getattr(request, "jwt_payload", {}) or {}
+        student_id = payload.get("user_id")
+        if not student_id:
+            return api_response(success=False, error={"message": "Student session invalid"}, status=401)
+
+        cursor.execute(
+            "SELECT Photo_Path FROM STUDENT WHERE Student_ID = %s FOR UPDATE",
+            (student_id,),
+        )
+        row = cursor.fetchone()
+        if not row:
+            db.rollback()
+            return api_response(success=False, error={"message": "Student not found"}, status=404)
+        old_path = row.get("Photo_Path")
+
+        cursor.execute(
+            "UPDATE STUDENT SET Photo_Path = NULL, Photo_Updated_At = NULL WHERE Student_ID = %s",
+            (student_id,),
+        )
+        db.commit()
+
+        if old_path:
+            _delete_stored_file(old_path)
+
+        return api_response(
+            success=True,
+            message="Profile photo removed",
+            data={"has_photo": False, "photo_updated_at": None, "photo_url": None},
+        )
+    except Exception as e:
+        db.rollback()
+        return _internal_error_response(e)
+
+
+@app.route("/students/<int:student_id>/photo", methods=["GET"])
+@jwt_required()
+def get_student_photo(student_id):
+    """Serve a student profile photo to the owner, SUPER_ADMIN, or in-scope COORDINATOR."""
+    try:
+        payload = getattr(request, "jwt_payload", {}) or {}
+        role = payload.get("role")
+        uid = payload.get("user_id")
+
+        # Prevent student accounts from probing other student IDs
+        if role == "student":
+            if uid is None or int(uid) != int(student_id):
+                return api_response(success=False, error={"message": "Forbidden"}, status=403)
+        elif role != "admin":
+            return api_response(success=False, error={"message": "Forbidden"}, status=403)
+
+        cursor.execute(
+            "SELECT Student_ID, Dept, Photo_Path, Photo_Updated_At FROM STUDENT WHERE Student_ID = %s",
+            (student_id,),
+        )
+        row = cursor.fetchone()
+        if not row:
+            return api_response(success=False, error={"message": "Student not found"}, status=404)
+
+        if role == "admin" and not _can_access_student(student_id):
+            return api_response(success=False, error={"message": "Forbidden"}, status=403)
+
+        photo_path = row.get("Photo_Path")
+        if not photo_path:
+            return api_response(success=False, error={"message": "Profile photo not found"}, status=404)
+
+        return _send_stored_image(
+            photo_path,
+            updated_at=_format_photo_timestamp(row.get("Photo_Updated_At")),
+            etag_seed=f"student-{student_id}",
+        )
+    except Exception as e:
+        return _internal_error_response(e)
+
+
+@app.route("/admin/photo", methods=["POST"])
+@admin_required
+def upload_admin_photo():
+    """Upload or replace the authenticated admin's own profile photo."""
+    new_path = None
+    try:
+        payload = getattr(request, "jwt_payload", {}) or {}
+        faculty_id = payload.get("user_id")
+        if not faculty_id:
+            return api_response(
+                success=False,
+                error={"message": "Profile photo is not available for env-admin session"},
+                status=400,
+            )
+
+        file_storage = request.files.get("photo") or request.files.get("file")
+        if not file_storage or not file_storage.filename:
+            return api_response(success=False, error={"message": "Please select an image file to upload"}, status=400)
+
+        webp_bytes, err_msg, err_status = _validate_and_normalize_photo(file_storage)
+        if err_msg:
+            return api_response(success=False, error={"message": err_msg}, status=err_status)
+
+        stored_name = f"faculty_{int(faculty_id)}_{uuid.uuid4().hex}.webp"
+        new_path = _store_photo_file(webp_bytes, stored_name)
+        now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+
+        cursor.execute(
+            "SELECT Photo_Path FROM FACULTY WHERE Faculty_ID = %s FOR UPDATE",
+            (faculty_id,),
+        )
+        row = cursor.fetchone()
+        if not row:
+            db.rollback()
+            _delete_stored_file(new_path)
+            return api_response(success=False, error={"message": "Admin account not found"}, status=404)
+        old_path = row.get("Photo_Path")
+
+        cursor.execute(
+            "UPDATE FACULTY SET Photo_Path = %s, Photo_Updated_At = %s WHERE Faculty_ID = %s",
+            (new_path, now_utc, faculty_id),
+        )
+        cursor.execute(
+            "SELECT Photo_Updated_At FROM FACULTY WHERE Faculty_ID = %s",
+            (faculty_id,),
+        )
+        persisted = cursor.fetchone() or {}
+        ts_str = _format_photo_timestamp(persisted.get("Photo_Updated_At") or now_utc)
+        db.commit()
+
+        if old_path and old_path != new_path:
+            _delete_stored_file(old_path)
+
+        return api_response(
+            success=True,
+            message="Profile photo updated",
+            data={
+                "has_photo": True,
+                "photo_updated_at": ts_str,
+                "photo_url": f"/admins/{int(faculty_id)}/photo?v={quote(ts_str, safe='')}",
+            },
+        )
+    except Exception as e:
+        db.rollback()
+        if new_path:
+            _delete_stored_file(new_path)
+        return _internal_error_response(e)
+
+
+@app.route("/admin/photo", methods=["DELETE"])
+@admin_required
+def delete_admin_photo():
+    """Remove the authenticated admin's own profile photo."""
+    try:
+        payload = getattr(request, "jwt_payload", {}) or {}
+        faculty_id = payload.get("user_id")
+        if not faculty_id:
+            return api_response(
+                success=False,
+                error={"message": "Profile photo is not available for env-admin session"},
+                status=400,
+            )
+
+        cursor.execute(
+            "SELECT Photo_Path FROM FACULTY WHERE Faculty_ID = %s FOR UPDATE",
+            (faculty_id,),
+        )
+        row = cursor.fetchone()
+        if not row:
+            db.rollback()
+            return api_response(success=False, error={"message": "Admin account not found"}, status=404)
+        old_path = row.get("Photo_Path")
+
+        cursor.execute(
+            "UPDATE FACULTY SET Photo_Path = NULL, Photo_Updated_At = NULL WHERE Faculty_ID = %s",
+            (faculty_id,),
+        )
+        db.commit()
+
+        if old_path:
+            _delete_stored_file(old_path)
+
+        return api_response(
+            success=True,
+            message="Profile photo removed",
+            data={"has_photo": False, "photo_updated_at": None, "photo_url": None},
+        )
+    except Exception as e:
+        db.rollback()
+        return _internal_error_response(e)
+
+
+@app.route("/admins/<int:faculty_id>/photo", methods=["GET"])
+@jwt_required()
+def get_admin_photo(faculty_id):
+    """Serve an admin profile photo to authenticated admins (or the owner)."""
+    try:
+        payload = getattr(request, "jwt_payload", {}) or {}
+        if payload.get("role") != "admin":
+            return api_response(success=False, error={"message": "Forbidden"}, status=403)
+
+        cursor.execute(
+            "SELECT Faculty_ID, Photo_Path, Photo_Updated_At FROM FACULTY WHERE Faculty_ID = %s",
+            (faculty_id,),
+        )
+        row = cursor.fetchone()
+        if not row or not row.get("Photo_Path"):
+            return api_response(success=False, error={"message": "Profile photo not found"}, status=404)
+
+        return _send_stored_image(
+            row.get("Photo_Path"),
+            updated_at=_format_photo_timestamp(row.get("Photo_Updated_At")),
+            etag_seed=f"admin-{faculty_id}",
+        )
+    except Exception as e:
         return _internal_error_response(e)
 
 

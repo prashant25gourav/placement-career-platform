@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronRight,
   Clock,
   GraduationCap,
   Layers,
@@ -13,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import Layout from "../../components/Layout";
+import StudentSummaryModal from "../../components/StudentSummaryModal";
+import UserAvatar from "../../components/UserAvatar";
 import { CardSkeleton } from "../../components/TableSkeleton";
 import api from "../../api";
 import {
@@ -21,16 +24,6 @@ import {
   isPlacedTier,
   isPremierTier,
 } from "../../constants/branches";
-
-function getInitials(name) {
-  if (!name) return "ST";
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0].toUpperCase())
-    .join("");
-}
 
 function parseSkills(raw) {
   if (!raw) return [];
@@ -85,6 +78,7 @@ export default function StudentDirectory() {
   const [error, setError] = useState("");
   const [sortBy, setSortBy] = useState("cgpa_desc"); // cgpa_desc | cgpa_asc | usn_asc | name_asc
   const [filters, setFilters] = useState(() => ({ ...CLEAN_FILTERS, tier: initialTier }));
+  const [selectedStudent, setSelectedStudent] = useState(null);
 
   const reqIdRef = useRef(0);
 
@@ -407,13 +401,28 @@ export default function StudentDirectory() {
             return (
               <article
                 key={s.Student_ID}
-                className="bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-[var(--border-strong)] rounded-[20px] px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors"
+                role="button"
+                tabIndex={0}
+                onClick={() => setSelectedStudent(s)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedStudent(s);
+                  }
+                }}
+                aria-label={`View placement summary for ${s.Name}`}
+                className="group cursor-pointer bg-[var(--bg-surface)] border border-[var(--border-default)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]/40 rounded-[20px] px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-terracotta)]"
               >
                 {/* Left Block */}
                 <div className="flex items-start gap-4 min-w-0 flex-1">
-                  <div className="w-11 h-11 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] font-serif-display text-[16px] font-medium text-[var(--text-primary)] flex items-center justify-center shrink-0">
-                    {getInitials(s.Name)}
-                  </div>
+                  <UserAvatar
+                    kind="student"
+                    id={s.Student_ID}
+                    name={s.Name}
+                    hasPhoto={Boolean(s.has_photo)}
+                    photoVersion={s.photo_updated_at || ""}
+                    size="row"
+                  />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -466,36 +475,50 @@ export default function StudentDirectory() {
                   </div>
                 </div>
 
-                {/* Right Block: Skills Preview */}
-                <div className="flex flex-wrap lg:justify-end items-center gap-1.5 lg:max-w-[340px] shrink-0">
-                  {visibleSkills.length > 0 ? (
-                    <>
-                      {visibleSkills.map((skill, idx) => (
-                        <span
-                          key={`${skill}-${idx}`}
-                          className="px-2.5 py-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] text-[var(--text-secondary)]"
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                      {overflowCount > 0 && (
-                        <span
-                          className="px-2 py-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-strong)] font-mono-data text-[12.5px] text-[var(--text-muted)]"
-                          title={skills.slice(5).join(", ")}
-                        >
-                          +{overflowCount}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-[13.5px] text-[var(--text-muted)]">No skills listed</span>
-                  )}
+                {/* Right Block: Skills Preview + Hover Cue */}
+                <div className="flex items-center justify-between lg:justify-end gap-3 lg:max-w-[380px] shrink-0">
+                  <div className="flex flex-wrap lg:justify-end items-center gap-1.5 min-w-0">
+                    {visibleSkills.length > 0 ? (
+                      <>
+                        {visibleSkills.map((skill, idx) => (
+                          <span
+                            key={`${skill}-${idx}`}
+                            className="px-2.5 py-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[13.5px] text-[var(--text-secondary)]"
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                        {overflowCount > 0 && (
+                          <span
+                            className="px-2 py-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-strong)] font-mono-data text-[12.5px] text-[var(--text-muted)]"
+                            title={skills.slice(5).join(", ")}
+                          >
+                            +{overflowCount}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-[13.5px] text-[var(--text-muted)]">No skills listed</span>
+                    )}
+                  </div>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="w-4 h-4 shrink-0 text-[var(--text-muted)] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)] transition-all"
+                    strokeWidth={1.75}
+                  />
                 </div>
               </article>
             );
           })
         )}
       </div>
+
+      <StudentSummaryModal
+        open={Boolean(selectedStudent)}
+        studentId={selectedStudent ? selectedStudent.Student_ID : null}
+        previewStudent={selectedStudent}
+        onClose={() => setSelectedStudent(null)}
+      />
     </Layout>
   );
 }

@@ -1,15 +1,59 @@
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
+).replace(/\/+$/, "");
 
 const DEFAULT_GET_CACHE_TTL_MS = 30_000;
 const _getCache = new Map(); // cacheKey -> { data, expiresAt }
 const _inFlightGets = new Map(); // cacheKey -> Promise
 let _cacheGeneration = 0;
 
+// Dedicated photo blob cache (never mixed with JSON GET cache)
+const _photoBlobCache = new Map(); // key -> objectUrl
+const _photoInFlight = new Map(); // key -> Promise<string>
+let _photoGeneration = 0;
+
+export function getPhotoCacheGeneration() {
+  return _photoGeneration;
+}
+
+export function clearPhotoCache() {
+  _photoGeneration += 1;
+  for (const url of _photoBlobCache.values()) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // ignore revoke errors
+    }
+  }
+  _photoBlobCache.clear();
+  _photoInFlight.clear();
+  window.dispatchEvent(
+    new CustomEvent("rnsit:photo-cache-cleared", {
+      detail: { generation: _photoGeneration },
+    })
+  );
+}
+
 export function clearApiCache() {
   _cacheGeneration += 1;
   _getCache.clear();
   _inFlightGets.clear();
+}
+
+export function updateStoredUser(role, patch) {
+  const key = role === "admin" ? "faculty" : "student";
+  let current;
+  try {
+    current = JSON.parse(localStorage.getItem(key) || "null");
+  } catch {
+    current = null;
+  }
+  const next = { ...(current || {}), ...(patch || {}) };
+  localStorage.setItem(key, JSON.stringify(next));
+  window.dispatchEvent(
+    new CustomEvent("rnsit:user-updated", { detail: { role, data: next } })
+  );
+  return next;
 }
 
 function invalidateCachePath(targetPath) {
@@ -68,6 +112,7 @@ export function getStoredUser() {
 
 export function clearSession() {
   clearApiCache();
+  clearPhotoCache();
   localStorage.removeItem("token");
   localStorage.removeItem("role");
   localStorage.removeItem("student");
@@ -271,6 +316,93 @@ export const adminAuth = (password) =>
 export const changePassword = (payload) =>
   apiFetch("/auth/change-password", { method: "POST", body: JSON.stringify(payload) }, { skipAuthRedirect: true });
 
+// --- Profile Photos (Binary Blob Cache, separate from JSON GET cache) ---
+export async function fetchPhotoBlobUrl(kind, id, version = "") {
+  if (!id || (kind !== "student" && kind !== "admin")) {
+    throw new Error("Invalid photo target");
+  }
+  const token = getStoredToken();
+  const verStr = version ? String(version) : "";
+  const cacheKey = `${token || "anon"}::${kind}::${id}::${verStr}`;
+  const cachedUrl = _photoBlobCache.get(cacheKey);
+  if (cachedUrl) {
+    return cachedUrl;
+  }
+  const existing = _photoInFlight.get(cacheKey);
+  if (existing) {
+    return existing;
+  }
+
+  const startGen = _photoGeneration;
+  const basePath = kind === "admin" ? `/admins/${id}/photo` : `/students/${id}/photo`;
+  const path = verStr ? `${basePath}?v=${encodeURIComponent(verStr)}` : basePath;
+
+  const exec = (async () => {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (res.status === 401) {
+      if (token && token === getStoredToken()) {
+        clearSession();
+        if (window.location.pathname !== "/") {
+          window.location.href = "/";
+        }
+      }
+      throw new Error("Session expired. Please sign in again.");
+    }
+    if (!res.ok) {
+      const err = new Error(`Photo fetch failed (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    if (startGen !== _photoGeneration) {
+      URL.revokeObjectURL(objUrl);
+      throw new Error("Photo cache cleared during fetch");
+    }
+    _photoBlobCache.set(cacheKey, objUrl);
+    return objUrl;
+  })();
+
+  _photoInFlight.set(cacheKey, exec);
+  try {
+    return await exec;
+  } finally {
+    if (_photoInFlight.get(cacheKey) === exec) {
+      _photoInFlight.delete(cacheKey);
+    }
+  }
+}
+
+export async function uploadStudentPhoto(file) {
+  const fd = new FormData();
+  fd.append("photo", file);
+  const res = await apiFetch("/student/photo", { method: "POST", body: fd });
+  clearPhotoCache();
+  return res;
+}
+
+export async function deleteStudentPhoto() {
+  const res = await apiFetch("/student/photo", { method: "DELETE" });
+  clearPhotoCache();
+  return res;
+}
+
+export async function uploadAdminPhoto(file) {
+  const fd = new FormData();
+  fd.append("photo", file);
+  const res = await apiFetch("/admin/photo", { method: "POST", body: fd });
+  clearPhotoCache();
+  return res;
+}
+
+export async function deleteAdminPhoto() {
+  const res = await apiFetch("/admin/photo", { method: "DELETE" });
+  clearPhotoCache();
+  return res;
+}
+
 // --- Student Profile, Readiness & Academic Verification ---
 export const getStudentProfile = (studentId) =>
   apiFetch(`/students/${studentId}`);
@@ -415,6 +547,9 @@ export const getStudents = (params = {}) => {
   return apiFetch(`/students${qs ? `?${qs}` : ""}`);
 };
 
+export const getStudentSummary = (studentId, opts = {}) =>
+  apiFetch(`/admin/students/${studentId}/summary`, {}, opts);
+
 // Companies
 export const getCompanies = () => apiFetch("/companies");
 export const addCompany = (payload) =>
@@ -465,9 +600,16 @@ export const downloadReportFile = (reportId, filename = `report_${reportId}.pdf`
 export default {
   API_BASE_URL,
   clearApiCache,
+  clearPhotoCache,
+  updateStoredUser,
   getStoredToken,
   getStoredUser,
   clearSession,
+  fetchPhotoBlobUrl,
+  uploadStudentPhoto,
+  deleteStudentPhoto,
+  uploadAdminPhoto,
+  deleteAdminPhoto,
   registerStudent,
   loginStudent,
   registerFaculty,
@@ -517,6 +659,7 @@ export default {
   adminReviewResume,
   adminReviewOffer,
   getStudents,
+  getStudentSummary,
   getCompanies,
   addCompany,
   deleteCompany,

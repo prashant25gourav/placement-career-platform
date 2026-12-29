@@ -25,6 +25,8 @@ CREATE TABLE STUDENT (
     Bio TEXT NULL,
     Skills TEXT,
     Resume_File_Path VARCHAR(255) NULL,
+    Photo_Path VARCHAR(255) NULL,
+    Photo_Updated_At DATETIME(6) NULL,
     Parsed_Skills TEXT NULL,
     CGPA DECIMAL(4,2),
     Active_Backlogs INT NOT NULL DEFAULT 0,
@@ -55,7 +57,9 @@ CREATE TABLE FACULTY (
     Password VARCHAR(255),
     Admin_Role ENUM('SUPER_ADMIN', 'COORDINATOR') NOT NULL DEFAULT 'COORDINATOR',
     Assigned_Branches VARCHAR(255) NULL COMMENT 'Comma-separated branches e.g. CSE,CY, or ALL for SUPER_ADMIN',
-    Is_Active BOOLEAN NOT NULL DEFAULT TRUE
+    Is_Active BOOLEAN NOT NULL DEFAULT TRUE,
+    Photo_Path VARCHAR(255) NULL,
+    Photo_Updated_At DATETIME(6) NULL
 );
 
 -- 4. INTERNSHIP: recruitment drives & job/internship postings

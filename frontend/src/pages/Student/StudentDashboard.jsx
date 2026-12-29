@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import Layout from "../../components/Layout";
 import TableSkeleton from "../../components/TableSkeleton";
-import api, { getStoredUser } from "../../api";
+import UserAvatar from "../../components/UserAvatar";
+import api, { getStoredUser, updateStoredUser } from "../../api";
 import { formatTierLabel } from "../../constants/branches";
 
 function tierBadgeClass(tier) {
@@ -145,7 +146,7 @@ export default function StudentDashboard() {
       ]);
       if (profRes.data) {
         setStudent(profRes.data);
-        localStorage.setItem("student", JSON.stringify(profRes.data));
+        updateStoredUser("student", profRes.data);
       }
       setReadiness(readyRes.data || null);
       setEligList(eligRes.data || []);
@@ -476,12 +477,23 @@ export default function StudentDashboard() {
           {/* Student Profile & Academic Record Tile */}
           <section className="bento-profile p-6 border border-[var(--border-strong)] rounded-[20px]">
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="font-serif-display text-[26px] font-medium leading-[1.15] text-[var(--text-primary)] truncate">
-                  {student ? student.Name : "Student Record"}
-                </h2>
-                <div className="font-mono-data text-[14.5px] text-[var(--text-muted)] mt-1">
-                  {student && student.USN ? student.USN : "USN Pending"}
+              <div className="flex items-center gap-3.5 min-w-0">
+                <UserAvatar
+                  kind="student"
+                  id={student && student.Student_ID}
+                  name={student && student.Name}
+                  hasPhoto={Boolean(student && student.has_photo)}
+                  photoVersion={(student && student.photo_updated_at) || ""}
+                  size="md"
+                  className="border-[var(--border-strong)]"
+                />
+                <div className="min-w-0">
+                  <h2 className="font-serif-display text-[26px] font-medium leading-[1.15] text-[var(--text-primary)] truncate">
+                    {student ? student.Name : "Student Record"}
+                  </h2>
+                  <div className="font-mono-data text-[14.5px] text-[var(--text-muted)] mt-1">
+                    {student && student.USN ? student.USN : "USN Pending"}
+                  </div>
                 </div>
               </div>
               <span

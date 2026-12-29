@@ -10,9 +10,9 @@ A full-stack placement management and workflow automation platform built for the
 
 | Service | URL |
 | :--- | :--- |
-| **Frontend Portal (React + Vite)** | *`<TBD - Vercel / Azure Container Apps URL>`* |
-| **Backend REST API (Flask + Gunicorn)** | *`<TBD - Render / Azure Container Apps URL>`* |
-| **Demo Video (2-3 min walkthrough)** | *`<TBD - Drive / YouTube Unlisted URL>`* |
+| **Frontend Portal (React + Vite)** | *`<TBD - Azure Container Apps HTTPS URL>`* |
+| **Backend REST API (Flask + Gunicorn)** | *`<TBD - Azure Container Apps HTTPS URL>`* |
+| **Deployment Guide** | [DEPLOYMENT.md](DEPLOYMENT.md) (GHCR + Microsoft Azure for Students) |
 
 ---
 
@@ -20,7 +20,7 @@ A full-stack placement management and workflow automation platform built for the
 
 > *Add fresh screenshots of the live RNSIT platform into `docs/diagrams/` after deployment.*
 
-- `docs/diagrams/login.png`: Institutional Sign-In & Evaluation Demo Accounts
+- `docs/diagrams/login.png`: Institutional Sign-In & Student Registration
 - `docs/diagrams/student-dashboard.png`: Student Overview, Readiness Score & Interview Slots
 - `docs/diagrams/student-jobs-hub.png`: 3-Tab Jobs Hub, Eligibility Reasons & Skill Match Ring
 - `docs/diagrams/student-resume-vault.png`: Multi-Resume Vault, Verification & Outdated Snapshots
@@ -54,11 +54,11 @@ MySQL 8.0 (`placement_platform`)     MongoDB Atlas (`placement_platform`)
 | Layer | Technology | Why It Fits |
 | :--- | :--- | :--- |
 | **Frontend** | React 19, Vite, Tailwind CSS 4, Recharts, Lucide React | Fast build/HMR cycle, route-level code splitting, dual Warm Editorial Dark/Light theme, global toast feedback, and interactive charts for branch placements, hiring volume, funnels, and skill gaps. |
-| **Backend** | Python 3.11+, Flask, Gunicorn, PyJWT, Werkzeug, Cryptography | Lightweight REST API with modular automation services (`backend/services/`), pooled MySQL connections (`MySQLConnectionPool` + thread-local `in_transaction` guards), Two-Tier Admin JWT RBAC, PBKDF2 password hashing, and PDF compression/encryption at rest. |
+| **Backend** | Python 3.11+, Flask, Gunicorn, PyJWT, Werkzeug, Cryptography, Pillow | Lightweight REST API with modular automation services (`backend/services/`), pooled MySQL connections (`MySQLConnectionPool` + optional TLS + thread-local `in_transaction` guards), Two-Tier Admin JWT RBAC, PBKDF2 password hashing, PDF compression/encryption at rest, and safe WebP profile photo normalization. |
 | **Relational DB** | MySQL 8.0 (`placement_platform`) | Enforces ACID integrity across students, drives, verified resumes, verification requests, direct offers, eligibility snapshots, applications, and interview schedules via FKs, `CHECK` constraints, `UNIQUE` keys, `FOR UPDATE` locking reads, views, and triggers. |
-| **Document / File Store** | MongoDB Atlas + GridFS (`placement_platform`) | Stores schema-flexible immutable automation and override audit events powering the Admin Live Audit Feed plus durable compressed/encrypted PDF uploads with automatic local `uploads/` fallback. |
+| **Document / File Store** | MongoDB Atlas + GridFS (`placement_platform`) | Stores schema-flexible immutable automation and override audit events powering the Admin Live Audit Feed plus durable compressed/encrypted PDF uploads and profile photos with automatic local `uploads/` fallback. |
 | **Document Automation** | `pypdf`, `reportlab` | 100% deterministic, zero-external-API PDF integrity verification, skill extraction, standardized RNSIT resume generation, and formatted landscape PDF analytics exports. |
-| **Deployment** | Docker, Nginx Alpine, Gunicorn | Reproducible multi-stage container builds bound to `0.0.0.0:${PORT:-5000}` for Render, Railway, or Azure Container Apps. |
+| **Deployment** | GHCR, Docker, Nginx Alpine, Gunicorn, Azure Container Apps | Automated GitHub Actions builds pushed to GHCR and deployed to Azure Container Apps (scale-to-zero friendly for Azure for Students). |
 
 ---
 
@@ -92,24 +92,21 @@ MySQL 8.0 (`placement_platform`)     MongoDB Atlas (`placement_platform`)
   - Strict size limits: **`5 MB`** for resumes, academic proofs, and offer proofs; **`10 MB`** for internship reports (`413` on overflow).
   - Off-campus offer proofs are stored and served (`Content-Disposition`) with standardized safe filenames: `<USN>_<SanitizedCompany>_OfferProof_<YYYYMMDD>.pdf`.
   - Uploaded PDFs are compressed with `zlib.compress(data, level=6)` and encrypted with `cryptography.fernet.Fernet` when `FILE_ENCRYPTION_KEY` is configured (graceful zlib-only fallback with startup warning in local dev if unset; transparent decrypt/decompress/passthrough on download for legacy raw PDFs).
+  - Profile photos (`JPG`/`JPEG`/`PNG`/`WebP`, strict `2 MB` cap) are magic-byte checked, normalized via `Pillow>=10.0.1` (decompression-bomb guard, EXIF stripped, center-cropped to `<= 400x400` WebP), stored in GridFS (or `uploads/photos/` fallback), optionally Fernet-encrypted at rest, and served only through authenticated endpoints with `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-cache`, and `ETag` revalidation.
   - Passwords enforce **`8-128` characters** on registration, admin provisioning, and password changes. Emails are normalized lowercase and USNs uppercase.
   - Authenticated report downloads (`GET /reports/<id>/download`) enforce `@jwt_required()` and branch/ownership checks.
   - `AUTH_SECRET` fails fast on startup if missing, placeholder, or `< 32` chars whenever running outside dev mode (`FLASK_DEBUG=False`). Unexpected `500` errors log the full traceback server-side and return a generic safe message (`"Internal server error. Please try again."`).
 
 ---
 
-## Evaluation Demo Credentials
+## Initial Seeding & Local Development
 
-After running `database/sample_data.sql` (all four seeded `FACULTY` rows share `admin123`):
+Production builds ship with no demo quick-login shortcuts or hardcoded UI passwords. To populate synthetic sample data for local development or evaluation:
 
-| Role | Email | Password | Branch Scope / Notes |
-| :--- | :--- | :--- | :--- |
-| **Student** | `rahul.sharma@rnsit.ac.in` | `password123` | `1RN22CS001`, CSE, `8.50` CGPA, `0` backlogs, Unplaced (1 Verified + 1 Pending resume) |
-| **Student (Tier Demo)** | `ananya.singh@rnsit.ac.in` | `password123` | `1RN22CY002`, CY, `8.90` CGPA, holds approved **Tier 3 (Entry Offer)** |
-| **Super Admin** | `ramesh.kumar@rnsit.ac.in` | `admin123` | `SUPER_ADMIN`, `ALL` branches, override & coordinator provisioning access |
-| **Coordinator** | `kavitha.rao@rnsit.ac.in` | `admin123` | `COORDINATOR`, assigned branches: `CY,CSE` |
-| **Coordinator** | `srinivas.murthy@rnsit.ac.in` | `admin123` | `COORDINATOR`, assigned branches: `ECE,EEE` |
-| **Coordinator** | `meena.iyer@rnsit.ac.in` | `admin123` | `COORDINATOR`, assigned branches: `AIML,DS` |
+1. Apply `database/schema.sql` (fresh DB) or run migrations `database/migrations/001_option3_upgrade.sql`, `database/002_verification_and_intelligence.sql`, `database/003_rbac_and_tier_standardization.sql`, and `database/004_profile_photos.sql` in sequence when upgrading an existing database.
+2. Run `database/sample_data.sql` to insert synthetic RNSIT students, recruiters, recruitment drives (`Internship`, `TIER_3`, `TIER_2`, `TIER_1`), resumes, applications, academic verification requests, direct offers, notifications, and Two-Tier faculty admin accounts (`SUPER_ADMIN` and branch-scoped `COORDINATOR` rows).
+3. Run `python database/generate_seed_pdfs.py` to generate valid 1-page local placeholder PDFs matching the `uploads/seed_*.pdf` paths in `sample_data.sql`.
+4. For production deployments, supply `ADMIN_PASSWORD`, `AUTH_SECRET`, and `FILE_ENCRYPTION_KEY` via secure environment secrets and rotate any seeded account passwords immediately after initial setup.
 
 ---
 
@@ -120,14 +117,15 @@ Copy `.env.example` to `.env` for local runs and configure these variables in pr
 | Variable | Scope | Notes |
 | :--- | :--- | :--- |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Backend | MySQL 8.0 connection (`DB_NAME=placement_platform`). |
-| `DB_POOL_SIZE` | Backend | Per-worker `MySQLConnectionPool` size (default `16`). With Gunicorn (`workers * DB_POOL_SIZE`), size down to `4-8` on free-tier MySQL hosts with low connection caps. |
-| `MONGO_URI`, `MONGO_DB_NAME`, `MONGO_ACTIVITY_COLLECTION` | Backend | MongoDB Atlas URI for immutable audit logs and GridFS PDF storage (degrades gracefully if offline). |
+| `DB_SSL_MODE`, `DB_SSL_CA` | Backend | Optional MySQL TLS mode (`DISABLED`, `REQUIRED`, `VERIFY_CA`, `VERIFY_IDENTITY`) and CA bundle path for Azure Database for MySQL Flexible Server. |
+| `DB_POOL_SIZE` | Backend | Per-worker `MySQLConnectionPool` size (default `16`). Use `4-5` per Gunicorn worker on low-connection cloud MySQL tiers. |
+| `MONGO_URI`, `MONGO_DB_NAME`, `MONGO_ACTIVITY_COLLECTION` | Backend | MongoDB Atlas URI for immutable audit logs and GridFS file storage (degrades gracefully if offline). |
 | `AUTH_SECRET` | Backend | JWT signing secret (**32+ random chars required when `FLASK_DEBUG=False`**; server fails fast if unset or weak). |
 | `ADMIN_PASSWORD` | Backend | Optional fallback password for `POST /auth/token`. |
 | `CORS_ORIGINS` | Backend | Comma-separated allowed frontend origins (exact deployed HTTPS origin in production). |
-| `FILE_ENCRYPTION_KEY` | Backend | Optional Fernet key for encrypting compressed PDFs at rest (`python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`). Falls back to zlib-only compression with startup warning when unset. |
+| `FILE_ENCRYPTION_KEY` | Backend | Optional Fernet key for encrypting compressed PDFs and profile photos at rest (`python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`). |
 | `FLASK_DEBUG` | Backend | `False` in production (`True` only for local dev). |
-| `VITE_API_BASE_URL` | Frontend | Build-time HTTPS base URL of the deployed Flask API. |
+| `VITE_API_BASE_URL` | Frontend | Build-time HTTPS base URL of the deployed Flask API (injected via Docker `--build-arg` or GitHub Actions variable). |
 
 ---
 
@@ -157,7 +155,7 @@ python database/azure_setup_db.py
 python database/generate_seed_pdfs.py
 ```
 
-*(If upgrading an older database manually instead of running `azure_setup_db.py`, run the migrations in order: `database/migrations/001_option3_upgrade.sql`, `database/002_verification_and_intelligence.sql`, and `database/003_rbac_and_tier_standardization.sql`.)*
+*(If upgrading an older database manually instead of running `azure_setup_db.py`, run the migrations in order: `database/migrations/001_option3_upgrade.sql`, `database/002_verification_and_intelligence.sql`, `database/003_rbac_and_tier_standardization.sql`, and `database/004_profile_photos.sql`.)*
 
 ### 3. Run Backend (Terminal 1)
 ```powershell
@@ -190,14 +188,16 @@ Covers: (1) Auth, password length & case normalization, (2) Two-Tier Admin RBAC 
 
 ---
 
-## Production Docker Deployment (Render / Railway / Azure Container Apps)
+## Production Docker Deployment (GHCR + Azure Container Apps)
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the complete GitHub Actions (`.github/workflows/publish-ghcr.yml`), Azure Database for MySQL Flexible Server, MongoDB Atlas, and Azure Container Apps walkthrough.
 
 ### Backend Container
 ```bash
 docker build -t placement-platform-backend:latest .
 docker run -p 5000:5000 \
   -e DB_HOST=<mysql-host> -e DB_USER=<user> -e DB_PASSWORD=<pass> -e DB_NAME=placement_platform \
-  -e DB_POOL_SIZE=6 \
+  -e DB_SSL_MODE=REQUIRED -e DB_POOL_SIZE=4 \
   -e MONGO_URI=<mongodb-atlas-uri> -e MONGO_DB_NAME=placement_platform \
   -e AUTH_SECRET=<32-plus-char-random-secret> -e ADMIN_PASSWORD=<admin-pass> \
   -e FILE_ENCRYPTION_KEY=<fernet-key> \
@@ -221,13 +221,15 @@ docker run -p 8080:80 placement-platform-frontend:latest
 
 ```text
 placement-career-platform/
+|-- .github/workflows/
+|   +-- publish-ghcr.yml              # CI verify + GHCR build/push for backend & frontend
 |-- backend/
-|   |-- app.py                        # Flask REST API, CORS, PDF compression/encryption, RBAC
+|   |-- app.py                        # Flask REST API, CORS, PDF/photo validation, RBAC
 |   |-- auth.py                       # Fail-fast AUTH_SECRET, JWT & Two-Tier RBAC decorators
-|   |-- db_config.py                  # Pooled MySQL connector with thread-local tx guards
+|   |-- db_config.py                  # Pooled MySQL connector with optional TLS & tx guards
 |   |-- mongo_config.py               # MongoDB Atlas immutable audit logger & GridFS helpers
 |   |-- scripts/
-|   |   +-- rbac_and_tier_e2e.py      # Full E2E, RBAC, concurrency, storage & override suite
+|   |   +-- rbac_and_tier_e2e.py      # Full E2E, RBAC, concurrency, photo & override suite
 |   +-- services/
 |       |-- eligibility.py            # 4-gate eligibility & Tier 1/2/3 upgrade policy
 |       |-- duplicate_check.py        # Strict USN / Email / Drive duplicate guard
@@ -238,11 +240,12 @@ placement-career-platform/
 |       +-- notifications.py          # MySQL notification helper
 |-- database/
 |   |-- schema.sql                    # Complete 12-table MySQL schema, view & triggers
-|   |-- sample_data.sql               # RNSIT seed dataset (students + Two-Tier admin accounts)
+|   |-- sample_data.sql               # RNSIT synthetic seed dataset
 |   |-- azure_setup_db.py             # Quote-aware automated schema & seed loader
 |   |-- generate_seed_pdfs.py         # Idempotent placeholder PDF generator for seed data
 |   |-- 002_verification_and_intelligence.sql
 |   |-- 003_rbac_and_tier_standardization.sql
+|   |-- 004_profile_photos.sql
 |   |-- reset_db.sql
 |   +-- migrations/
 |       +-- 001_option3_upgrade.sql
@@ -250,21 +253,24 @@ placement-career-platform/
 |   |-- diagrams/                     # Ready for live deployment screenshots
 |   +-- planning/                     # Master spec, architecture, plan & UI system
 |-- frontend/
-|   |-- public/favicon.svg            # Custom RNSIT serif R monogram favicon
+|   |-- public/
+|   |   |-- campus-hero.webp          # Optimized sign-in campus photo
+|   |   +-- favicon.svg               # Custom RNSIT serif R monogram favicon
 |   |-- src/
-|   |   |-- api.js                    # Env-driven API client, GET cache/dedupe & JWT blob download
+|   |   |-- api.js                    # Env-driven API client, GET/photo blob caches & downloads
 |   |   |-- constants/branches.js     # Canonical branches & Tier 1/2/3 labels
 |   |   |-- context/                  # ThemeContext (Dark/Light) & ToastContext
-|   |   |-- components/               # Layout (top pill navbar), Modal, ConfirmModal, ToastContainer
+|   |   |-- components/               # Layout, UserAvatar, AdminProfileModal, StudentSummaryModal, Modal, ConfirmModal
 |   |   +-- pages/
 |   |       |-- Common/Login.jsx
 |   |       |-- Student/              # Dashboard, JobsHub, ResumeVault, Profile, UploadReport
 |   |       +-- Admin/                # Analytics, Drives, Applications, Verifications, Interviews, etc.
 |   |-- Dockerfile                    # Multi-stage Node 20 -> Nginx Alpine build
-|   |-- nginx.conf                    # SPA fallback & security headers
-|   +-- .env.production               # VITE_API_BASE_URL production placeholder
+|   |-- nginx.conf                    # SPA fallback, /healthz probe & security headers
+|   +-- .env.production               # Build-time VITE_API_BASE_URL guidance
 |-- Dockerfile                        # Production Python 3.11 Slim + Gunicorn image
-|-- requirements.txt                  # Python dependencies (including cryptography, gunicorn)
+|-- DEPLOYMENT.md                     # GHCR + Microsoft Azure for Students deployment guide
+|-- requirements.txt                  # Python dependencies (cryptography, Pillow>=10.0.1, gunicorn)
 +-- .env.example                      # Environment variable template
 ```
 

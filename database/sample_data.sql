@@ -1,8 +1,8 @@
 -- =========================================================
 -- Seed Data for RNSIT Placement & Career Intelligence Platform
--- Demo credentials:
---   Students: e.g. rahul.sharma@rnsit.ac.in / password123
---   Faculty/Admin: e.g. ramesh.kumar@rnsit.ac.in / admin123
+-- Loads synthetic students, recruiters, drives, resumes,
+-- applications, reports, verification requests, offers,
+-- notifications, and Two-Tier faculty admin accounts.
 -- =========================================================
 
 USE placement_platform;
@@ -239,7 +239,7 @@ VALUES
 INSERT INTO NOTIFICATION (Target_Student_ID, Target_Branch, Category, Title, Message, Is_Read)
 VALUES
 (NULL, NULL, 'Drive', 'Tier 1 Drive Open: Google', 'Google Software Engineer (₹18.50 LPA) is open for CSE, CY, and AIML. Ensure a verified resume is uploaded before applying.', FALSE),
-(NULL, 'CSE', 'Broadcast', 'Pre-Placement Briefing — CSE Batch', 'Placement orientation for Batch 2026 CSE students will be held on Friday at 10:00 AM in the Auditorium.', FALSE),
+(NULL, 'CSE', 'Broadcast', 'Pre-Placement Briefing - CSE Batch', 'Placement orientation for Batch 2026 CSE students will be held on Friday at 10:00 AM in the Auditorium.', FALSE),
 (1, NULL, 'Verification', 'Academic Request Submitted', 'Your proposed CGPA update (8.50 to 8.85) is queued for TPO review.', FALSE),
-(2, NULL, 'Offer', 'Offer Approved: Tier 3 — Entry Offer', 'Your Tier 3 — Entry Offer from Infosys (₹4.50 LPA) is verified. You remain eligible for Tier 2 and Tier 1 drives.', TRUE),
+(2, NULL, 'Offer', 'Offer Approved: Tier 3 - Entry Offer', 'Your Tier 3 - Entry Offer from Infosys (₹4.50 LPA) is verified. You remain eligible for Tier 2 and Tier 1 drives.', TRUE),
 (4, NULL, 'Interview', 'Interview Slot Pending', 'You are shortlisted for Swiggy Backend Engineer. Check the Interview Schedule once slots are published.', FALSE);

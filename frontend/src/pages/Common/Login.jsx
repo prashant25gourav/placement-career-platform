@@ -34,21 +34,6 @@ export default function Login() {
   const [notice, setNotice] = useState("");
   const [heroError, setHeroError] = useState(false);
 
-  const fillDemo = (targetRole) => {
-    setError("");
-    setNotice("");
-    setMode("login");
-    if (targetRole === "student") {
-      setRole("student");
-      setIdentifier("rahul.sharma@rnsit.ac.in");
-      setPassword("password123");
-    } else {
-      setRole("admin");
-      setIdentifier("ramesh.kumar@rnsit.ac.in");
-      setPassword("admin123");
-    }
-  };
-
   const handleIdentifierChange = (val) => {
     if (role === "student" && !val.includes("@")) {
       setIdentifier(val.toUpperCase());
@@ -159,7 +144,7 @@ export default function Login() {
     "w-full h-[46px] px-3.5 bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-[12px] text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors focus:border-[var(--brand-terracotta)]";
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col lg:grid lg:grid-cols-[1fr_1fr]">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col lg:grid lg:grid-cols-[44%_56%]">
       {/* Left Open Editorial Column */}
       <div className="relative flex flex-col lg:min-h-0 px-6 py-7 sm:px-10 lg:px-14">
         <header className="mb-8 lg:mb-0 flex items-center justify-between gap-4">
@@ -545,37 +530,19 @@ export default function Login() {
                 )}
               </div>
             </div>
-
-            {/* Quiet pill-style demo quick-fill */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => fillDemo("student")}
-                className="px-4 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-              >
-                Demo Student
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo("admin")}
-                className="px-4 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[14.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-              >
-                Demo Admin
-              </button>
-            </div>
           </div>
         </div>
       </div>
 
       {/* Right Framed Campus Photo Panel */}
-      <div className="hidden lg:flex p-8 xl:p-12 items-stretch min-h-screen">
-        <div className="relative w-full h-full rounded-[20px] overflow-hidden bg-[var(--bg-surface)] border border-[var(--border-default)]">
+      <div className="hidden lg:flex p-8 xl:p-12 items-center justify-center min-h-screen">
+        <div className="relative w-full aspect-[4/3] max-h-[calc(100vh-4rem)] rounded-[20px] overflow-hidden bg-[var(--bg-surface)] border border-[var(--border-default)]">
           {!heroError && (
             <img
               src="/campus-hero.webp"
               alt="RNS Institute of Technology campus"
               onError={() => setHeroError(true)}
-              className="absolute inset-0 w-full h-full object-cover"
+              className="absolute inset-0 w-full h-full object-cover object-right"
             />
           )}
         </div>
@@ -589,7 +556,7 @@ export default function Login() {
               src="/campus-hero.webp"
               alt="RNS Institute of Technology campus"
               onError={() => setHeroError(true)}
-              className="absolute inset-0 w-full h-full object-cover"
+              className="absolute inset-0 w-full h-full object-cover object-right"
             />
           )}
         </div>

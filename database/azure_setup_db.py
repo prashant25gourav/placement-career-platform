@@ -42,11 +42,66 @@ def connect_server(host, user, password, port):
         "connection_timeout": 15,
         "use_pure": True,
     }
-    if host.strip() not in ("localhost", "127.0.0.1"):
+    ssl_mode = (os.getenv("DB_SSL_MODE") or "").strip().upper()
+    ssl_ca = (os.getenv("DB_SSL_CA") or "").strip()
+    is_remote = host.strip() not in ("localhost", "127.0.0.1")
+
+    if ssl_mode:
+        if ssl_mode == "DISABLED":
+            kwargs["ssl_disabled"] = True
+        elif ssl_mode == "REQUIRED":
+            kwargs["ssl_disabled"] = False
+            kwargs["ssl_verify_cert"] = False
+            kwargs["ssl_verify_identity"] = False
+        elif ssl_mode == "VERIFY_CA":
+            kwargs["ssl_disabled"] = False
+            kwargs["ssl_verify_cert"] = True
+            kwargs["ssl_verify_identity"] = False
+        elif ssl_mode == "VERIFY_IDENTITY":
+            kwargs["ssl_disabled"] = False
+            kwargs["ssl_verify_cert"] = True
+            kwargs["ssl_verify_identity"] = True
+        else:
+            raise ValueError(
+                f"Unsupported DB_SSL_MODE '{ssl_mode}'. Expected DISABLED, REQUIRED, VERIFY_CA, or VERIFY_IDENTITY."
+            )
+        if ssl_ca and ssl_mode != "DISABLED":
+            kwargs["ssl_ca"] = ssl_ca
+    elif is_remote:
         kwargs["ssl_disabled"] = False
-        kwargs["ssl_verify_cert"] = False
-        kwargs["ssl_verify_identity"] = False
-    return mysql.connector.connect(**kwargs)
+        if ssl_ca:
+            kwargs["ssl_ca"] = ssl_ca
+            kwargs["ssl_verify_cert"] = True
+            kwargs["ssl_verify_identity"] = True
+        else:
+            kwargs["ssl_verify_cert"] = False
+            kwargs["ssl_verify_identity"] = False
+
+    requires_tls = (
+        ssl_mode in ("REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY")
+        if ssl_mode
+        else is_remote
+    )
+    conn = mysql.connector.connect(**kwargs)
+    if requires_tls:
+        check_cur = None
+        try:
+            check_cur = conn.cursor(buffered=True)
+            check_cur.execute("SHOW SESSION STATUS LIKE 'Ssl_cipher'")
+            row = check_cur.fetchone()
+            cipher = row[1] if row and len(row) > 1 else ""
+        except Exception as exc:
+            conn.close()
+            raise RuntimeError(f"Failed to verify MySQL TLS session: {exc}") from exc
+        finally:
+            if check_cur is not None:
+                check_cur.close()
+        if not cipher:
+            conn.close()
+            raise RuntimeError(
+                "TLS encryption is required (DB_SSL_MODE=REQUIRED) but the MySQL server did not negotiate SSL."
+            )
+    return conn
 
 
 def _split_sql_statements(sql_text):

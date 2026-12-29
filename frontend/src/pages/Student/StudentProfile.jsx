@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Calendar,
@@ -12,22 +12,31 @@ import {
   Mail,
   MessageSquare,
   Save,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
 import Layout from "../../components/Layout";
 import Modal from "../../components/Modal";
-import api, { getStoredUser } from "../../api";
+import UserAvatar from "../../components/UserAvatar";
+import api, { getStoredUser, updateStoredUser } from "../../api";
 import { useToast } from "../../context/ToastContext";
 
-function getInitials(name) {
-  if (!name) return "ST";
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0].toUpperCase())
-    .join("");
+const ACCEPTED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const ACCEPTED_PHOTO_EXT_RE = /\.(jpe?g|png|webp)$/i;
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+
+function validateClientPhoto(file) {
+  if (!file) return "Select an image file to upload.";
+  const hasValidType = !file.type || ACCEPTED_PHOTO_TYPES.has(file.type.toLowerCase());
+  const hasValidExt = ACCEPTED_PHOTO_EXT_RE.test(file.name || "");
+  if (!hasValidType || !hasValidExt) {
+    return "Please choose a JPG, PNG, or WebP image.";
+  }
+  if (file.size > MAX_PHOTO_BYTES) {
+    return "Image exceeds the 2 MB limit.";
+  }
+  return null;
 }
 
 function formatDisplayDate(val) {
@@ -91,8 +100,19 @@ export default function StudentProfile() {
   const [pwFeedback, setPwFeedback] = useState(null);
   const [savingPw, setSavingPw] = useState(false);
 
+  const photoInputRef = useRef(null);
+  const photoMutationSeqRef = useRef(0);
+  const latestPhotoMetaRef = useRef({
+    has_photo: Boolean(cachedStudent && cachedStudent.has_photo),
+    photo_updated_at: (cachedStudent && cachedStudent.photo_updated_at) || null,
+    photo_url: (cachedStudent && cachedStudent.photo_url) || null,
+  });
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [removingPhoto, setRemovingPhoto] = useState(false);
+
   const loadAll = async () => {
     if (!studentId) return;
+    const startPhotoSeq = photoMutationSeqRef.current;
     setLoading(true);
     try {
       const [profRes, readyRes, reqRes] = await Promise.all([
@@ -102,8 +122,19 @@ export default function StudentProfile() {
       ]);
       const p = profRes.data;
       if (p) {
-        setStudent(p);
-        localStorage.setItem("student", JSON.stringify(p));
+        const mergedProfile =
+          photoMutationSeqRef.current !== startPhotoSeq
+            ? { ...p, ...latestPhotoMetaRef.current }
+            : p;
+        if (photoMutationSeqRef.current === startPhotoSeq) {
+          latestPhotoMetaRef.current = {
+            has_photo: Boolean(p.has_photo),
+            photo_updated_at: p.photo_updated_at || null,
+            photo_url: p.photo_url || null,
+          };
+        }
+        setStudent(mergedProfile);
+        updateStoredUser("student", mergedProfile);
         setProfileForm({
           bio: p.Bio || "",
           github_url: p.GitHub_URL || "",
@@ -184,6 +215,69 @@ export default function StudentProfile() {
       toast.error(err.message || "Failed to submit verification request.");
     } finally {
       setSubmittingAcad(false);
+    }
+  };
+
+  const handlePhotoFileChange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file || uploadingPhoto || removingPhoto) return;
+    setBanner(null);
+
+    const validationError = validateClientPhoto(file);
+    if (validationError) {
+      setBanner({ type: "error", message: validationError });
+      toast.error(validationError);
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const res = await api.uploadStudentPhoto(file);
+      const data = (res && res.data) || {};
+      const patch = {
+        has_photo: Boolean(data.has_photo),
+        photo_updated_at: data.photo_updated_at || null,
+        photo_url: data.photo_url || null,
+      };
+      photoMutationSeqRef.current += 1;
+      latestPhotoMetaRef.current = patch;
+      setStudent((prev) => (prev ? { ...prev, ...patch } : prev));
+      updateStoredUser("student", patch);
+      setBanner({ type: "success", message: "Profile photo updated." });
+      toast.success("Profile photo updated.");
+    } catch (err) {
+      const msg = err.message || "Failed to upload profile photo.";
+      setBanner({ type: "error", message: msg });
+      toast.error(msg);
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    if (uploadingPhoto || removingPhoto) return;
+    setBanner(null);
+    setRemovingPhoto(true);
+    try {
+      await api.deleteStudentPhoto();
+      const patch = {
+        has_photo: false,
+        photo_updated_at: null,
+        photo_url: null,
+      };
+      photoMutationSeqRef.current += 1;
+      latestPhotoMetaRef.current = patch;
+      setStudent((prev) => (prev ? { ...prev, ...patch } : prev));
+      updateStoredUser("student", patch);
+      setBanner({ type: "success", message: "Profile photo removed." });
+      toast.success("Profile photo removed.");
+    } catch (err) {
+      const msg = err.message || "Failed to remove profile photo.";
+      setBanner({ type: "error", message: msg });
+      toast.error(msg);
+    } finally {
+      setRemovingPhoto(false);
     }
   };
 
@@ -276,32 +370,78 @@ export default function StudentProfile() {
         </div>
       )}
 
-      {/* Refined Identity & Readiness Strip */}
+      {/* Refined Identity, Photo & Readiness Strip */}
       {student && (
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] px-6 py-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-12 h-12 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-primary)] font-serif-display font-medium text-[18px] flex items-center justify-center shrink-0">
-              {getInitials(student.Name)}
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="font-serif-display text-[24px] font-medium leading-[1.2] text-[var(--text-primary)]">
-                  {student.Name}
-                </h2>
-                <span className="font-mono-data text-[14px] px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-secondary)]">
-                  {student.USN || "USN Pending"}
-                </span>
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14.5px] text-[var(--text-secondary)]">
-                <span className="inline-flex items-center gap-1.5">
-                  <GraduationCap className="w-4 h-4 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
-                  <span>{student.Dept}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 min-w-0">
-                  <Mail className="w-4 h-4 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
-                  <span className="truncate" title={student.Email}>
-                    {student.Email}
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[20px] px-6 py-5 flex flex-wrap items-center justify-between gap-5">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-5 min-w-0">
+            <UserAvatar
+              kind="student"
+              id={student.Student_ID}
+              name={student.Name}
+              hasPhoto={Boolean(student.has_photo)}
+              photoVersion={student.photo_updated_at || ""}
+              size="lg"
+              className="border-[var(--border-strong)]"
+            />
+            <div className="min-w-0 space-y-2.5">
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="font-serif-display text-[24px] font-medium leading-[1.2] text-[var(--text-primary)]">
+                    {student.Name}
+                  </h2>
+                  <span className="font-mono-data text-[14px] px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-secondary)]">
+                    {student.USN || "USN Pending"}
                   </span>
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14.5px] text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <GraduationCap className="w-4 h-4 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                    <span>{student.Dept}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <Mail className="w-4 h-4 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} />
+                    <span className="truncate" title={student.Email}>
+                      {student.Email}
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  disabled={uploadingPhoto || removingPhoto}
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePhotoFileChange}
+                  className="sr-only"
+                />
+                <button
+                  type="button"
+                  disabled={uploadingPhoto || removingPhoto}
+                  onClick={() => photoInputRef.current && photoInputRef.current.click()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] hover:bg-[var(--bg-surface)] text-[13.5px] font-medium text-[var(--text-primary)] disabled:opacity-50 transition-colors"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[var(--text-secondary)]" strokeWidth={1.75} />
+                  {uploadingPhoto
+                    ? "Uploading..."
+                    : student.has_photo
+                    ? "Change Photo"
+                    : "Upload Photo"}
+                </button>
+                {student.has_photo && (
+                  <button
+                    type="button"
+                    disabled={uploadingPhoto || removingPhoto}
+                    onClick={handleRemovePhoto}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-default)] hover:border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--danger-text)] disabled:opacity-50 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    {removingPhoto ? "Removing..." : "Remove"}
+                  </button>
+                )}
+                <span className="text-[12.5px] text-[var(--text-muted)]">
+                  JPG, PNG, or WebP. Max 2 MB.
                 </span>
               </div>
             </div>
