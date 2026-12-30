@@ -32,8 +32,10 @@ wheels/
 frontend/
 node_modules/
 
-# Local database scripts and docs
-database/
+# Local database scripts and docs (keep only seed PDF generator + sample_data.sql)
+database/*
+!database/generate_seed_pdfs.py
+!database/sample_data.sql
 docs/
 *.md
 

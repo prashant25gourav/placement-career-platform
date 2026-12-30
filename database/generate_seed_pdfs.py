@@ -37,6 +37,8 @@ def _infer_doc_type(filename):
         return "Seed Academic Marksheet Proof"
     if "offer" in low:
         return "Seed Offer Letter Document"
+    if "report" in low:
+        return "Seed Internship Report Document"
     return "Seed Document"
 
 

@@ -38,16 +38,18 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copies the backend files into the working directory /app
 COPY backend/ /app/
 
-# Step 7: Create Uploads Directory & Set Permissions
-# The backend expects an 'uploads' directory at sibling or relative level
-RUN mkdir -p /app/uploads && \
-    mkdir -p /uploads
+# Step 7: Copy seed PDF generator inputs and generate placeholder PDFs in /uploads
+COPY database/generate_seed_pdfs.py database/sample_data.sql /database/
+RUN mkdir -p /app/uploads /uploads && \
+    python /database/generate_seed_pdfs.py
 
 # Step 8: Security - Non-Root User
 # Running containers as 'root' is a security anti-pattern in production.
-# We create a dedicated system user 'appuser' with limited privileges.
+# We create a dedicated system user 'appuser' with limited privileges and verify /uploads readability.
 RUN useradd --create-home appuser && \
-    chown -R appuser:appuser /app /uploads
+    chown -R appuser:appuser /app /uploads && \
+    chmod -R a+rX /uploads && \
+    su -s /bin/sh appuser -c 'test -n "$(ls -A /uploads/seed_*.pdf 2>/dev/null)" && for f in /uploads/seed_*.pdf; do test -r "$f" || exit 1; done'
 
 # Switch from root to non-root user
 USER appuser

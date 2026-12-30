@@ -204,12 +204,12 @@ VALUES
 -- =========================================================
 INSERT INTO REPORT (Student_ID, Faculty_ID, File_Path, Submission_Date)
 VALUES
-(1, 1, 'uploads/backend_report_rahul.pdf', '2026-05-20'),
-(2, 2, 'uploads/java_project_ananya.pdf', '2026-05-21'),
-(4, 1, 'uploads/flask_api_priya.pdf', '2026-05-22'),
-(6, 4, 'uploads/nlp_model_sneha.pdf', '2026-05-23'),
-(11, 1, 'uploads/fullstack_project_aditya.pdf', '2026-05-24'),
-(14, 1, 'uploads/react_flask_aarav.pdf', '2026-05-25');
+(1, 1, 'uploads/seed_report_rahul_backend.pdf', '2026-05-20'),
+(2, 2, 'uploads/seed_report_ananya_java.pdf', '2026-05-21'),
+(4, 1, 'uploads/seed_report_priya_flask.pdf', '2026-05-22'),
+(6, 4, 'uploads/seed_report_sneha_nlp.pdf', '2026-05-23'),
+(11, 1, 'uploads/seed_report_aditya_fullstack.pdf', '2026-05-24'),
+(14, 1, 'uploads/seed_report_aarav_react_flask.pdf', '2026-05-25');
 
 -- =========================================================
 -- SAMPLE ACADEMIC VERIFICATION REQUEST
