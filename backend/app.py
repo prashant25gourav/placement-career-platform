@@ -1186,32 +1186,6 @@ def update_admin(faculty_id):
         return _internal_error_response(e)
 
 
-@app.route("/auth/token", methods=["POST"])
-def get_auth_token():
-    try:
-        data = request.get_json() or {}
-        password = data.get("password")
-        admin_password = os.getenv("ADMIN_PASSWORD")
-        if not password or not admin_password:
-            return api_response(success=False, error={"message": "Invalid request or ADMIN_PASSWORD not configured"}, status=400)
-        if password != admin_password:
-            return api_response(success=False, error={"message": "Invalid credentials"}, status=401)
-        token = create_token(
-            role="admin",
-            user_id=0,
-            email="admin",
-            admin_role="SUPER_ADMIN",
-            assigned_branches=["ALL"],
-        )
-        return api_response(
-            success=True,
-            data={"token": token, "has_photo": False, "photo_updated_at": None},
-            message="Token issued",
-        )
-    except Exception as e:
-        return _internal_error_response(e)
-
-
 @app.route("/auth/change-password", methods=["POST"])
 @jwt_required()
 def change_password():

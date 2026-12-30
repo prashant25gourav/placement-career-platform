@@ -38,6 +38,12 @@ from mongo_config import activity_collection, delete_file_from_mongo  # noqa: E4
 from PIL import Image  # noqa: E402
 
 BASE = os.getenv("TEST_API_BASE_URL", "http://127.0.0.1:5000")
+SEED_ADMIN_PASSWORD = os.getenv("SEED_ADMIN_PASSWORD") or ""
+SEED_STUDENT_PASSWORD = os.getenv("SEED_STUDENT_PASSWORD") or ""
+if len(SEED_ADMIN_PASSWORD) < 12 or len(SEED_STUDENT_PASSWORD) < 12:
+    raise RuntimeError(
+        "SEED_ADMIN_PASSWORD and SEED_STUDENT_PASSWORD must both be set (12+ characters each) before running E2E tests."
+    )
 
 results = []
 created_student_ids = []
@@ -172,39 +178,39 @@ def run_suite():
     check("0. Health check connected", h.status_code == 200 and h.json()["data"]["db_status"] == "connected")
 
     # 1. Auth & Normalization
-    r_pub = requests.post(f"{BASE}/register-faculty", json={"name": "Bad", "email": "bad@rnsit.ac.in", "password": "password123"}, timeout=30)
+    r_pub = requests.post(f"{BASE}/register-faculty", json={"name": "Bad", "email": "bad@rnsit.ac.in", "password": SEED_STUDENT_PASSWORD}, timeout=30)
     check("1a. Public /register-faculty blocked (403)", r_pub.status_code == 403)
 
-    r_sa = login_admin("  RaMeSh.KuMaR@RNSIT.AC.IN  ", "admin123")
+    r_sa = login_admin("  RaMeSh.KuMaR@RNSIT.AC.IN  ", SEED_ADMIN_PASSWORD)
     check("1b. SUPER_ADMIN mixed-case email login succeeds", r_sa.status_code == 200 and r_sa.json()["data"]["faculty"]["Admin_Role"] == "SUPER_ADMIN")
     sa_token = r_sa.json()["data"]["token"]
     sa_hdr = {"Authorization": f"Bearer {sa_token}"}
 
     r_bad_domain = requests.post(f"{BASE}/register-student", json={
-        "usn": "1RN24CY099", "name": "Bad Domain", "email": "test@gmail.com", "branch": "CY", "password": "password123"
+        "usn": "1RN24CY099", "name": "Bad Domain", "email": "test@gmail.com", "branch": "CY", "password": SEED_STUDENT_PASSWORD
     }, timeout=30)
     check("1c. Non-rnsit.ac.in registration rejected (400)", r_bad_domain.status_code == 400)
 
     r_bad_usn = requests.post(f"{BASE}/register-student", json={
-        "usn": "INVALID123", "name": "Bad USN", "email": "bad.usn@rnsit.ac.in", "branch": "CY", "password": "password123"
+        "usn": "INVALID123", "name": "Bad USN", "email": "bad.usn@rnsit.ac.in", "branch": "CY", "password": SEED_STUDENT_PASSWORD
     }, timeout=30)
     check("1d. Invalid USN rejected (400)", r_bad_usn.status_code == 400)
 
     # Register two students: one CY (7.50, 0 BL) and one ECE (7.49, 0 BL) + one whitespace/lowercase USN
     r_st_cy = requests.post(f"{BASE}/register-student", json={
         "usn": f"  {cy_usn_lower}  ", "name": "  E2E CY Student  ", "email": f"  {cy_email.upper()} ",
-        "branch": "CY", "password": "password123", "cgpa": 7.50, "active_backlogs": 0
+        "branch": "CY", "password": SEED_STUDENT_PASSWORD, "cgpa": 7.50, "active_backlogs": 0
     }, timeout=30)
     check("1e. Student CY registered with lowercase USN & mixed-case email", r_st_cy.status_code == 201)
     st_cy_id = r_st_cy.json()["data"]["student_id"]
     created_student_ids.append(st_cy_id)
 
     r_dup_reg = requests.post(f"{BASE}/register-student", json={
-        "usn": cy_usn_upper, "name": "Dup", "email": f"dup.{suffix}@rnsit.ac.in", "branch": "CY", "password": "password123"
+        "usn": cy_usn_upper, "name": "Dup", "email": f"dup.{suffix}@rnsit.ac.in", "branch": "CY", "password": SEED_STUDENT_PASSWORD
     }, timeout=30)
     check("1g. Duplicate USN registration rejected", r_dup_reg.status_code in (400, 409))
 
-    r_st_cy_login = login_student(cy_usn_lower, "password123")
+    r_st_cy_login = login_student(cy_usn_lower, SEED_STUDENT_PASSWORD)
     check("1h. Student login via lowercase USN succeeds", r_st_cy_login.status_code == 200)
     stu_obj = r_st_cy_login.json()["data"]["student"]
     check("1f. USN normalized uppercase & email lowercase", stu_obj["USN"] == cy_usn_upper and stu_obj["Email"] == cy_email)
@@ -212,27 +218,27 @@ def run_suite():
 
     r_st_ece = requests.post(f"{BASE}/register-student", json={
         "usn": ece_usn_upper, "name": "E2E ECE Student", "email": ece_email,
-        "branch": "ECE", "password": "password123", "cgpa": 7.49, "active_backlogs": 0
+        "branch": "ECE", "password": SEED_STUDENT_PASSWORD, "cgpa": 7.49, "active_backlogs": 0
     }, timeout=30)
     check("1i. Student ECE registered (CGPA 7.49)", r_st_ece.status_code == 201)
     st_ece_id = r_st_ece.json()["data"]["student_id"]
     created_student_ids.append(st_ece_id)
-    st_ece_hdr = {"Authorization": f"Bearer {login_student(ece_email, 'password123').json()['data']['token']}"}
+    st_ece_hdr = {"Authorization": f"Bearer {login_student(ece_email, SEED_STUDENT_PASSWORD).json()['data']['token']}"}
 
     r_st_bl = requests.post(f"{BASE}/register-student", json={
         "usn": cs_usn_upper, "name": "E2E Backlog Student", "email": cs_email,
-        "branch": "CSE", "password": "password123", "cgpa": 8.50, "active_backlogs": 1
+        "branch": "CSE", "password": SEED_STUDENT_PASSWORD, "cgpa": 8.50, "active_backlogs": 1
     }, timeout=30)
     check("1j. Student CSE (1 backlog) registered", r_st_bl.status_code == 201)
     st_bl_id = r_st_bl.json()["data"]["student_id"]
     created_student_ids.append(st_bl_id)
-    st_bl_hdr = {"Authorization": f"Bearer {login_student(cs_usn_upper.lower(), 'password123').json()['data']['token']}"}
+    st_bl_hdr = {"Authorization": f"Bearer {login_student(cs_usn_upper.lower(), SEED_STUDENT_PASSWORD).json()['data']['token']}"}
 
     # 2. SUPER_ADMIN provisions COORDINATORs for CY,CSE
     coord_email = f"coord.e2e.{int(time.time())}@rnsit.ac.in"
     r_coord1 = requests.post(f"{BASE}/admin/admins", headers=sa_hdr, json={
         "name": "Coord Alpha", "email": coord_email, "department": "CY",
-        "admin_role": "COORDINATOR", "assigned_branches": ["CY", "CSE"], "password": "password123"
+        "admin_role": "COORDINATOR", "assigned_branches": ["CY", "CSE"], "password": SEED_STUDENT_PASSWORD
     }, timeout=30)
     check("2a. SUPER_ADMIN provisions CY,CSE Coordinator", r_coord1.status_code == 201)
     coord1_id = r_coord1.json()["data"]["Faculty_ID"]
@@ -241,20 +247,20 @@ def run_suite():
     coord2_email = f"coord2.e2e.{int(time.time())}@rnsit.ac.in"
     r_coord2 = requests.post(f"{BASE}/admin/admins", headers=sa_hdr, json={
         "name": "Coord Beta", "email": coord2_email, "department": "CSE",
-        "admin_role": "COORDINATOR", "assigned_branches": ["CY", "CSE"], "password": "password123"
+        "admin_role": "COORDINATOR", "assigned_branches": ["CY", "CSE"], "password": SEED_STUDENT_PASSWORD
     }, timeout=30)
     check("2b. SUPER_ADMIN provisions second CY,CSE Coordinator", r_coord2.status_code == 201)
     coord2_id = r_coord2.json()["data"]["Faculty_ID"]
     created_faculty_ids.append(coord2_id)
 
-    c1_token = login_admin(coord_email, "password123").json()["data"]["token"]
-    c2_token = login_admin(coord2_email, "password123").json()["data"]["token"]
+    c1_token = login_admin(coord_email, SEED_STUDENT_PASSWORD).json()["data"]["token"]
+    c2_token = login_admin(coord2_email, SEED_STUDENT_PASSWORD).json()["data"]["token"]
     c1_hdr = {"Authorization": f"Bearer {c1_token}"}
     c2_hdr = {"Authorization": f"Bearer {c2_token}"}
 
     # Privilege Escalation checks
     check("2c. Coordinator blocked from POST /admin/admins (403)",
-          requests.post(f"{BASE}/admin/admins", headers=c1_hdr, json={"name": "X", "email": "x@rnsit.ac.in", "password": "password123"}, timeout=30).status_code == 403)
+          requests.post(f"{BASE}/admin/admins", headers=c1_hdr, json={"name": "X", "email": "x@rnsit.ac.in", "password": SEED_STUDENT_PASSWORD}, timeout=30).status_code == 403)
     check("2d. Coordinator blocked from GET /admin/admins (403)",
           requests.get(f"{BASE}/admin/admins", headers=c1_hdr, timeout=30).status_code == 403)
     check("2e. Coordinator blocked from viewing ECE students (403)",
@@ -487,7 +493,7 @@ def run_suite():
     check("7a. SUPER_ADMIN deactivates Coordinator (200)", r_deact.status_code == 200)
     r_stale = requests.get(f"{BASE}/students", headers=c1_hdr, timeout=30)
     check("7b. Deactivated Coordinator JWT immediately rejected (401)", r_stale.status_code == 401)
-    r_relogin = login_admin(coord_email, "password123")
+    r_relogin = login_admin(coord_email, SEED_STUDENT_PASSWORD)
     check("7c. Deactivated Coordinator cannot re-login (403)", r_relogin.status_code == 403)
 
     # 8. Immutable Audit Log verification (scoped strictly to THIS run's resume override)
@@ -528,7 +534,7 @@ def run_suite():
     check("9b. Admin provisioning rejects <8 char password (400)", r_short_adm.status_code == 400)
 
     r_short_chg = requests.post(f"{BASE}/auth/change-password", headers=st_cy_hdr, json={
-        "current_password": "password123", "new_password": "short",
+        "current_password": SEED_STUDENT_PASSWORD, "new_password": "short",
     }, timeout=30)
     check("9c. Password change rejects <8 char password (400)", r_short_chg.status_code == 400)
 

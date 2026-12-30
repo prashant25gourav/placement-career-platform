@@ -310,9 +310,6 @@ export const registerFaculty = (payload) =>
 export const loginFaculty = (payload) =>
   apiFetch("/login-faculty", { method: "POST", body: JSON.stringify(payload) }, { skipAuthRedirect: true });
 
-export const adminAuth = (password) =>
-  apiFetch("/auth/token", { method: "POST", body: JSON.stringify({ password }) }, { skipAuthRedirect: true });
-
 export const changePassword = (payload) =>
   apiFetch("/auth/change-password", { method: "POST", body: JSON.stringify(payload) }, { skipAuthRedirect: true });
 
@@ -614,7 +611,6 @@ export default {
   loginStudent,
   registerFaculty,
   loginFaculty,
-  adminAuth,
   changePassword,
   getStudentProfile,
   updateStudentProfile,

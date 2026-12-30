@@ -12,10 +12,43 @@ import sys
 import getpass
 from dotenv import load_dotenv
 import mysql.connector
+from werkzeug.security import generate_password_hash
 
 # Load .env if present
 load_dotenv()
 load_dotenv(os.path.join(os.path.dirname(__file__), '..', 'backend', '.env'))
+
+MIN_SEED_PASSWORD_LEN = 12
+
+
+def validate_seed_passwords():
+    """Require SEED_ADMIN_PASSWORD and SEED_STUDENT_PASSWORD (12+ chars each)."""
+    admin_pw = os.getenv("SEED_ADMIN_PASSWORD") or ""
+    student_pw = os.getenv("SEED_STUDENT_PASSWORD") or ""
+    errors = []
+    if len(admin_pw) < MIN_SEED_PASSWORD_LEN:
+        errors.append(
+            f"SEED_ADMIN_PASSWORD must be set and at least {MIN_SEED_PASSWORD_LEN} characters long."
+        )
+    if len(student_pw) < MIN_SEED_PASSWORD_LEN:
+        errors.append(
+            f"SEED_STUDENT_PASSWORD must be set and at least {MIN_SEED_PASSWORD_LEN} characters long."
+        )
+    if errors:
+        raise ValueError(" ".join(errors))
+    return admin_pw, student_pw
+
+
+def apply_seed_passwords(cursor, conn, admin_password, student_password):
+    """Replace placeholder hashes on seeded FACULTY and STUDENT rows."""
+    admin_hash = generate_password_hash(admin_password, method="pbkdf2:sha256")
+    student_hash = generate_password_hash(student_password, method="pbkdf2:sha256")
+    cursor.execute("UPDATE FACULTY SET Password = %s", (admin_hash,))
+    fac_count = cursor.rowcount
+    cursor.execute("UPDATE STUDENT SET Password = %s", (student_hash,))
+    stu_count = cursor.rowcount
+    conn.commit()
+    print(f"[+] Applied PBKDF2 password hashes to {fac_count} FACULTY and {stu_count} STUDENT rows.")
 
 
 def get_db_credentials():
@@ -228,6 +261,12 @@ def verify_database(cursor):
 
 
 def main():
+    try:
+        admin_pw, student_pw = validate_seed_passwords()
+    except ValueError as err:
+        print(f"[ERROR] {err}")
+        sys.exit(1)
+
     host, user, password, port, db_name = get_db_credentials()
     try:
         conn = connect_server(host, user, password, port)
@@ -245,6 +284,7 @@ def main():
         f1 = execute_script(cursor, os.path.join(base_dir, "schema.sql"))
         f2 = execute_script(cursor, os.path.join(base_dir, "sample_data.sql"))
         conn.commit()
+        apply_seed_passwords(cursor, conn, admin_pw, student_pw)
 
         verify_database(cursor)
 

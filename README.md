@@ -106,7 +106,7 @@ Production builds ship with no demo quick-login shortcuts or hardcoded UI passwo
 1. Apply `database/schema.sql` (fresh DB) or run migrations `database/migrations/001_option3_upgrade.sql`, `database/002_verification_and_intelligence.sql`, `database/003_rbac_and_tier_standardization.sql`, and `database/004_profile_photos.sql` in sequence when upgrading an existing database.
 2. Run `database/sample_data.sql` to insert synthetic RNSIT students, recruiters, recruitment drives (`Internship`, `TIER_3`, `TIER_2`, `TIER_1`), resumes, applications, academic verification requests, direct offers, notifications, and Two-Tier faculty admin accounts (`SUPER_ADMIN` and branch-scoped `COORDINATOR` rows).
 3. Run `python database/generate_seed_pdfs.py` to generate valid 1-page local placeholder PDFs matching the `uploads/seed_*.pdf` paths in `sample_data.sql`.
-4. For production deployments, supply `ADMIN_PASSWORD`, `AUTH_SECRET`, and `FILE_ENCRYPTION_KEY` via secure environment secrets and rotate any seeded account passwords immediately after initial setup.
+4. For production deployments, supply `SEED_ADMIN_PASSWORD` and `SEED_STUDENT_PASSWORD` (12+ characters each) when seeding, supply `AUTH_SECRET` and `FILE_ENCRYPTION_KEY` via secure environment secrets, and rotate seeded account passwords immediately after initial setup.
 
 ---
 
@@ -121,7 +121,7 @@ Copy `.env.example` to `.env` for local runs and configure these variables in pr
 | `DB_POOL_SIZE` | Backend | Per-worker `MySQLConnectionPool` size (default `16`). Use `4-5` per Gunicorn worker on low-connection cloud MySQL tiers. |
 | `MONGO_URI`, `MONGO_DB_NAME`, `MONGO_ACTIVITY_COLLECTION` | Backend | MongoDB Atlas URI for immutable audit logs and GridFS file storage (degrades gracefully if offline). |
 | `AUTH_SECRET` | Backend | JWT signing secret (**32+ random chars required when `FLASK_DEBUG=False`**; server fails fast if unset or weak). |
-| `ADMIN_PASSWORD` | Backend | Optional fallback password for `POST /auth/token`. |
+| `SEED_ADMIN_PASSWORD`, `SEED_STUDENT_PASSWORD` | Seeding / E2E | Required 12+ character passwords hashed into `FACULTY` and `STUDENT` rows by `database/azure_setup_db.py` (and read by `backend/scripts/rbac_and_tier_e2e.py`). |
 | `CORS_ORIGINS` | Backend | Comma-separated allowed frontend origins (exact deployed HTTPS origin in production). |
 | `FILE_ENCRYPTION_KEY` | Backend | Optional Fernet key for encrypting compressed PDFs and profile photos at rest (`python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`). |
 | `FLASK_DEBUG` | Backend | `False` in production (`True` only for local dev). |
@@ -140,7 +140,7 @@ Copy `.env.example` to `.env` for local runs and configure these variables in pr
 ### 1. Environment Variables
 ```powershell
 Copy-Item .env.example .env
-# Edit .env and set DB_PASSWORD, ADMIN_PASSWORD, AUTH_SECRET (32+ chars),
+# Edit .env and set DB_PASSWORD, SEED_ADMIN_PASSWORD, SEED_STUDENT_PASSWORD (12+ chars), AUTH_SECRET (32+ chars),
 # CORS_ORIGINS, FILE_ENCRYPTION_KEY, and MONGO_URI
 ```
 
@@ -199,7 +199,7 @@ docker run -p 5000:5000 \
   -e DB_HOST=<mysql-host> -e DB_USER=<user> -e DB_PASSWORD=<pass> -e DB_NAME=placement_platform \
   -e DB_SSL_MODE=REQUIRED -e DB_POOL_SIZE=4 \
   -e MONGO_URI=<mongodb-atlas-uri> -e MONGO_DB_NAME=placement_platform \
-  -e AUTH_SECRET=<32-plus-char-random-secret> -e ADMIN_PASSWORD=<admin-pass> \
+  -e AUTH_SECRET=<32-plus-char-random-secret> \
   -e FILE_ENCRYPTION_KEY=<fernet-key> \
   -e CORS_ORIGINS=https://<your-frontend-domain> \
   -e FLASK_DEBUG=False \

@@ -71,7 +71,6 @@ Create one **Container Apps Environment** (Consumption profile) in a nearby regi
   - `MONGO_DB_NAME` = `placement_platform`
   - `MONGO_ACTIVITY_COLLECTION` = `activity_logs`
   - `AUTH_SECRET` = *(secret, 32+ random characters; server refuses to start without it)*
-  - `ADMIN_PASSWORD` = *(secret, strong password for optional `/auth/token` fallback)*
   - `FILE_ENCRYPTION_KEY` = *(secret, generated via `Fernet.generate_key()`)*
   - `CORS_ORIGINS` = `https://<frontend-app-fqdn>` *(update once Step 4B gives the frontend URL)*
 
@@ -99,7 +98,10 @@ Copy the generated backend HTTPS URL (e.g., `https://placement-api.<region>.azur
 ## 5. Environment Variable Reference (Names Only)
 
 **Backend (Runtime):**
-`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL_MODE`, `DB_SSL_CA`, `DB_POOL_SIZE`, `MONGO_URI`, `MONGO_DB_NAME`, `MONGO_ACTIVITY_COLLECTION`, `AUTH_SECRET`, `ADMIN_PASSWORD`, `FILE_ENCRYPTION_KEY`, `CORS_ORIGINS`, `FLASK_DEBUG`, `PORT`
+`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL_MODE`, `DB_SSL_CA`, `DB_POOL_SIZE`, `MONGO_URI`, `MONGO_DB_NAME`, `MONGO_ACTIVITY_COLLECTION`, `AUTH_SECRET`, `FILE_ENCRYPTION_KEY`, `CORS_ORIGINS`, `FLASK_DEBUG`, `PORT`
+
+**Seeding & E2E Scripts (Local / One-Time):**
+`SEED_ADMIN_PASSWORD`, `SEED_STUDENT_PASSWORD`
 
 **Frontend (Build-Time Only):**
 `VITE_API_BASE_URL`
