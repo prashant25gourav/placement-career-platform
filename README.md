@@ -56,7 +56,7 @@ MySQL 8.0 (`placement_platform`)     MongoDB Atlas (`placement_platform`)
 | **Frontend** | React 19, Vite, Tailwind CSS 4, Recharts, Lucide React | Fast build/HMR cycle, route-level code splitting, dual Warm Editorial Dark/Light theme, global toast feedback, and interactive charts for branch placements, hiring volume, funnels, and skill gaps. |
 | **Backend** | Python 3.11+, Flask, Gunicorn, PyJWT, Werkzeug, Cryptography, Pillow | Lightweight REST API with modular automation services (`backend/services/`), pooled MySQL connections (`MySQLConnectionPool` + optional TLS + thread-local `in_transaction` guards), Two-Tier Admin JWT RBAC, PBKDF2 password hashing, PDF compression/encryption at rest, and safe WebP profile photo normalization. |
 | **Relational DB** | MySQL 8.0 (`placement_platform`) | Enforces ACID integrity across students, drives, verified resumes, verification requests, direct offers, eligibility snapshots, applications, and interview schedules via FKs, `CHECK` constraints, `UNIQUE` keys, `FOR UPDATE` locking reads, views, and triggers. |
-| **Document / File Store** | MongoDB Atlas + GridFS (`placement_platform`) | Stores schema-flexible immutable automation and override audit events powering the Admin Live Audit Feed plus durable compressed/encrypted PDF uploads and profile photos with automatic local `uploads/` fallback. |
+| **Document / File Store** | MongoDB Atlas + GridFS (`placement_platform`) | Stores schema-flexible immutable automation and override audit events powering the Admin Live Audit Feed plus durable compressed/encrypted PDF uploads and profile photos. File uploads require MongoDB GridFS (returning HTTP `503` when unreachable). |
 | **Document Automation** | `pypdf`, `reportlab` | 100% deterministic, zero-external-API PDF integrity verification, skill extraction, standardized RNSIT resume generation, and formatted landscape PDF analytics exports. |
 | **Deployment** | GHCR, Docker, Nginx Alpine, Gunicorn, Azure Container Apps | Automated GitHub Actions builds pushed to GHCR and deployed to Azure Container Apps (scale-to-zero friendly for Azure for Students). |
 
@@ -135,7 +135,7 @@ Copy `.env.example` to `.env` for local runs and configure these variables in pr
 - Python 3.11+
 - Node.js 20+
 - MySQL 8.0 (local service or cloud instance)
-- MongoDB (local service or MongoDB Atlas URI; backend degrades gracefully if offline)
+- MongoDB (local service or MongoDB Atlas URI; audit logging degrades gracefully if offline, while file uploads return HTTP `503` if MongoDB is unreachable)
 
 ### 1. Environment Variables
 ```powershell

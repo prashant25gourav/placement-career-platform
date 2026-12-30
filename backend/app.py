@@ -28,6 +28,7 @@ from urllib.parse import quote
 
 from cryptography.fernet import Fernet, InvalidToken
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pymongo.errors import PyMongoError
 
 from flask import Flask, Response, jsonify, request, send_file, send_from_directory
 from flask_cors import CORS
@@ -444,7 +445,7 @@ def _decode_photo_bytes(stored_bytes):
 
 
 def _store_photo_file(webp_bytes, stored_name):
-    """Store normalized photo bytes in MongoDB GridFS (or exclusive local uploads/photos/ fallback)."""
+    """Store normalized photo bytes in MongoDB GridFS (local uploads/photos/ only if client failed init)."""
     encoded = _encode_photo_bytes(webp_bytes)
     if is_mongo_connected():
         file_id = save_file_to_mongo(
@@ -594,7 +595,7 @@ def _parse_json_list(raw):
 
 
 def _store_pdf_file(file_bytes, stored_name):
-    """Compress/encrypt PDF bytes and save to MongoDB GridFS (or local uploads/ fallback)."""
+    """Compress/encrypt PDF bytes and save to MongoDB GridFS (local uploads/ only if client failed init)."""
     encoded = _encode_file_bytes(file_bytes)
     if is_mongo_connected():
         file_id = save_file_to_mongo(io.BytesIO(encoded), stored_name, content_type="application/octet-stream")
@@ -703,6 +704,20 @@ def _internal_error_response(exc=None):
         success=False,
         error={"message": "Internal server error. Please try again."},
         status=500,
+    )
+
+
+def _storage_unavailable_response(exc=None):
+    """Return HTTP 503 when MongoDB GridFS cannot be reached during a file upload."""
+    if exc is not None:
+        app.logger.warning("MongoDB GridFS unavailable during upload: %s", exc)
+    return api_response(
+        success=False,
+        error={
+            "code": "STORAGE_UNAVAILABLE",
+            "message": "File storage service (MongoDB) is temporarily unavailable. Please try again.",
+        },
+        status=503,
     )
 
 
@@ -1704,6 +1719,11 @@ def upload_student_photo():
                 "photo_url": f"/students/{int(student_id)}/photo?v={quote(ts_str, safe='')}",
             },
         )
+    except PyMongoError as e:
+        db.rollback()
+        if new_path:
+            _delete_stored_file(new_path)
+        return _storage_unavailable_response(e)
     except Exception as e:
         db.rollback()
         if new_path:
@@ -1852,6 +1872,11 @@ def upload_admin_photo():
                 "photo_url": f"/admins/{int(faculty_id)}/photo?v={quote(ts_str, safe='')}",
             },
         )
+    except PyMongoError as e:
+        db.rollback()
+        if new_path:
+            _delete_stored_file(new_path)
+        return _storage_unavailable_response(e)
     except Exception as e:
         db.rollback()
         if new_path:
@@ -2083,6 +2108,9 @@ def submit_academic_verification(student_id):
             data={"request_id": req_id, "status": "Pending"},
             status=201,
         )
+    except PyMongoError as e:
+        db.rollback()
+        return _storage_unavailable_response(e)
     except Exception as e:
         db.rollback()
         return _internal_error_response(e)
@@ -2449,6 +2477,9 @@ def upload_resume_version(student_id):
             },
             status=201,
         )
+    except PyMongoError as e:
+        db.rollback()
+        return _storage_unavailable_response(e)
     except Exception as e:
         db.rollback()
         return _internal_error_response(e)
@@ -2528,6 +2559,9 @@ def generate_resume_version(student_id):
             },
             status=201,
         )
+    except PyMongoError as e:
+        db.rollback()
+        return _storage_unavailable_response(e)
     except Exception as e:
         db.rollback()
         return _internal_error_response(e)
@@ -2791,6 +2825,9 @@ def upload_student_resume_legacy(student_id):
             data={"student_id": student_id, "resume_file_path": resume_path, "extracted_skills": parsed["extracted_skills"]},
             status=201,
         )
+    except PyMongoError as e:
+        db.rollback()
+        return _storage_unavailable_response(e)
     except Exception as e:
         db.rollback()
         return _internal_error_response(e)
@@ -3807,6 +3844,9 @@ def submit_direct_offer():
             },
             status=201,
         )
+    except PyMongoError as e:
+        db.rollback()
+        return _storage_unavailable_response(e)
     except Exception as e:
         db.rollback()
         return _internal_error_response(e)
@@ -4172,6 +4212,9 @@ def upload_report():
         )
         db.commit()
         return api_response(success=True, message="Report uploaded successfully", data={"report_id": cursor.lastrowid, "file_path": rel_path}, status=201)
+    except PyMongoError as e:
+        db.rollback()
+        return _storage_unavailable_response(e)
     except Exception as e:
         db.rollback()
         return _internal_error_response(e)

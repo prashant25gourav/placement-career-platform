@@ -15,8 +15,8 @@ All automation events follow the canonical flat JSON contract:
     "timestamp": "ISO-8601 UTC"
   }
 
-When MongoDB is unreachable, helpers degrade gracefully so core MySQL routes
-continue functioning without errors.
+When MongoDB is unreachable, audit logging helpers degrade gracefully, while
+GridFS file uploads require a reachable MongoDB server and return HTTP 503.
 """
 
 import os
