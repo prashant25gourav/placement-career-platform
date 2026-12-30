@@ -141,6 +141,29 @@ function parseDateMs(val) {
   return Number.isNaN(ms) ? null : ms;
 }
 
+function getTodayIstDateString() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+function isDriveDeadlinePassed(deadlineVal) {
+  if (!deadlineVal) return false;
+  const raw = String(deadlineVal).trim();
+  const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(raw);
+  let dlDateStr;
+  if (isoMatch) {
+    dlDateStr = isoMatch[1];
+  } else {
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return false;
+    dlDateStr = parsed.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  }
+  return dlDateStr < getTodayIstDateString();
+}
+
+function isDriveClosed(drive) {
+  return drive.Drive_Status === "Closed" || isDriveDeadlinePassed(drive.Deadline);
+}
+
 function computeDriveMatchScore(drive, studentSkillSet, cachedGaps) {
   const cached = cachedGaps && cachedGaps[drive.Internship_ID];
   if (cached && cached.match_score != null && !cached.error) {
@@ -304,7 +327,7 @@ export default function JobsHub() {
   );
 
   const activeDrives = useMemo(
-    () => drives.filter((d) => d.Drive_Status !== "Closed"),
+    () => drives.filter((d) => !isDriveClosed(d)),
     [drives]
   );
   const eligibleCount = useMemo(
@@ -312,7 +335,7 @@ export default function JobsHub() {
     [activeDrives]
   );
   const nonEligibleCount = useMemo(
-    () => drives.filter((d) => !d.Is_Eligible || d.Drive_Status === "Closed").length,
+    () => drives.filter((d) => !d.Is_Eligible || isDriveClosed(d)).length,
     [drives]
   );
   const onCampusOffers = useMemo(
@@ -337,9 +360,9 @@ export default function JobsHub() {
   const filteredDrives = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = drives.filter((d) => {
-      const isClosed = d.Drive_Status === "Closed";
-      if (eligFilter === "eligible" && (!d.Is_Eligible || isClosed)) return false;
-      if (eligFilter === "ineligible" && (d.Is_Eligible && !isClosed)) return false;
+      const closed = isDriveClosed(d);
+      if (eligFilter === "eligible" && (!d.Is_Eligible || closed)) return false;
+      if (eligFilter === "ineligible" && (d.Is_Eligible && !closed)) return false;
       if (typeFilter !== "all" && d.Job_Type !== typeFilter) return false;
       if (tierFilter !== "all" && (d.Placement_Tier || "Internship") !== tierFilter) return false;
       if (
@@ -354,8 +377,8 @@ export default function JobsHub() {
     });
 
     return [...list].sort((a, b) => {
-      const aClosed = a.Drive_Status === "Closed" ? 1 : 0;
-      const bClosed = b.Drive_Status === "Closed" ? 1 : 0;
+      const aClosed = isDriveClosed(a) ? 1 : 0;
+      const bClosed = isDriveClosed(b) ? 1 : 0;
       if (aClosed !== bClosed) return aClosed - bClosed;
       if (oppSort === "date_asc" || oppSort === "date_desc") {
         const da = parseDateMs(a.Deadline);
@@ -748,7 +771,8 @@ export default function JobsHub() {
                 <div className="space-y-4">
               {filteredDrives.map((drive) => {
                 const alreadyApplied = appliedDriveIds.has(drive.Internship_ID);
-                const isClosed = drive.Drive_Status === "Closed";
+                const deadlinePassed = isDriveDeadlinePassed(drive.Deadline);
+                const isClosed = isDriveClosed(drive);
                 const isExpanded = expandedDriveId === drive.Internship_ID;
                 const gap = skillGaps[drive.Internship_ID];
                 const compText = formatComp(drive.Package_LPA, drive.Stipend) || "Not Disclosed";
@@ -867,7 +891,7 @@ export default function JobsHub() {
                               className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14.5px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-default)] text-[var(--text-muted)] opacity-75 cursor-not-allowed whitespace-nowrap"
                             >
                               <XCircle className="w-3.5 h-3.5 text-[var(--dot-rose)]" strokeWidth={1.75} />
-                              Drive Closed
+                              {drive.Drive_Status === "Closed" ? "Drive Closed" : deadlinePassed ? "Deadline Passed" : "Drive Closed"}
                             </button>
                           ) : !drive.Is_Eligible ? (
                             <button

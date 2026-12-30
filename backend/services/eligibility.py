@@ -297,7 +297,7 @@ def check_student_drive_eligibility(cursor, student_id, internship_id):
     cursor.execute(
         """
         SELECT Internship_ID, Company_ID, Role, Job_Type, Package_LPA, Placement_Tier,
-               Required_Skills, Min_CGPA, Max_Backlogs, Allowed_Branches, Status
+               Required_Skills, Min_CGPA, Max_Backlogs, Allowed_Branches, Deadline, Status
         FROM INTERNSHIP
         WHERE Internship_ID = %s
         """,

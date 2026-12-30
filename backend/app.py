@@ -22,7 +22,7 @@ import os
 import re
 import uuid
 import zlib
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from urllib.parse import quote
 
@@ -105,6 +105,24 @@ PHOTO_MAX_DIM = 400
 Image.MAX_IMAGE_PIXELS = 25_000_000
 MIN_PASSWORD_LEN = 8
 MAX_PASSWORD_LEN = 128
+IST_TZ = timezone(timedelta(hours=5, minutes=30))
+
+
+def _is_deadline_passed(deadline_val):
+    """Return True if deadline date is strictly before today in IST (deadline day stays open)."""
+    if not deadline_val:
+        return False
+    if isinstance(deadline_val, datetime):
+        dl_date = deadline_val.date()
+    elif isinstance(deadline_val, date):
+        dl_date = deadline_val
+    else:
+        raw = str(deadline_val).strip()[:10]
+        try:
+            dl_date = date.fromisoformat(raw)
+        except ValueError:
+            return False
+    return dl_date < datetime.now(IST_TZ).date()
 
 app.config["MAX_CONTENT_LENGTH"] = MAX_REPORT_BYTES
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
@@ -3337,6 +3355,15 @@ def apply_internship():
                 error={
                     "message": "This drive is closed and no longer accepting applications.",
                     "code": "DRIVE_CLOSED",
+                },
+                status=400,
+            )
+        if _is_deadline_passed(elig["drive"].get("Deadline")):
+            return api_response(
+                success=False,
+                error={
+                    "message": "The application deadline for this drive has passed.",
+                    "code": "DRIVE_DEADLINE_PASSED",
                 },
                 status=400,
             )

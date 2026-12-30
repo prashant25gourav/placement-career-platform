@@ -631,6 +631,50 @@ def run_suite():
     r_reopen = requests.patch(f"{BASE}/drives/{d_close}/status", headers=sa_hdr, json={"status": "Open"}, timeout=30)
     check("9n. PATCH /drives/<id>/status reopens drive (200)", r_reopen.status_code == 200 and r_reopen.json()["data"]["status"] == "Open")
 
+    # 9n2. Deadline enforcement (IST): past rejected 400, today stays open 201, none allowed 201
+    from datetime import timedelta
+    ist_today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+    ist_past = (ist_today - timedelta(days=1)).isoformat()
+    ist_today_str = ist_today.isoformat()
+
+    def make_deadline_drive(role, deadline_val):
+        r = requests.post(f"{BASE}/add-internship", headers=sa_hdr, json={
+            "company_id": 1, "role": role, "job_type": "Internship",
+            "stipend": 25000, "min_cgpa": 6.0, "max_backlogs": 0,
+            "allowed_branches": "ALL", "required_skills": "Python",
+            "deadline": deadline_val, "status": "Open"
+        }, timeout=30)
+        assert r.status_code == 201, f"Deadline drive create failed: {r.text}"
+        did = r.json()["data"]["internship_id"]
+        created_drive_ids.append(did)
+        return did
+
+    d_past = make_deadline_drive("E2E Past Deadline Intern", ist_past)
+    d_today = make_deadline_drive("E2E Today Deadline Intern", ist_today_str)
+    d_none = make_deadline_drive("E2E No Deadline Intern", None)
+
+    r_past = requests.post(f"{BASE}/apply", headers=st_cy_hdr, json={
+        "student_id": st_cy_id, "internship_id": d_past, "resume_id": cy_resume_id
+    }, timeout=30)
+    check(
+        "9n2a. Past IST deadline rejected with 400 DRIVE_DEADLINE_PASSED",
+        r_past.status_code == 400 and (r_past.json().get("error") or {}).get("code") == "DRIVE_DEADLINE_PASSED",
+        str(r_past.text[:200]),
+    )
+    r_today = requests.post(f"{BASE}/apply", headers=st_cy_hdr, json={
+        "student_id": st_cy_id, "internship_id": d_today, "resume_id": cy_resume_id
+    }, timeout=30)
+    check("9n2b. Today IST deadline stays open (201)", r_today.status_code == 201, str(r_today.text[:200]))
+    if r_today.status_code == 201:
+        created_app_ids.append(r_today.json()["data"]["app_id"])
+
+    r_none = requests.post(f"{BASE}/apply", headers=st_cy_hdr, json={
+        "student_id": st_cy_id, "internship_id": d_none, "resume_id": cy_resume_id
+    }, timeout=30)
+    check("9n2c. Missing deadline allows apply (201)", r_none.status_code == 201, str(r_none.text[:200]))
+    if r_none.status_code == 201:
+        created_app_ids.append(r_none.json()["data"]["app_id"])
+
     # 9o-9s. Coordinator (CY,CSE) branch scoping across analytics, eligibility, interviews, reports & exports
     r_br_coord = requests.get(f"{BASE}/analytics/branch-breakdown", headers=c2_hdr, timeout=30)
     br_names = [row["branch"] for row in r_br_coord.json()["data"]["breakdown"]]
