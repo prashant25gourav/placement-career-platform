@@ -195,6 +195,8 @@ The suite covers access control, tier rules, IST deadlines, file checks, concurr
 
 All core automation workflows for Problem Statement 3 are listed under [Automation](#automation), with company-wise and department-wise analytics on the admin dashboard.
 
+**Advanced functionalities:** automatic eligibility calculation, resume parsing and information extraction, skill-gap analysis, automated interview slot allocation, duplicate application detection, and company-wise and department-wise analytics.
+
 ## Author
 
 **Prashant Gourav**, BE CSE (Cyber Security), RNSIT
