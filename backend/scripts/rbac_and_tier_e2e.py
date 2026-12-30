@@ -205,6 +205,21 @@ def run_suite():
     st_cy_id = r_st_cy.json()["data"]["student_id"]
     created_student_ids.append(st_cy_id)
 
+    # Confirm newly registered student automatically gets DRIVE_ELIGIBILITY rows for all drives
+    _conn_el = db_config._connect()
+    _cur_el = _conn_el.cursor()
+    _cur_el.execute("SELECT COUNT(*) FROM INTERNSHIP")
+    total_drives_cnt = _cur_el.fetchone()[0]
+    _cur_el.execute("SELECT COUNT(*) FROM DRIVE_ELIGIBILITY WHERE Student_ID = %s", (st_cy_id,))
+    new_stu_elig_cnt = _cur_el.fetchone()[0]
+    _cur_el.close()
+    _conn_el.close()
+    check(
+        "1e2. Newly registered student receives DRIVE_ELIGIBILITY rows for every drive",
+        total_drives_cnt > 0 and new_stu_elig_cnt == total_drives_cnt,
+        f"elig={new_stu_elig_cnt}, drives={total_drives_cnt}",
+    )
+
     r_dup_reg = requests.post(f"{BASE}/register-student", json={
         "usn": cy_usn_upper, "name": "Dup", "email": f"dup.{suffix}@rnsit.ac.in", "branch": "CY", "password": SEED_STUDENT_PASSWORD
     }, timeout=30)

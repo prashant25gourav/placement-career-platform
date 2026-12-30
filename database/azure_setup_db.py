@@ -260,6 +260,24 @@ def verify_database(cursor):
     print("=" * 55)
 
 
+def recompute_all_drive_eligibility(conn):
+    """Call services.eligibility.recompute_drive_eligibility for every drive."""
+    backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend"))
+    if backend_dir not in sys.path:
+        sys.path.insert(0, backend_dir)
+    from services.eligibility import recompute_drive_eligibility
+
+    dict_cur = conn.cursor(dictionary=True, buffered=True)
+    try:
+        dict_cur.execute("SELECT Internship_ID FROM INTERNSHIP ORDER BY Internship_ID ASC")
+        drive_ids = [row["Internship_ID"] for row in dict_cur.fetchall()]
+        for drive_id in drive_ids:
+            recompute_drive_eligibility(dict_cur, conn, drive_id, actor_role="system", actor_id=0)
+        print(f"[+] Recomputed DRIVE_ELIGIBILITY for {len(drive_ids)} drive(s).")
+    finally:
+        dict_cur.close()
+
+
 def main():
     try:
         admin_pw, student_pw = validate_seed_passwords()
@@ -285,6 +303,7 @@ def main():
         f2 = execute_script(cursor, os.path.join(base_dir, "sample_data.sql"))
         conn.commit()
         apply_seed_passwords(cursor, conn, admin_pw, student_pw)
+        recompute_all_drive_eligibility(conn)
 
         verify_database(cursor)
 
