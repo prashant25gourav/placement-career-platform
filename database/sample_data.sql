@@ -33,7 +33,7 @@ VALUES
 ('1RN22CS004', 'Priya Nair', 'CSE', 7, 2026, 'priya.nair@rnsit.ac.in', '9876543213',
  'https://github.com/priya-nair-rnsit', 'https://linkedin.com/in/priya-nair-rnsit',
  'Systems and backend engineer specializing in Python microservices and Docker.',
- 'Flask, MySQL, REST API, Python, Docker', 9.00, 0, 'TIER_2',
+ 'Flask, MySQL, REST API, Python, Docker', 9.00, 0, 'TIER_1',
  '!UNSET_BY_SEED_SCRIPT!'),
 ('1RN22AI005', 'Karan Mehta', 'AIML', 7, 2026, 'karan.mehta@rnsit.ac.in', '9876543214',
  'https://github.com/karan-mehta-rnsit', 'https://linkedin.com/in/karan-mehta-rnsit',
@@ -48,7 +48,7 @@ VALUES
 ('1RN22DS007', 'Vikram Joshi', 'DS', 7, 2026, 'vikram.joshi@rnsit.ac.in', '9876543216',
  NULL, 'https://linkedin.com/in/vikram-joshi-rnsit',
  'Data analytics undergraduate skilled in BI dashboards and SQL modeling.',
- 'Power BI, SQL, Data Analytics, Python', 7.20, 0, 'None',
+ 'Power BI, SQL, Data Analytics, Python', 7.20, 0, 'TIER_3',
  '!UNSET_BY_SEED_SCRIPT!'),
 ('1RN22EE008', 'Neha Kapoor', 'EEE', 7, 2026, 'neha.kapoor@rnsit.ac.in', '9876543217',
  'https://github.com/neha-kapoor-rnsit', 'https://linkedin.com/in/neha-kapoor-rnsit',
@@ -130,20 +130,20 @@ INSERT INTO INTERNSHIP (
     Drive_Date, Deadline, Status
 )
 VALUES
-(1, 'Software Engineer - New Grad', 'Full-Time', 'Build scalable APIs and backend services with Python, SQL, and cloud infrastructure.', 'Python, Flask, SQL, REST API, Docker, Kubernetes', NULL, NULL, 18.50, 'TIER_1', 8.00, 0, 'CSE,CY,AIML', '2026-06-10', '2026-06-05', 'Open'),
-(1, 'Frontend Developer Intern', 'Internship', 'Develop accessible modern React user interfaces.', 'React, JavaScript, HTML, CSS, TypeScript', '3 Months', 30000, NULL, 'Internship', 7.50, 0, 'CSE,CY', '2026-06-12', '2026-06-08', 'Open'),
-(2, 'Cloud Platform Engineer', 'Full-Time', 'Automate cloud infrastructure, container orchestration, and CI/CD pipelines.', 'Docker, Kubernetes, AWS, Azure, Linux, Python, CI/CD', NULL, NULL, 16.00, 'TIER_1', 8.00, 0, 'CSE,CY,AIML,ECE', '2026-06-15', '2026-06-10', 'Open'),
-(2, 'Data Analyst Intern', 'Internship', 'Analyze product metrics and build executive dashboards.', 'SQL, Python, Pandas, Power BI', '4 Months', 35000, NULL, 'Internship', 7.00, 0, 'CSE,CY,DS,AIML,CIVIL', '2026-06-18', '2026-06-14', 'Open'),
-(3, 'Software Development Engineer I', 'Full-Time', 'Design distributed microservices and core backend features.', 'Java, Python, SQL, Data Structures, Algorithms, Git, AWS', NULL, NULL, 15.00, 'TIER_1', 7.50, 0, 'ALL', '2026-06-20', '2026-06-16', 'Open'),
-(3, 'DevOps Intern', 'Internship', 'Maintain containerized services and deployment pipelines.', 'Docker, Kubernetes, AWS, Linux, CI/CD', '5 Months', 42000, NULL, 'Internship', 7.00, 1, 'CSE,CY,ECE,EEE,MECH', '2026-06-22', '2026-06-18', 'Open'),
-(4, 'Full Stack Engineer', 'Full-Time', 'Ship end-to-end payment dashboard features in React, Python, and SQL.', 'React, Node.js, Python, SQL, MongoDB, REST API, Docker', NULL, NULL, 10.50, 'TIER_2', 7.50, 0, 'CSE,CY,AIML,DS', '2026-06-25', '2026-06-20', 'Open'),
-(4, 'AI/ML Intern', 'Internship', 'Train and evaluate fraud detection and NLP models.', 'Python, Machine Learning, TensorFlow, PyTorch, Pandas, SQL', '4 Months', 45000, NULL, 'Internship', 8.00, 0, 'AIML,DS,CSE', '2026-06-28', '2026-06-24', 'Open'),
-(5, 'Frontend Engineer Intern', 'Internship', 'Optimize responsive web experiences for high traffic.', 'React, JavaScript, TypeScript, CSS', '3 Months', 28000, NULL, 'Internship', 7.00, 1, 'CSE,CY,AIML,DS', '2026-07-02', '2026-06-27', 'Open'),
-(5, 'Backend Engineer', 'Full-Time', 'Build low-latency order routing and dispatch APIs.', 'Java, Spring Boot, SQL, Microservices, Docker, AWS', NULL, NULL, 9.50, 'TIER_2', 7.50, 0, 'CSE,CY', '2026-07-05', '2026-06-30', 'Open'),
-(6, 'Member Technical Staff', 'Full-Time', 'Develop enterprise SaaS modules using Java and SQL.', 'Java, Spring Boot, SQL, REST API, Git', NULL, NULL, 7.20, 'TIER_2', 6.50, 1, 'ALL', '2026-07-08', '2026-07-04', 'Open'),
-(6, 'UI/UX Developer Intern', 'Internship', 'Translate product prototypes into clean frontend code.', 'HTML, CSS, JavaScript, React', '3 Months', 25000, NULL, 'Internship', 6.50, 1, 'ALL', '2026-07-10', '2026-07-06', 'Open'),
-(7, 'Systems Engineer', 'Full-Time', 'Build enterprise automation workflows, APIs, and analytics pipelines.', 'Python, SQL, REST API, Git, Docker', NULL, NULL, 4.50, 'TIER_3', 6.50, 1, 'ALL', '2026-07-12', '2026-07-08', 'Open'),
-(8, 'Associate Software Engineer', 'Full-Time', 'Develop and test enterprise web applications and SQL modules.', 'Python, SQL, Selenium, Git, REST API', NULL, NULL, 3.80, 'TIER_3', 6.00, 2, 'ALL', '2026-07-15', '2026-07-10', 'Open');
+(1, 'Software Engineer - New Grad', 'Full-Time', 'Build scalable APIs and backend services with Python, SQL, and cloud infrastructure.', 'Python, Flask, SQL, REST API, Docker, Kubernetes', NULL, NULL, 18.50, 'TIER_1', 8.00, 0, 'CSE,CY,AIML', '2027-02-10', '2027-02-05', 'Open'),
+(1, 'Frontend Developer Intern', 'Internship', 'Develop accessible modern React user interfaces.', 'React, JavaScript, HTML, CSS, TypeScript', '3 Months', 30000, NULL, 'Internship', 7.50, 0, 'CSE,CY', '2027-02-12', '2027-02-08', 'Open'),
+(2, 'Cloud Platform Engineer', 'Full-Time', 'Automate cloud infrastructure, container orchestration, and CI/CD pipelines.', 'Docker, Kubernetes, AWS, Azure, Linux, Python, CI/CD', NULL, NULL, 16.00, 'TIER_1', 8.00, 0, 'CSE,CY,AIML,ECE', '2027-02-15', '2027-02-10', 'Open'),
+(2, 'Data Analyst Intern', 'Internship', 'Analyze product metrics and build executive dashboards.', 'SQL, Python, Pandas, Power BI', '4 Months', 35000, NULL, 'Internship', 7.00, 0, 'CSE,CY,DS,AIML,CIVIL', '2027-02-18', '2027-02-14', 'Open'),
+(3, 'Software Development Engineer I', 'Full-Time', 'Design distributed microservices and core backend features.', 'Java, Python, SQL, Data Structures, Algorithms, Git, AWS', NULL, NULL, 15.00, 'TIER_1', 7.50, 0, 'ALL', '2027-02-20', '2027-02-16', 'Open'),
+(3, 'DevOps Intern', 'Internship', 'Maintain containerized services and deployment pipelines.', 'Docker, Kubernetes, AWS, Linux, CI/CD', '5 Months', 42000, NULL, 'Internship', 7.00, 1, 'CSE,CY,ECE,EEE,MECH', '2027-02-22', '2027-02-18', 'Open'),
+(4, 'Full Stack Engineer', 'Full-Time', 'Ship end-to-end payment dashboard features in React, Python, and SQL.', 'React, Node.js, Python, SQL, MongoDB, REST API, Docker', NULL, NULL, 10.50, 'TIER_2', 7.50, 0, 'CSE,CY,AIML,DS', '2027-02-25', '2027-02-20', 'Open'),
+(4, 'AI/ML Intern', 'Internship', 'Train and evaluate fraud detection and NLP models.', 'Python, Machine Learning, TensorFlow, PyTorch, Pandas, SQL', '4 Months', 45000, NULL, 'Internship', 8.00, 0, 'AIML,DS,CSE', '2027-02-28', '2027-02-24', 'Open'),
+(5, 'Frontend Engineer Intern', 'Internship', 'Optimize responsive web experiences for high traffic.', 'React, JavaScript, TypeScript, CSS', '3 Months', 28000, NULL, 'Internship', 7.00, 1, 'CSE,CY,AIML,DS', '2027-03-04', '2027-02-27', 'Open'),
+(5, 'Backend Engineer', 'Full-Time', 'Build low-latency order routing and dispatch APIs.', 'Java, Spring Boot, SQL, Microservices, Docker, AWS', NULL, NULL, 9.50, 'TIER_2', 7.50, 0, 'CSE,CY', '2027-03-08', '2027-03-03', 'Open'),
+(6, 'Member Technical Staff', 'Full-Time', 'Develop enterprise SaaS modules using Java and SQL.', 'Java, Spring Boot, SQL, REST API, Git', NULL, NULL, 7.20, 'TIER_2', 6.50, 1, 'ALL', '2027-03-11', '2027-03-06', 'Open'),
+(6, 'UI/UX Developer Intern', 'Internship', 'Translate product prototypes into clean frontend code.', 'HTML, CSS, JavaScript, React', '3 Months', 25000, NULL, 'Internship', 6.50, 1, 'ALL', '2027-03-14', '2027-03-09', 'Open'),
+(7, 'Systems Engineer', 'Full-Time', 'Build enterprise automation workflows, APIs, and analytics pipelines.', 'Python, SQL, REST API, Git, Docker', NULL, NULL, 4.50, 'TIER_3', 6.50, 1, 'ALL', '2027-03-18', '2027-03-13', 'Open'),
+(8, 'Associate Software Engineer', 'Full-Time', 'Develop and test enterprise web applications and SQL modules.', 'Python, SQL, Selenium, Git, REST API', NULL, NULL, 3.80, 'TIER_3', 6.00, 2, 'ALL', '2027-03-22', '2027-03-17', 'Open');
 
 -- =========================================================
 -- STUDENT RESUMES (mix of Verified & Pending for demo)
@@ -170,7 +170,7 @@ INSERT INTO APPLICATION (Student_ID, Internship_ID, Resume_ID, Status, Apply_Dat
 VALUES
 (1, 1, 1, 'Applied', '2026-05-01', 66.67),
 (1, 7, 1, 'Interview', '2026-05-03', 57.14),
-(2, 11, 3, 'Selected', '2026-05-02', 100.00),
+(2, 11, 3, 'Interview', '2026-05-02', 100.00),
 (2, 4, 3, 'Interview', '2026-05-05', 25.00),
 (3, 5, NULL, 'Rejected', '2026-05-04', 0.00),
 (3, 14, NULL, 'Applied', '2026-05-07', 0.00),
