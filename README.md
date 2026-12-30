@@ -24,7 +24,7 @@ Demo login details are shared with the evaluation panel by email. The first requ
 
 ## Contents
 
-[Features](#features) · [Automation](#automation) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Setup](#setup) · [API](#api-overview) · [Security](#security) · [Testing](#testing) · [Requirements](#assignment-coverage)
+[Features](#features) · [Automation](#automation) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Setup](#setup) · [API](#api-overview) · [Security](#security) · [Testing](#testing) · [Assignment coverage](#assignment-coverage)
 
 ## Features
 
@@ -70,14 +70,7 @@ Demo login details are shared with the evaluation panel by email. The first requ
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    U[Student / Admin] --> F[React + Vite<br/>Nginx]
-    F -->|REST + JWT| B[Flask API<br/>Gunicorn]
-    B --> S[Automation services]
-    B --> M[(MySQL<br/>core records)]
-    B --> G[(MongoDB Atlas<br/>files and audit log)]
-```
+![Architecture diagram](docs/diagrams/architecture_diagram.png)
 
 ### Technology choices
 
@@ -89,6 +82,65 @@ flowchart LR
 | MongoDB Atlas, GridFS | Flexible audit events and file storage that survives restarts |
 | pypdf, reportlab | Predictable PDF parsing and generation without paid APIs |
 | Docker, GHCR, Azure | Repeatable builds and hosting on student credits |
+
+### Folder structure
+
+```text
+placement-career-platform/
+|-- .github/workflows/
+|   +-- publish-ghcr.yml                 # CI checks + GHCR build/push for both images
+|-- backend/
+|   |-- app.py                           # Flask REST API, RBAC, uploads, analytics exports
+|   |-- auth.py                          # JWT signing, verification & Two-Tier RBAC decorators
+|   |-- db_config.py                     # Pooled MySQL connection with optional TLS & tx guards
+|   |-- mongo_config.py                  # MongoDB Atlas audit logger & GridFS helpers
+|   |-- scripts/
+|   |   +-- rbac_and_tier_e2e.py         # E2E, RBAC, concurrency, deadline & photo test suite
+|   +-- services/
+|       |-- eligibility.py               # 4-gate eligibility & Tier 1/2/3 upgrade policy
+|       |-- duplicate_check.py           # Duplicate application guard (ID / USN / Email)
+|       |-- resume_parser.py             # PDF text extraction & skill-gap analyzer
+|       |-- resume_generator.py          # Standardized RNSIT PDF resume generator
+|       |-- slot_allocator.py            # Round-robin non-overlapping interview scheduler
+|       |-- skill_radar.py               # Campus skill demand vs. supply gap radar
+|       +-- notifications.py             # MySQL notification dispatcher
+|-- database/
+|   |-- schema.sql                       # 12-table MySQL schema, view & CGPA triggers
+|   |-- sample_data.sql                  # Synthetic seed data (placeholder password hashes)
+|   |-- azure_setup_db.py                # Creates DB, applies schema/seed, hashes passwords & syncs eligibility
+|   |-- reset_demo_db.py                 # Drops, recreates & re-seeds DB (--yes, optional --clear-mongo)
+|   |-- generate_seed_pdfs.py            # Generates placeholder PDFs for seeded resumes/proofs/reports
+|   |-- 002_verification_and_intelligence.sql
+|   |-- 003_rbac_and_tier_standardization.sql
+|   |-- 004_profile_photos.sql
+|   |-- reset_db.sql
+|   +-- migrations/
+|       +-- 001_option3_upgrade.sql
+|-- docs/
+|   |-- diagrams/architecture_diagram.png
+|   |-- planning/                        # Project spec, architecture, plan & UI design system
+|   +-- screenshots/                     # README portal screenshots (8 PNGs)
+|-- frontend/
+|   |-- public/                          # campus-hero.webp, favicon.svg
+|   |-- src/
+|   |   |-- api.js                       # API client, GET/photo blob caches & downloads
+|   |   |-- App.jsx                      # Route table & role guards
+|   |   |-- constants/branches.js        # Allowed branches & tier labels
+|   |   |-- context/                     # ThemeContext (Dark/Light) & ToastContext
+|   |   |-- components/                  # Layout, UserAvatar, AdminProfileModal, StudentSummaryModal, Modal, ConfirmModal
+|   |   +-- pages/
+|   |       |-- Common/Login.jsx
+|   |       |-- Student/                 # StudentDashboard, JobsHub, ResumeVault, StudentProfile, UploadReport
+|   |       +-- Admin/                   # AdminDashboard, ManageDrives, VerifyApplications, VerificationQueue,
+|   |                                    # InterviewAllocator, StudentDirectory, CompanyDirectory, ReviewReports,
+|   |                                    # Broadcasts, ManageAdmins
+|   |-- Dockerfile                       # Multi-stage Node 20 -> Nginx Alpine build
+|   +-- nginx.conf                       # SPA fallback, /healthz probe & security headers
+|-- Dockerfile                           # Python 3.11-slim + Gunicorn + pre-generated seed PDFs
+|-- DEPLOYMENT.md                        # GHCR + Microsoft Azure for Students deployment guide
+|-- requirements.txt                     # Python dependencies
++-- .env.example                         # Environment variable template
+```
 
 ## Setup
 
