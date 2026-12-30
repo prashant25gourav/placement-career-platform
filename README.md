@@ -24,11 +24,7 @@ Demo login details are shared with the evaluation panel by email. The first requ
 
 ## Contents
 
-[Background](#project-background) · [Features](#features) · [Automation](#automation) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Setup](#setup) · [API](#api-overview) · [Security](#security) · [Testing](#testing) · [Requirements](#assignment-coverage)
-
-## Project background
-
-> TODO: Write in your own words what this project was built from, who worked on the earlier version, and what you built for this assignment.
+[Features](#features) · [Automation](#automation) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Setup](#setup) · [API](#api-overview) · [Security](#security) · [Testing](#testing) · [Requirements](#assignment-coverage)
 
 ## Features
 
@@ -64,13 +60,13 @@ Demo login details are shared with the evaluation panel by email. The first requ
 
 | Sign in | Student dashboard |
 | :---: | :---: |
-| ![Sign in](docs/screenshots/login.png) | ![Student dashboard](docs/screenshots/student-dashboard.png) |
+| ![Sign in](docs/screenshots/sign_in.png) | ![Student dashboard](docs/screenshots/student_dashboard.png) |
 | **Jobs and eligibility** | **Resume vault** |
-| ![Jobs hub](docs/screenshots/jobs-hub.png) | ![Resume vault](docs/screenshots/resume-vault.png) |
+| ![Jobs and eligibility](docs/screenshots/jobs_and_eligibility.png) | ![Resume vault](docs/screenshots/resume_vault.png) |
 | **Admin analytics** | **Verification queue** |
-| ![Admin dashboard](docs/screenshots/admin-dashboard.png) | ![Verification queue](docs/screenshots/verifications.png) |
+| ![Admin analytics](docs/screenshots/admin_analytics.png) | ![Verification queue](docs/screenshots/verification_queue.png) |
 | **Interview allocation** | **Drive management** |
-| ![Interview allocator](docs/screenshots/interviews.png) | ![Drive management](docs/screenshots/drives.png) |
+| ![Interview allocation](docs/screenshots/interview_allocation.png) | ![Drive management](docs/screenshots/drive_management.png) |
 
 ## Architecture
 
