@@ -18,7 +18,7 @@ A placement management and automation platform for students and placement coordi
 | Live application | [Open the portal](https://internship-portal-frontend.lemongrass-caaf84c0.uaenorth.azurecontainerapps.io/) |
 | API health check | [API health](https://internship-backend.lemongrass-caaf84c0.uaenorth.azurecontainerapps.io/health) |
 | Demo video | `TODO: video link` |
-| Presentation | `TODO: link to docs/ppt/...` |
+| Presentation | [View presentation](docs/ppt/Prashant_Gourav_PS3_Placement_Platform.pptx) |
 
 Demo login details are shared with the evaluation panel by email. The first request after an idle period may take a while as the server starts.
 
@@ -119,6 +119,7 @@ placement-career-platform/
 |-- docs/
 |   |-- diagrams/architecture_diagram.png
 |   |-- planning/                        # Project spec, architecture, plan & UI design system
+|   |-- ppt/Prashant_Gourav_PS3_Placement_Platform.pptx
 |   +-- screenshots/                     # README portal screenshots (8 PNGs)
 |-- frontend/
 |   |-- public/                          # campus-hero.webp, favicon.svg
